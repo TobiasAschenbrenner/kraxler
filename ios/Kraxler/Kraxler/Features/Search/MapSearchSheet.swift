@@ -124,12 +124,14 @@ struct MapSearchSheet: View {
             .frame(height: 24)
             .contentShape(Rectangle())
             .gesture(
-                DragGesture()
+                // The handle moves with the panel, so measure travel against the screen.
+                DragGesture(coordinateSpace: .global)
                     .updating($dragTranslation) { value, translation, _ in
                         translation = value.translation.height
                     }
                     .onEnded { value in
-                        let travel = value.predictedEndTranslation.height
+                        let distance = value.translation.height
+                        let travel = abs(distance) >= 60 ? distance : value.predictedEndTranslation.height
                         if travel < -60 {
                             isExpanded = true
                         } else if travel > 100 {

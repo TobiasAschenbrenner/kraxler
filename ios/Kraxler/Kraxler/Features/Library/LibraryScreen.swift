@@ -8,6 +8,11 @@ struct LibraryScreen: View {
         var id: String { rawValue }
     }
 
+    private struct LibraryRequest: Equatable {
+        let accountID: String?
+        let connectionRevision: Int
+    }
+
     let personalRoutesStore: PersonalRoutesStore
     let climbingRepository: ClimbingRepository
 
@@ -19,7 +24,10 @@ struct LibraryScreen: View {
             libraryContent
                 .navigationTitle("Library")
         }
-        .task(id: authSession.account?.id) {
+        .task(id: LibraryRequest(
+            accountID: authSession.account?.id,
+            connectionRevision: climbingRepository.connectionRevision
+        )) {
             personalRoutesStore.selectAccount(authSession.account?.id)
             guard authSession.isAuthenticated else {
                 personalRoutesStore.reset()

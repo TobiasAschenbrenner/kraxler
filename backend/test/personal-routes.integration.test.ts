@@ -246,6 +246,26 @@ describe("GET /api/v1/me/routes/:routeId", () => {
 
 
 describe("library climbing-area identity", () => {
+  it.each([[true, false], [false, true], [true, true]])(
+    "restores saved=%s, ticked=%s when the imported climbing area has a null parent",
+    async (isSaved, isTicked) => {
+      await AreaModel.updateOne({ _id: climbingAreaId }, { $set: { parentAreaId: null } });
+      const path = "/api/v1/me/routes";
+      await authenticated("put", `${path}/${routeId}`).send({ isSaved, isTicked }).expect(200);
+      await authenticated("get", `${path}/${routeId}`).expect(200);
+
+      const response = await authenticated("get", path).expect(200);
+      expect(response.headers["cache-control"]).toContain("no-store");
+      expect(response.body.data).toMatchObject([{
+        routeId: routeId.toString(),
+        areaName: "Cuvier",
+        climbingAreaId: climbingAreaId.toString(),
+        isSaved,
+        isTicked,
+      }]);
+    },
+  );
+
   it("uses one parent ID for routes in different sectors, even with duplicate area names elsewhere", async () => {
     const first = await RouteModel.findById(routeId).lean().exec();
     const secondSector = await AreaModel.create({ name: "Another sector", type: "sector", parentAreaId: climbingAreaId, location: first!.location });

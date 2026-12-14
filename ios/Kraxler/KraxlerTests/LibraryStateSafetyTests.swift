@@ -6,6 +6,25 @@ import Testing
 @MainActor
 struct LibraryStateSafetyTests {
     @Test
+    func latestLibraryRefreshWinsWhenAnOlderRequestFinishesLast() async throws {
+        let store = makeStore()
+        store.selectAccount("alice")
+        let older = Task { await store.load() }
+        await waitForRequests(1)
+        let refresh = Task { await store.load(force: true) }
+        await waitForRequests(2)
+        let savedRoute = entry(id: "one", sector: "sector", parent: "area")
+        let data = try JSONEncoder().encode(["data": [savedRoute]])
+        DeferredLibraryProtocol.complete(body: String(decoding: data, as: UTF8.self), at: 1)
+        await refresh.value
+        DeferredLibraryProtocol.complete(body: "{\"data\":[]}")
+        await older.value
+
+        #expect(store.loadState == .loaded)
+        #expect(store.routes.map(\.id) == ["one"])
+    }
+
+    @Test
     func ignoresSaveConfirmationFromAnEarlierAccount() async throws {
         let store = makeStore()
         store.selectAccount("alice")

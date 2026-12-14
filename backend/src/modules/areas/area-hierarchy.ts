@@ -1,6 +1,6 @@
 import type { Types } from "mongoose";
 
-import { AreaModel } from "./area.model.js";
+import { AreaModel, type Area } from "./area.model.js";
 
 export const climbingAreasByRouteAreaId = async (
   routeAreaIds: Types.ObjectId[],
@@ -8,15 +8,7 @@ export const climbingAreasByRouteAreaId = async (
   const uniqueRouteAreaIds = [
     ...new Map(routeAreaIds.map((areaId) => [areaId.toString(), areaId])).values(),
   ];
-  const areasById = new Map<
-    string,
-    {
-      _id: Types.ObjectId;
-      name: string;
-      type: "region" | "climbingArea" | "sector";
-      parentAreaId?: Types.ObjectId;
-    }
-  >();
+  const areasById = new Map<string, Pick<Area, "name" | "type" | "parentAreaId"> & { _id: Types.ObjectId }>();
   let pendingAreaIds = uniqueRouteAreaIds;
 
   while (pendingAreaIds.length > 0) {
@@ -30,7 +22,9 @@ export const climbingAreasByRouteAreaId = async (
       const areaId = area._id.toString();
       areasById.set(areaId, area);
 
-      if (area.parentAreaId !== undefined) {
+      // An imported root may have a null parent. Once we reach the climbing
+      // area, its ancestors cannot change the Library group.
+      if (area.type !== "climbingArea" && area.parentAreaId != null) {
         const parentId = area.parentAreaId.toString();
 
         if (!areasById.has(parentId)) {
@@ -59,7 +53,7 @@ export const climbingAreasByRouteAreaId = async (
           return [[routeAreaIdString, { id: currentArea._id.toString(), name: currentArea.name }] as const];
         }
 
-        if (currentArea.parentAreaId === undefined) {
+        if (currentArea.parentAreaId == null) {
           return [[routeAreaIdString, { id: routeAreaIdString, name: routeArea.name }] as const];
         }
 

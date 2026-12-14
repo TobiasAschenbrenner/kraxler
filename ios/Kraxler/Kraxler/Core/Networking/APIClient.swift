@@ -234,7 +234,7 @@ nonisolated struct APIClient: Sendable {
             throw APIClientError.authenticationRequired
         }
 
-        var request = URLRequest(url: url)
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("Bearer \(idToken)", forHTTPHeaderField: "Authorization")

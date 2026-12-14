@@ -9,7 +9,7 @@ export type AreaType = (typeof areaTypes)[number];
 export interface Area {
   name: string;
   type: AreaType;
-  parentAreaId?: Types.ObjectId;
+  parentAreaId?: Types.ObjectId | null;
   location: GeoJsonPoint;
 }
 

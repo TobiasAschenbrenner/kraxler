@@ -31,6 +31,7 @@ export const createRequireAuthentication = (
 
     try {
       const authenticatedUser = await verifyAuthToken(idToken);
+      response.set("Cache-Control", "private, no-store");
       response.locals.authenticatedUserId = authenticatedUser.userId;
       next();
     } catch (error) {

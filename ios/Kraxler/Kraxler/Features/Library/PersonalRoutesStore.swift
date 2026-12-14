@@ -25,13 +25,13 @@ final class PersonalRoutesStore {
     }
 
     func load(force: Bool = false) async {
-        if loadingRequestID != nil || (!force && loadState == .loaded) {
+        if !force && (loadingRequestID != nil || loadState == .loaded) {
             return
         }
 
-        let hasExistingContent = loadState == .loaded || !routes.isEmpty
+        let hasExistingContent = !routes.isEmpty
         let requestID = UUID()
-        let currentSession = sessionID
+        // A tab switch or reconnect can start a refresh before the old task finishes.
         loadingRequestID = requestID
         if !hasExistingContent {
             loadState = .loading
@@ -44,19 +44,18 @@ final class PersonalRoutesStore {
         do {
             let personalRoutes = try await apiClient.personalRoutes()
             try Task.checkCancellation()
-            guard sessionID == currentSession else { return }
+            guard loadingRequestID == requestID else { return }
             routes = personalRoutes
             statesByRouteID = Dictionary(
                 uniqueKeysWithValues: personalRoutes.map { ($0.routeId, $0.state) }
             )
             loadState = .loaded
-        } catch is CancellationError {
-            guard sessionID == currentSession else { return }
-            loadState = hasExistingContent ? .loaded : .idle
         } catch {
-            guard sessionID == currentSession else { return }
-            if hasExistingContent {
+            guard loadingRequestID == requestID else { return }
+            if !routes.isEmpty {
                 loadState = .loaded
+            } else if Task.isCancelled || error is CancellationError || (error as? URLError)?.code == .cancelled {
+                loadState = .idle
             } else {
                 loadState = .failed("Your routes could not be loaded.")
             }

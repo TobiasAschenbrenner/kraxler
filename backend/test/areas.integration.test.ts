@@ -74,6 +74,26 @@ describe("GET /api/v1/areas", () => {
     });
   });
 
+  it("returns an empty list for a viewport without climbing areas", async () => {
+    const response = await request(app).get("/api/v1/areas").query({ bbox: "88,1,89,2" });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ data: [], meta: { count: 0 } });
+  });
+
+  it.each(["-180,-90,180,90", "-170,-75,170,75"])(
+    "keeps the center of the map in a wide viewport (%s)",
+    async (bbox) => {
+      await AreaModel.create({
+        name: "Cuvier",
+        type: "climbingArea",
+        location: { type: "Point", coordinates: [2.66, 48.4] },
+      });
+      const response = await request(app).get("/api/v1/areas").query({ bbox });
+      expect(response.status).toBe(200);
+      expect(response.body.data).toMatchObject([{ name: "Cuvier" }]);
+    },
+  );
+
   it("rejects a missing bounding box", async () => {
     const response = await request(app).get("/api/v1/areas");
 

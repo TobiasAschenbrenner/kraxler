@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import SwiftData
 
@@ -70,15 +71,15 @@ final class OfflineClimbingStore {
     }
 
     func areas(in bounds: MapBounds) throws -> [ClimbingArea] {
-        try areaRecords()
+        let regions = bounds.queryRegions
+        return try areaRecords()
             .compactMap(\.domainValue)
             .filter { area in
-                let longitude = area.location.coordinates[0]
-                let latitude = area.location.coordinates[1]
-                return longitude >= bounds.west
-                    && longitude <= bounds.east
-                    && latitude >= bounds.south
-                    && latitude <= bounds.north
+                let coordinate = area.location.coordinate
+                return regions.contains { region in
+                    (region.west...region.east).contains(coordinate.longitude)
+                        && (region.south...region.north).contains(coordinate.latitude)
+                }
             }
     }
 

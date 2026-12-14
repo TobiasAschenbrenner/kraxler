@@ -94,11 +94,12 @@ final class ClimbingRepository {
             return ClimbingContentResponse(value: try await apiClient.search(query), source: .remote)
         } catch {
             try Self.checkCancellation(error)
-            let hasDownloads = try !offlineManifests().isEmpty
-            if isOffline || Self.isConnectionLoss(error) || hasDownloads {
-                return try downloadedSearch(query)
+            let local = try downloadedSearch(query)
+            // Don't present an empty local search as a successful online result.
+            guard isOffline || Self.isConnectionLoss(error) || !local.value.isEmpty else {
+                throw error
             }
-            throw error
+            return local
         }
     }
 

@@ -1,37 +1,4 @@
-import CoreLocation
 import Foundation
-
-nonisolated struct MapBounds: Equatable, Hashable, Sendable {
-    let west: Double
-    let south: Double
-    let east: Double
-    let north: Double
-
-    init(west: Double, south: Double, east: Double, north: Double) {
-        self.west = west
-        self.south = south
-        self.east = east
-        self.north = north
-    }
-
-    init(
-        southwest: CLLocationCoordinate2D,
-        northeast: CLLocationCoordinate2D
-    ) {
-        self.init(
-            west: southwest.longitude,
-            south: southwest.latitude,
-            east: northeast.longitude,
-            north: northeast.latitude
-        )
-    }
-
-    var queryValue: String {
-        [west, south, east, north]
-            .map { String($0) }
-            .joined(separator: ",")
-    }
-}
 
 nonisolated enum APIClientError: Error, Equatable {
     case invalidURL
@@ -78,6 +45,15 @@ nonisolated struct APIClient: Sendable {
     }
 
     func areas(in bounds: MapBounds) async throws -> [ClimbingArea] {
+        var areas: [ClimbingArea] = []
+        for region in bounds.queryRegions {
+            try Task.checkCancellation()
+            areas += try await fetchAreas(in: region)
+        }
+        return areas
+    }
+
+    private func fetchAreas(in bounds: MapBounds) async throws -> [ClimbingArea] {
         var components = URLComponents(
             url: baseURL.appending(path: "api/v1/areas"),
             resolvingAgainstBaseURL: false

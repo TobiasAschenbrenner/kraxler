@@ -6,10 +6,7 @@ struct MapLoadStatusView: View {
 
     var body: some View {
         switch status {
-        case .idle:
-            EmptyView()
-
-        case .loaded:
+        case .idle, .loaded:
             EmptyView()
 
         case .loading:
@@ -19,31 +16,13 @@ struct MapLoadStatusView: View {
             }
 
         case .failed(let message):
-            statusCard {
-                VStack(spacing: 10) {
-                    Label("Areas unavailable", systemImage: "wifi.exclamationmark")
-                        .font(.headline)
-
-                    Text(message)
-                        .font(.subheadline)
-                        .multilineTextAlignment(.center)
-
-                    Button("Try again", action: onRetry)
-                        .buttonStyle(.borderedProminent)
-                }
+            statusPill {
+                Text(message)
+                Button("Try again", action: onRetry)
+                    .fontWeight(.semibold)
+                    .frame(minHeight: 44)
             }
         }
-
-    }
-
-    private func statusCard<Content: View>(
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        content()
-            .padding()
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-            .padding(.horizontal, 32)
-            .padding(.top, 156)
     }
 
     private func statusPill<Content: View>(
@@ -52,7 +31,7 @@ struct MapLoadStatusView: View {
         HStack(spacing: 8) {
             content()
         }
-        .font(.caption.weight(.semibold))
+        .font(.caption.weight(.medium))
         .padding(.horizontal, 13)
         .frame(minHeight: 38)
         .kraxlerGlassSurface(cornerRadius: 19)

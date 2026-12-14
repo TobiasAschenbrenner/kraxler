@@ -1,6 +1,12 @@
 import SwiftUI
 
 struct MapSearchSheet: View {
+    private struct SearchRequest: Equatable {
+        let query: String
+        let connectionRevision: Int
+        let retry: Int
+    }
+
     private enum SearchState {
         case idle
         case loading
@@ -15,6 +21,7 @@ struct MapSearchSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var query = ""
+    @State private var retry = 0
     @State private var searchState: SearchState = .idle
     @State private var isExpanded = false
     @GestureState private var dragTranslation: CGFloat = 0
@@ -54,7 +61,9 @@ struct MapSearchSheet: View {
         .onChange(of: isSearchFocused) { _, isFocused in
             if isFocused { isExpanded = true }
         }
-        .task(id: query) {
+        .task(id: SearchRequest(
+            query: query, connectionRevision: climbingRepository.connectionRevision, retry: retry
+        )) {
             await search()
         }
     }
@@ -167,7 +176,14 @@ struct MapSearchSheet: View {
             ProgressView("Searching…")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-        case .loaded(let results, _) where results.isEmpty:
+        case .loaded(let results, .offline) where results.isEmpty:
+            ContentUnavailableView(
+                "No matches in downloads",
+                systemImage: "arrow.down.circle",
+                description: Text("Connect to search all climbing areas and routes.")
+            )
+
+        case .loaded(let results, .remote) where results.isEmpty:
             ContentUnavailableView.search(text: query)
 
         case .loaded(let results, let source):
@@ -225,9 +241,7 @@ struct MapSearchSheet: View {
                 Text(message)
             } actions: {
                 Button("Try again") {
-                    Task {
-                        await performSearch(for: query)
-                    }
+                    retry += 1
                 }
                 .buttonStyle(.borderedProminent)
             }
@@ -244,29 +258,14 @@ struct MapSearchSheet: View {
 
         do {
             try await Task.sleep(for: .milliseconds(300))
-            guard !Task.isCancelled else {
-                return
-            }
-            await performSearch(for: trimmedQuery)
-        } catch is CancellationError {
-            return
-        } catch {
-            searchState = .failed("Search could not be completed. Please try again.")
-        }
-    }
-
-    private func performSearch(for query: String) async {
-        searchState = .loading
-
-        do {
-            let response = try await climbingRepository.search(query)
-            guard !Task.isCancelled else {
-                return
-            }
+            searchState = .loading
+            let response = try await climbingRepository.search(trimmedQuery)
+            try Task.checkCancellation()
             searchState = .loaded(response.value, response.source)
         } catch is CancellationError {
             return
         } catch {
+            guard !Task.isCancelled else { return }
             searchState = .failed("Search could not be completed. Please try again.")
         }
     }

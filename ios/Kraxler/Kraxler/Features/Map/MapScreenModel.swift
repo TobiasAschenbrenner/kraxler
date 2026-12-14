@@ -78,13 +78,18 @@ final class MapScreenModel {
     }
 
     func loadAreas(in bounds: MapBounds, force: Bool = false) async {
-        guard force || bounds != lastLoadedBounds else {
+        guard !bounds.queryRegions.isEmpty, force || bounds != lastLoadedBounds else {
             return
         }
 
         let currentRequest = UUID()
         requestID = currentRequest
         if areas.isEmpty { loadStatus = .loading }
+        defer {
+            if currentRequest == requestID && loadStatus == .loading {
+                loadStatus = .idle
+            }
+        }
 
         do {
             let response = try await climbingRepository.areas(in: bounds)
@@ -107,12 +112,8 @@ final class MapScreenModel {
         } catch {
             guard !Task.isCancelled, requestID == currentRequest,
                   (error as? URLError)?.code != .cancelled else { return }
-            loadStatus = areas.isEmpty ? .failed(Self.message(for: error)) : .loaded
+            loadStatus = areas.isEmpty ? .failed("Couldn’t load climbing areas.") : .loaded
         }
-    }
-
-    private static func message(for error: Error) -> String {
-        return "Climbing areas could not be loaded. Please try again."
     }
 }
 

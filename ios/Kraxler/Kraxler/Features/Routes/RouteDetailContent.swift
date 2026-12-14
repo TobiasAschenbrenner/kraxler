@@ -59,9 +59,9 @@ struct RouteDetailContent<Actions: View>: View {
     }
 
     private var routeHeader: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: KraxlerDesign.controlSpacing) {
             Text(route.name)
-                .font(.largeTitle.bold())
+                .font(KraxlerDesign.cardTitle)
                 .accessibilityIdentifier("route-detail-name")
 
             HStack(spacing: 8) {

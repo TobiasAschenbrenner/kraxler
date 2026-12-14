@@ -20,7 +20,12 @@ final class AreaDetailPanelTests: XCTestCase {
             let download = app.descendants(matching: .any).matching(
                 NSPredicate(format: "identifier IN %@", ["offline-download-button", "offline-download-menu"])
             ).firstMatch
+            let close = app.buttons["area-detail-close"]
+            assertCardButton(close)
+            assertCardButton(filter)
+            XCTAssertEqual(close.frame.maxX, panel.frame.maxX - 20, accuracy: 1)
             XCTAssertTrue(download.exists)
+            XCTAssertLessThan(download.frame.maxX, close.frame.minX)
             XCTAssertGreaterThan(filter.frame.midY - download.frame.midY, 110)
             XCTAssertGreaterThanOrEqual(app.buttons["route-link-marie-rose"].frame.minY - filter.frame.maxY, 12)
             XCTAssertEqual(app.staticTexts["area-detail-name"].frame.minX,
@@ -61,8 +66,14 @@ final class AreaDetailPanelTests: XCTestCase {
             let app = launchApp(appearance: appearance)
             _ = openCuvierFromSearch(in: app)
             app.buttons["route-filter-button"].tap()
-            XCTAssertTrue(app.navigationBars["Filters"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["Filters"].waitForExistence(timeout: 5))
             XCTAssertFalse(app.progressIndicators["offline-download-progress"].exists)
+            let clear = app.buttons["filters-clear"]
+            let filterBack = app.buttons["Back"]
+            assertCardButton(filterBack)
+            XCTAssertLessThan(filterBack.frame.maxX, clear.frame.minX)
+            XCTAssertEqual(clear.frame.height, 48, accuracy: 1)
+            XCTAssertFalse(clear.isEnabled)
             let slab = app.switches["Slab"]
             XCTAssertTrue(slab.waitForExistence(timeout: 5))
             let toggle = slab.switches.firstMatch
@@ -71,6 +82,13 @@ final class AreaDetailPanelTests: XCTestCase {
             let chip = app.buttons["Remove Slab filter"]
             XCTAssertTrue(chip.waitForExistence(timeout: 8))
             capture("\(appearance)-area-with-filter")
+            app.buttons["route-filter-button"].tap()
+            XCTAssertTrue(clear.waitForExistence(timeout: 5))
+            XCTAssertTrue(clear.isEnabled)
+            clear.tap()
+            XCTAssertFalse(clear.isEnabled)
+            filterBack.tap()
+            XCTAssertTrue(chip.waitForExistence(timeout: 5), "Back must discard uncommitted changes.")
             chip.tap()
             XCTAssertTrue(chip.waitForNonExistence(timeout: 8))
 
@@ -81,12 +99,14 @@ final class AreaDetailPanelTests: XCTestCase {
             XCTAssertTrue(app.staticTexts["route-detail-name"].waitForExistence(timeout: 8))
             XCTAssertEqual(app.staticTexts["route-detail-name"].label, "La Marie-Rose")
             let back = app.buttons["area-route-back"]
-            XCTAssertTrue(back.isHittable)
+            assertRouteHeader(in: app, origin: "area")
             capture("\(appearance)-route-from-area")
             back.tap()
             XCTAssertTrue(app.staticTexts["area-detail-name"].waitForExistence(timeout: 5))
             XCTAssertFalse(chip.exists)
-            app.buttons["area-detail-close"].tap()
+            app.buttons["route-link-marie-rose"].tap()
+            XCTAssertTrue(app.buttons["area-route-close"].waitForExistence(timeout: 5))
+            app.buttons["area-route-close"].tap()
             XCTAssertTrue(app.otherElements["area-detail-panel"].firstMatch.waitForNonExistence(timeout: 5))
             XCTAssertTrue(app.buttons["map-search-button"].isHittable)
             app.terminate()

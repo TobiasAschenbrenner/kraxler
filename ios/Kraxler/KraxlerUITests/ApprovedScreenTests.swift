@@ -98,7 +98,8 @@ final class ApprovedScreenTests: XCTestCase {
             app.buttons["profile-edit"].tap()
             XCTAssertTrue(app.textFields["profile-name-field"].waitForExistence(timeout: 5))
             XCTAssertEqual(app.textFields["profile-name-field"].value as? String, "Tobias")
-            app.buttons["Cancel"].tap()
+            assertCardButton(app.buttons["Back"])
+            app.buttons["Back"].tap()
             app.buttons["profile-downloads"].tap()
             XCTAssertTrue(app.staticTexts["No downloads"].waitForExistence(timeout: 5))
             capture("\(appearance)-downloads")
@@ -117,7 +118,7 @@ final class ApprovedScreenTests: XCTestCase {
             XCTAssertTrue(app.buttons["route-link-marie-rose"].waitForExistence(timeout: 8))
             capture("\(appearance)-area")
             app.buttons["route-filter-button"].tap()
-            XCTAssertTrue(app.navigationBars["Filters"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["Filters"].waitForExistence(timeout: 5))
             capture("\(appearance)-filters")
             app.terminate()
         }

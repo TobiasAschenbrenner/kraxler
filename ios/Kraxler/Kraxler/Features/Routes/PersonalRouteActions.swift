@@ -9,19 +9,21 @@ struct PersonalRouteActions: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            HStack(spacing: 10) {
-                routeButton(
-                    title: state.isSaved ? "Saved" : "Save",
-                    symbol: state.isSaved ? "bookmark.fill" : "bookmark",
-                    isActive: state.isSaved, action: onSave
-                )
-                .accessibilityIdentifier("route-save-button")
-                routeButton(
-                    title: state.isTicked ? "Ticked" : "Tick",
-                    symbol: state.isTicked ? "checkmark.circle.fill" : "checkmark.circle",
-                    isActive: state.isTicked, action: onTick
-                )
-                .accessibilityIdentifier("route-tick-button")
+            GlassEffectContainer(spacing: KraxlerDesign.controlSpacing) {
+                HStack(spacing: KraxlerDesign.controlSpacing) {
+                    routeButton(
+                        title: state.isSaved ? "Saved" : "Save",
+                        symbol: state.isSaved ? "bookmark.fill" : "bookmark",
+                        isActive: state.isSaved, action: onSave
+                    )
+                    .accessibilityIdentifier("route-save-button")
+                    routeButton(
+                        title: state.isTicked ? "Ticked" : "Tick",
+                        symbol: state.isTicked ? "checkmark.circle.fill" : "checkmark.circle",
+                        isActive: state.isTicked, action: onTick
+                    )
+                    .accessibilityIdentifier("route-tick-button")
+                }
             }
             if let errorMessage {
                 Image(systemName: "exclamationmark.circle.fill")
@@ -41,7 +43,7 @@ struct PersonalRouteActions: View {
             Image(systemName: symbol)
         }
         .buttonStyle(
-            KraxlerIconButtonStyle(foregroundStyle: isActive ? KraxlerDesign.accent : .secondary)
+            KraxlerIconButtonStyle(foregroundStyle: isActive ? KraxlerDesign.actionColor : .secondary)
         )
         .accessibilityLabel(title)
         .accessibilityValue(isActive ? "Selected" : "Not selected")

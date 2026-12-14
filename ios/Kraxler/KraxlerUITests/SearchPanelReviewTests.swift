@@ -17,7 +17,7 @@ final class SearchPanelReviewTests: XCTestCase {
             let search = app.textFields["map-search-field"]
             let close = app.buttons["map-search-close"]
             XCTAssertTrue(search.exists)
-            XCTAssertTrue(close.exists)
+            assertCardButton(close)
             XCTAssertGreaterThan(close.frame.minX, search.frame.maxX)
             XCTAssertFalse(app.staticTexts["Search"].exists)
             XCTAssertFalse(app.keyboards.firstMatch.exists)
@@ -58,9 +58,8 @@ final class SearchPanelReviewTests: XCTestCase {
             capture("\(appearance)-search-results")
             app.buttons["search-route-marie-rose"].tap()
             XCTAssertTrue(app.staticTexts["route-detail-name"].waitForExistence(timeout: 8))
-            let back = app.navigationBars.buttons.firstMatch
-            XCTAssertTrue(back.exists)
-            back.tap()
+            assertRouteHeader(in: app, origin: "search")
+            app.buttons["search-route-back"].tap()
             XCTAssertTrue(search.waitForExistence(timeout: 5))
             XCTAssertEqual(search.value as? String, "cuvier")
             search.tap()

@@ -19,52 +19,16 @@ struct AreaDetailSheet: View {
     let offlineDownloadsStore: OfflineDownloadsStore?
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .headline) private var routesHeadingSize: CGFloat = 19
     @State private var routeState: RouteState = .loading
     @State private var filters = RouteFilters()
     @State private var sheetDestination: SheetDestination?
-    @State private var routePath: [ClimbingRoute] = []
     @State private var isExpanded = false
-    @GestureState private var dragTranslation: CGFloat = 0
 
     var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .bottom) {
-                Color.clear
-                    .ignoresSafeArea()
-                    .contentShape(Rectangle())
-                    .onTapGesture { dismiss() }
-                    .accessibilityHidden(true)
-
-                navigationContent
-                    .overlay(alignment: .top) {
-                        dragHandle
-                    }
-                    .overlay(alignment: .topLeading) {
-                        if !routePath.isEmpty {
-                            routeBackButton
-                                .padding(.top, 10)
-                                .padding(.leading, 16)
-                        }
-                    }
-                    .geometryGroup()
-                    .frame(maxWidth: .infinity)
-                    .frame(height: panelHeight(in: geometry.size.height), alignment: .top)
-                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32))
-                    .background {
-                        UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32)
-                            .fill(Color(.systemBackground))
-                            .ignoresSafeArea(.container, edges: [.horizontal, .bottom])
-                    }
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("area-detail-panel")
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.28), value: isExpanded)
-            }
+        KraxlerCard(surface: .solid, identifier: "area-detail", isExpanded: $isExpanded) {
+            navigationContent
         }
-        .presentationBackground(.clear)
-        .tint(KraxlerDesign.accent)
-        .accessibilityAction(.escape) { dismiss() }
         .task(
             id: RouteRequestKey(
                 areaID: area.id, filters: filters,
@@ -81,14 +45,14 @@ struct AreaDetailSheet: View {
     }
 
     private var navigationContent: some View {
-        NavigationStack(path: $routePath) {
+        NavigationStack {
             VStack(spacing: 0) {
                 areaControlsHeader
                 routesHeader
                 routeContent
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .padding(.top, 24)
+            .padding(.top, KraxlerDesign.grabberHeight)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: ClimbingRoute.self) { route in
                 RouteDetailScreen(
@@ -101,46 +65,25 @@ struct AreaDetailSheet: View {
                     personalRoutesStore: personalRoutesStore
                 )
                 .toolbar(.hidden, for: .navigationBar)
+                .overlay(alignment: .top) {
+                    RouteCardHeader(origin: "area") { dismiss() }
+                }
             }
         }
         .containerBackground(.clear, for: .navigation)
     }
 
-    private var routeBackButton: some View {
-        Button {
-            _ = routePath.popLast()
-        } label: {
-            Image(systemName: "chevron.backward")
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(.primary)
-                .frame(width: 44, height: 44)
-                .contentShape(Circle())
-                .kraxlerGlassSurface(cornerRadius: 22, interactive: true)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Back")
-        .accessibilityIdentifier("area-route-back")
-    }
-
     private var areaControlsHeader: some View {
         VStack(alignment: .leading, spacing: 2) {
-            GlassEffectContainer(spacing: 12) {
-                HStack {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                    }
-                    .buttonStyle(KraxlerIconButtonStyle(foregroundStyle: KraxlerDesign.accent))
-                    .accessibilityLabel("Close")
+            CardHeader {
+                OfflineDownloadControl(area: area, offlineDownloadsStore: offlineDownloadsStore)
+                Spacer()
+                CardCloseButton { dismiss() }
                     .accessibilityIdentifier("area-detail-close")
-                    Spacer()
-                    OfflineDownloadControl(area: area, offlineDownloadsStore: offlineDownloadsStore)
-                }
             }
             AreaSummaryHeader(area: area, routes: loadedRoutes)
+                .padding(.horizontal, KraxlerDesign.pagePadding)
         }
-        .padding(.horizontal, KraxlerDesign.pagePadding)
         .padding(.bottom, 8)
     }
 
@@ -157,12 +100,12 @@ struct AreaDetailSheet: View {
             } label: {
                 Image(systemName: filterSymbolName)
             }
-            .buttonStyle(KraxlerIconButtonStyle(foregroundStyle: KraxlerDesign.accent))
+            .buttonStyle(KraxlerIconButtonStyle())
             .accessibilityLabel("Filter")
             .accessibilityIdentifier("route-filter-button")
         }
         .padding(.horizontal, KraxlerDesign.pagePadding)
-        .padding(.bottom, 16)
+        .padding(.bottom, KraxlerDesign.sectionSpacing)
     }
 
     private var loadedRoutes: [ClimbingRoute]? {
@@ -170,56 +113,6 @@ struct AreaDetailSheet: View {
             return nil
         }
         return routes
-    }
-
-    private var dragHandle: some View {
-        Capsule()
-            .fill(.secondary.opacity(0.45))
-            .frame(width: 44, height: 5)
-            .frame(maxWidth: .infinity)
-            .frame(height: 24)
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture()
-                    .updating($dragTranslation) { value, translation, _ in
-                        translation = value.translation.height
-                    }
-                    .onEnded { value in
-                        let travel = value.predictedEndTranslation.height
-                        if travel < -60 {
-                            isExpanded = true
-                        } else if travel > 100 {
-                            collapseOrDismiss()
-                        }
-                    }
-            )
-            .accessibilityLabel("Sheet Grabber")
-            .accessibilityIdentifier("area-detail-grabber")
-            .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAdjustableAction { direction in
-                switch direction {
-                case .increment:
-                    isExpanded = true
-                case .decrement:
-                    collapseOrDismiss()
-                @unknown default:
-                    break
-                }
-            }
-    }
-
-    private func panelHeight(in availableHeight: CGFloat) -> CGFloat {
-        let restingHeight = isExpanded ? availableHeight : availableHeight * 0.56
-        return min(availableHeight, max(200, restingHeight - dragTranslation))
-    }
-
-    private func collapseOrDismiss() {
-        if isExpanded {
-            isExpanded = false
-        } else {
-            dismiss()
-        }
     }
 
     @ViewBuilder
@@ -323,14 +216,4 @@ private struct RouteRequestKey: Hashable {
     let areaID: String
     let filters: RouteFilters
     let connectionRevision: Int
-}
-
-extension ClimbingArea.AreaType {
-    fileprivate var displayName: String {
-        switch self {
-        case .region: "Climbing region"
-        case .climbingArea: "Climbing area"
-        case .sector: "Climbing sector"
-        }
-    }
 }

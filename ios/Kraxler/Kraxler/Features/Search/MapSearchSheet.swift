@@ -19,45 +19,19 @@ struct MapSearchSheet: View {
     let onSelectArea: (ClimbingArea) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var query = ""
     @State private var retry = 0
     @State private var searchState: SearchState = .idle
     @State private var isExpanded = false
-    @GestureState private var dragTranslation: CGFloat = 0
     @FocusState private var isSearchFocused: Bool
 
     var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .bottom) {
-                Color.clear
-                    .ignoresSafeArea()
-                    .contentShape(Rectangle())
-                    .onTapGesture { dismiss() }
-                    .accessibilityHidden(true)
-
-                VStack(spacing: 0) {
-                    dragHandle
-                    navigationContent
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: panelHeight(in: geometry.size.height))
-                .background {
-                    UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32)
-                        .fill(.clear)
-                        .glassEffect(.regular, in: UnevenRoundedRectangle(
-                            topLeadingRadius: 32, topTrailingRadius: 32
-                        ))
-                        .ignoresSafeArea(.container, edges: [.horizontal, .bottom])
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("map-search-panel")
-                .animation(reduceMotion ? nil : .spring(duration: 0.55, bounce: 0), value: isExpanded)
-            }
+        KraxlerCard(surface: .glass, identifier: "map-search", isExpanded: $isExpanded) {
+            navigationContent
         }
-        .presentationBackground(.clear)
-        .tint(KraxlerDesign.accent)
-        .accessibilityAction(.escape) { dismiss() }
+        .onChange(of: isExpanded) { _, expanded in
+            if !expanded { isSearchFocused = false }
+        }
         .onChange(of: isSearchFocused) { _, isFocused in
             if isFocused { isExpanded = true }
         }
@@ -75,97 +49,38 @@ struct MapSearchSheet: View {
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .padding(.top, KraxlerDesign.grabberHeight)
             .toolbar(.hidden, for: .navigationBar)
         }
         .containerBackground(.clear, for: .navigation)
     }
 
     private var searchHeader: some View {
-        GlassEffectContainer(spacing: 12) {
-            HStack(spacing: 12) {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .accessibilityHidden(true)
-                    TextField("Area or route name", text: $query)
-                        .textFieldStyle(.plain)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.search)
-                        .focused($isSearchFocused)
-                        .onSubmit { isSearchFocused = false }
-                        .accessibilityLabel("Search areas and routes")
-                        .accessibilityIdentifier("map-search-field")
-                }
-                .padding(.horizontal, 16)
-                .frame(minHeight: KraxlerDesign.controlSize)
-                .contentShape(Capsule())
-                .onTapGesture { isSearchFocused = true }
-                .glassEffect(.regular.interactive(), in: .capsule)
+        CardHeader {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .accessibilityHidden(true)
+                TextField("Area or route name", text: $query)
+                    .textFieldStyle(.plain)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .focused($isSearchFocused)
+                    .onSubmit { isSearchFocused = false }
+                    .accessibilityLabel("Search areas and routes")
+                    .accessibilityIdentifier("map-search-field")
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: KraxlerDesign.controlSize)
+            .contentShape(Capsule())
+            .onTapGesture { isSearchFocused = true }
+            .glassEffect(.regular.interactive(), in: .capsule)
 
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                }
-                .buttonStyle(KraxlerIconButtonStyle(foregroundStyle: KraxlerDesign.accent))
+            CardCloseButton { dismiss() }
                 .accessibilityLabel("Close search")
                 .accessibilityIdentifier("map-search-close")
-            }
         }
-        .padding(.horizontal, KraxlerDesign.pagePadding)
-        .padding(.bottom, 12)
-    }
-
-    private var dragHandle: some View {
-        Capsule()
-            .fill(.secondary.opacity(0.45))
-            .frame(width: 44, height: 5)
-            .frame(maxWidth: .infinity)
-            .frame(height: 24)
-            .contentShape(Rectangle())
-            .gesture(
-                // The handle moves with the panel, so measure travel against the screen.
-                DragGesture(coordinateSpace: .global)
-                    .updating($dragTranslation) { value, translation, _ in
-                        translation = value.translation.height
-                    }
-                    .onEnded { value in
-                        let distance = value.translation.height
-                        let travel = abs(distance) >= 60 ? distance : value.predictedEndTranslation.height
-                        if travel < -60 {
-                            isExpanded = true
-                        } else if travel > 100 {
-                            if isExpanded {
-                                isSearchFocused = false
-                                isExpanded = false
-                            } else {
-                                dismiss()
-                            }
-                        }
-                    }
-            )
-            .accessibilityLabel("Sheet Grabber")
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAdjustableAction { direction in
-                switch direction {
-                case .increment:
-                    isExpanded = true
-                case .decrement:
-                    if isExpanded {
-                        isSearchFocused = false
-                        isExpanded = false
-                    } else {
-                        dismiss()
-                    }
-                @unknown default:
-                    break
-                }
-            }
-    }
-
-    private func panelHeight(in availableHeight: CGFloat) -> CGFloat {
-        let restingHeight = isExpanded ? availableHeight : availableHeight * 0.56
-        return min(availableHeight, max(200, restingHeight - dragTranslation))
+        .padding(.bottom, KraxlerDesign.controlSpacing)
     }
 
     @ViewBuilder
@@ -221,9 +136,13 @@ struct MapSearchSheet: View {
                                     routeID: route.id,
                                     climbingRepository: climbingRepository,
                                     initialRoute: route,
+                                    isInCard: true,
                                     personalRoutesStore: personalRoutesStore
                                 )
-                                .toolbar(.visible, for: .navigationBar)
+                                .toolbar(.hidden, for: .navigationBar)
+                                .overlay(alignment: .top) {
+                                    RouteCardHeader(origin: "search") { dismiss() }
+                                }
                             } label: {
                                 SearchRouteRow(route: route)
                             }

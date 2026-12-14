@@ -24,14 +24,14 @@ struct MapHeader: View {
 
             Spacer()
 
-            GlassEffectContainer(spacing: 12) {
-                VStack(spacing: 12) {
+            GlassEffectContainer(spacing: KraxlerDesign.controlSpacing) {
+                VStack(spacing: KraxlerDesign.controlSpacing) {
                     Button {
                         onSearch()
                     } label: {
                         Image(systemName: "magnifyingglass")
                     }
-                    .buttonStyle(KraxlerIconButtonStyle())
+                    .buttonStyle(KraxlerIconButtonStyle(foregroundStyle: .primary))
                     .accessibilityLabel("Search climbing areas and routes")
                     .accessibilityIdentifier("map-search-button")
 
@@ -50,7 +50,7 @@ struct MapHeader: View {
         } label: {
             Image(systemName: locationIcon)
         }
-        .buttonStyle(KraxlerIconButtonStyle(foregroundStyle: KraxlerDesign.accent))
+        .buttonStyle(KraxlerIconButtonStyle())
         .accessibilityLabel(locationLabel)
         .accessibilityIdentifier(locationIdentifier)
     }

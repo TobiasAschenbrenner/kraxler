@@ -5,9 +5,9 @@ struct AreaSummaryHeader: View {
     let routes: [ClimbingRoute]?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: KraxlerDesign.controlSpacing) {
             Text(area.name)
-                .font(.largeTitle.bold())
+                .font(KraxlerDesign.cardTitle)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("area-detail-name")
 

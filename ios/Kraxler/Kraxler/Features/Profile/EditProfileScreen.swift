@@ -84,23 +84,21 @@ struct EditProfileScreen: View {
             }
             .scrollContentBackground(.hidden)
             .background(KraxlerScreenBackground())
-            .navigationTitle("Edit Profile")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                CardFormHeader(title: "Edit Profile") {
                     Button("Save") { Task { await save() } }
                         .disabled(isSaving || isLoadingPhoto || trimmedName.isEmpty || trimmedName.count > 80)
                         .accessibilityIdentifier("profile-save")
                 }
+                .background(Color(.systemBackground))
             }
             .task(id: selectedPhoto) {
                 await loadPhoto()
             }
         }
         .tint(KraxlerDesign.accent)
+        .presentationDragIndicator(.visible)
     }
 
     private var trimmedName: String {

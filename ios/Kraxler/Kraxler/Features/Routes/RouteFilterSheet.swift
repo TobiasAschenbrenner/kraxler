@@ -46,31 +46,25 @@ struct RouteFilterSheet: View {
                 lengthSection
                 pitchSection
             }
-            .navigationTitle("Filters")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        dismiss()
-                    }
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                CardFormHeader(title: "Filters") {
+                    Button("Clear", action: clearFilters)
+                        .accessibilityIdentifier("filters-clear")
+                        .disabled(filters.isEmpty && !usesLengthRange && !usesPitchRange)
                 }
-
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Apply") {
-                        applyFilters()
-                    }
-                    .fontWeight(.semibold)
-                }
-
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Clear") {
-                        clearFilters()
-                    }
-                    .disabled(filters.isEmpty && !usesLengthRange && !usesPitchRange)
-                }
+                .background(Color(.systemGroupedBackground))
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Button("Apply", action: applyFilters)
+                    .buttonStyle(KraxlerPrimaryButtonStyle(prominent: true))
+                    .padding(.horizontal, KraxlerDesign.pagePadding)
+                    .padding(.vertical, KraxlerDesign.controlSpacing)
+                    .background(.bar)
             }
         }
         .tint(KraxlerDesign.accent)
+        .presentationDragIndicator(.visible)
         .presentationDetents([.large])
     }
 

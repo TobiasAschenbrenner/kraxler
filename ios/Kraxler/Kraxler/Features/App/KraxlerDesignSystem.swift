@@ -7,7 +7,24 @@ enum KraxlerDesign {
     static let pagePadding: CGFloat = 20
     static let cardRadius: CGFloat = 22
     static let compactRadius: CGFloat = 16
-    static let controlSize: CGFloat = 52
+    static let controlSize: CGFloat = 48
+    static let controlIcon: Font = .system(size: 24, weight: .medium)
+    static let controlSpacing: CGFloat = 12
+    static let pillWidth: CGFloat = 76
+    static let sectionSpacing: CGFloat = 16
+    static let grabberHeight: CGFloat = 32
+    static let cardTitle: Font = .largeTitle.bold()
+    static let navigationTitle: Font = .title3.weight(.semibold)
+
+    static var panelShape: UnevenRoundedRectangle {
+        UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32)
+    }
+
+    static let actionColor = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.30, green: 0.85, blue: 1, alpha: 1)
+            : UIColor(red: 0, green: 0.42, blue: 0.60, alpha: 1)
+    })
 }
 
 struct KraxlerScreenBackground: View {
@@ -76,16 +93,8 @@ struct KraxlerSettingsLabel: View {
 }
 
 extension View {
-    func kraxlerGlassSurface(
-        cornerRadius: CGFloat = KraxlerDesign.cardRadius,
-        interactive: Bool = false
-    ) -> some View {
-        glassEffect(
-            interactive
-                ? .regular.tint(.white.opacity(0.06)).interactive()
-                : .regular,
-            in: .rect(cornerRadius: cornerRadius)
-        )
+    func kraxlerGlassSurface(cornerRadius: CGFloat = KraxlerDesign.cardRadius) -> some View {
+        glassEffect(.regular, in: .rect(cornerRadius: cornerRadius))
     }
 
     func kraxlerCard() -> some View {
@@ -149,23 +158,5 @@ struct KraxlerPrimaryButtonStyle: ButtonStyle {
         }
 
         return prominent ? .black : .primary
-    }
-}
-
-struct KraxlerIconButtonStyle: ButtonStyle {
-    var foregroundStyle: Color = .primary
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 18, weight: .semibold))
-            .foregroundStyle(foregroundStyle)
-            .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)
-            .contentShape(Circle())
-            .kraxlerGlassSurface(
-                cornerRadius: KraxlerDesign.controlSize / 2,
-                interactive: true
-            )
-            .scaleEffect(configuration.isPressed ? 0.94 : 1)
-            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
     }
 }

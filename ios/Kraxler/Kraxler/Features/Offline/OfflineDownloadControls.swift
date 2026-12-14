@@ -13,7 +13,7 @@ struct OfflineDownloadControl: View {
                     value: offlineDownloadsStore.downloadProgress(for: area.id) ?? 0,
                     total: 1
                 )
-                .frame(width: 46, height: 46)
+                .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)
                 .accessibilityLabel(
                     operation == .removing ? "Removing downloaded area" : "Downloading area"
                 )
@@ -35,7 +35,7 @@ struct OfflineDownloadControl: View {
                         systemName: offlineDownloadsStore.isAvailableOffline(areaID: area.id)
                             ? "arrow.down.circle.fill" : "exclamationmark.arrow.circlepath")
                 }
-                .buttonStyle(KraxlerIconButtonStyle(foregroundStyle: KraxlerDesign.accent))
+                .buttonStyle(KraxlerIconButtonStyle())
                 .accessibilityLabel("Offline options")
                 .accessibilityIdentifier("offline-download-menu")
             } else {
@@ -44,7 +44,7 @@ struct OfflineDownloadControl: View {
                 } label: {
                     Image(systemName: "arrow.down")
                 }
-                .buttonStyle(KraxlerIconButtonStyle(foregroundStyle: KraxlerDesign.accent))
+                .buttonStyle(KraxlerIconButtonStyle())
                 .accessibilityLabel("Download area")
                 .accessibilityIdentifier("offline-download-button")
             }

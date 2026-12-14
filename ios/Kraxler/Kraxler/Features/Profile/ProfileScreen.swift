@@ -83,9 +83,8 @@ struct ProfileScreen: View {
                     destination = .editProfile
                 } label: {
                     Image(systemName: "pencil")
-                        .frame(width: 38, height: 38)
                 }
-                .buttonStyle(.glass)
+                .buttonStyle(KraxlerIconButtonStyle())
                 .accessibilityLabel("Edit profile")
                 .accessibilityIdentifier("profile-edit")
                 .disabled(profile == nil)

@@ -28,9 +28,15 @@ struct RouteListPlaceholder: View {
 }
 
 struct RouteDetailPlaceholder: View {
+    @Environment(\.isMapCardExpanded) private var expanded
+
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
-            Rectangle().opacity(0.22).frame(height: RouteMapPreview.height)
+            if expanded {
+                Rectangle().opacity(0.22).frame(height: 206)
+            } else {
+                Color.clear.frame(height: KraxlerDesign.grabberHeight + KraxlerDesign.controlSize)
+            }
             VStack(alignment: .leading, spacing: KraxlerDesign.controlSpacing) {
                 Text("Route name").font(KraxlerDesign.cardTitle)
                 Text("Grade · Discipline").font(.subheadline)

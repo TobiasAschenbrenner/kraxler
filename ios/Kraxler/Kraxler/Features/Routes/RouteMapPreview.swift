@@ -6,6 +6,7 @@ struct RouteMapPreview: View {
 
     let route: ClimbingRoute
     let source: ClimbingContentSource
+    var height: CGFloat = RouteMapPreview.height
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -30,18 +31,19 @@ struct RouteMapPreview: View {
         .mapStyle(mapStyle)
         .gestureOptions(staticMapGestureOptions)
         .ornamentOptions(staticMapOrnamentOptions)
-        .frame(height: Self.height)
+        .frame(height: height)
         .frame(maxWidth: .infinity, alignment: .leading)
         .containerRelativeFrame(.horizontal)
         .padding(.horizontal, -KraxlerDesign.pagePadding)
-        .overlay(alignment: .bottomTrailing) {
+        .overlay(alignment: .topTrailing) {
             if source == .offline {
-                Image(systemName: "arrow.down.circle.fill")
+                Image(systemName: "checkmark.icloud")
                     .font(.title3)
                     .foregroundStyle(KraxlerDesign.accent)
                     .padding(12)
                     .kraxlerGlassSurface(cornerRadius: 24)
-                    .padding(16)
+                    .padding(.trailing, 20)
+                    .padding(.top, 96)
                     .accessibilityLabel("Available offline")
                     .accessibilityIdentifier("offline-route-indicator")
             }

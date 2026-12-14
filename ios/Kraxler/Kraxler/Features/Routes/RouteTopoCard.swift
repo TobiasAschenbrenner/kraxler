@@ -43,8 +43,7 @@ struct RouteTopoCard: View {
                 )
                 .frame(minHeight: 160)
             default:
-                ProgressView("Loading topo…")
-                    .frame(maxWidth: .infinity, minHeight: 160)
+                TopoPlaceholder()
             }
         }
     }
@@ -69,8 +68,7 @@ private struct LocalTopoImage: View {
                 ContentUnavailableView("Topo unavailable", systemImage: "photo")
                     .frame(minHeight: 160)
             } else {
-                ProgressView("Loading topo…")
-                    .frame(maxWidth: .infinity, minHeight: 160)
+                TopoPlaceholder()
             }
         }
         .task(id: url) {
@@ -87,5 +85,14 @@ private struct LocalTopoImage: View {
                 if !Task.isCancelled { failed = true }
             }
         }
+    }
+}
+
+private struct TopoPlaceholder: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: KraxlerDesign.compactRadius)
+            .fill(.quaternary)
+            .frame(height: 160)
+            .accessibilityLabel("Loading topo")
     }
 }

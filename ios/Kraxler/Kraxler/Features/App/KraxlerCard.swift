@@ -32,6 +32,7 @@ struct KraxlerCard<Content: View>: View {
     private func panel(height availableHeight: CGFloat, bottomInset: CGFloat) -> some View {
         content
             .padding(.bottom, bottomInset)
+            .environment(\.isMapCardExpanded, isExpanded)
             .environment(\.cardResizeGesture, AnyGesture(resizeGesture))
             .overlay(alignment: .top) { grabber }
             .geometryGroup()
@@ -109,6 +110,10 @@ struct KraxlerCard<Content: View>: View {
             onDismiss()
         }
     }
+}
+
+extension EnvironmentValues {
+    @Entry var isMapCardExpanded = true
 }
 
 private extension EnvironmentValues {

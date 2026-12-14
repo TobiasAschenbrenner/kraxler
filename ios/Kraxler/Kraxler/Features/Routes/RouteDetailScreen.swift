@@ -16,11 +16,7 @@ struct RouteDetailScreen: View {
     private let climbingAreaID: String?
     private let isInCard: Bool
 
-    @Environment(AuthSession.self) private var authSession
     @State private var routeState: RouteState
-    @State private var personalRouteState: PersonalRouteState
-    @State private var isUpdatingPersonalRoute = false
-    @State private var personalRouteErrorMessage: String?
 
     init(
         routeID: String,
@@ -43,9 +39,6 @@ struct RouteDetailScreen: View {
         _routeState = State(
             initialValue: initialRoute.map { RouteState.loaded($0, .remote) } ?? .loading
         )
-        _personalRouteState = State(
-            initialValue: .empty(routeID: routeID)
-        )
     }
 
     var body: some View {
@@ -61,14 +54,6 @@ struct RouteDetailScreen: View {
 
                 await loadRoute()
             }
-            .task(
-                id: PersonalRouteRequestKey(
-                    routeID: routeID,
-                    accountID: authSession.account?.id
-                )
-            ) {
-                await loadPersonalRouteState()
-            }
     }
 
     @ViewBuilder
@@ -78,11 +63,17 @@ struct RouteDetailScreen: View {
             RouteDetailPlaceholder()
 
         case .loaded(let route, let source):
+            let images = climbingRepository.localTopoURLs(for: route)
             RouteDetailContent(
-                route: route, source: source,
-                localTopoURLs: climbingRepository.localTopoURLs(for: route), isInCard: isInCard
+                route: route, source: source, localTopoURLs: images, isInCard: isInCard
             ) {
-                personalRouteActions(for: route)
+                if let personalRoutesStore {
+                    RouteLogControls(
+                        route: route, store: personalRoutesStore, areaName: areaName,
+                        climbingAreaID: climbingAreaID, localTopo: route.topos?.first.flatMap { images[$0.id] }
+                    )
+                    .id(route.id)
+                }
             }
 
         case .notAvailableOffline:
@@ -101,27 +92,6 @@ struct RouteDetailScreen: View {
                 }
                 .buttonStyle(.borderedProminent)
             }
-        }
-    }
-
-    @ViewBuilder
-    private func personalRouteActions(for route: ClimbingRoute) -> some View {
-        if personalRoutesStore != nil {
-            PersonalRouteActions(
-                state: personalRouteState,
-                isUpdating: isUpdatingPersonalRoute,
-                errorMessage: personalRouteErrorMessage,
-                onSave: {
-                    await updatePersonalRoute(
-                        route: route, isSaved: !personalRouteState.isSaved,
-                        isTicked: personalRouteState.isTicked)
-                },
-                onTick: {
-                    await updatePersonalRoute(
-                        route: route, isSaved: personalRouteState.isSaved,
-                        isTicked: !personalRouteState.isTicked)
-                }
-            )
         }
     }
 
@@ -153,71 +123,6 @@ struct RouteDetailScreen: View {
             }
         }
     }
-
-    private func loadPersonalRouteState() async {
-        guard
-            let personalRoutesStore,
-            authSession.isAuthenticated
-        else {
-            personalRouteState = .empty(routeID: routeID)
-            personalRouteErrorMessage = nil
-            return
-        }
-
-        personalRoutesStore.selectAccount(authSession.account?.id)
-        do {
-            personalRouteState = try await personalRoutesStore.state(
-                for: routeID,
-                force: true
-            )
-        } catch is CancellationError {
-            return
-        } catch {
-            personalRouteErrorMessage = "Your route status could not be loaded."
-        }
-    }
-
-    private func updatePersonalRoute(
-        route: ClimbingRoute,
-        isSaved: Bool,
-        isTicked: Bool
-    ) async {
-        guard let personalRoutesStore else {
-            return
-        }
-
-        let previousState = personalRouteState
-        personalRouteState = PersonalRouteState(
-            routeId: route.id,
-            isSaved: isSaved,
-            isTicked: isTicked,
-            tickedAt: isTicked ? previousState.tickedAt : nil
-        )
-        isUpdatingPersonalRoute = true
-        personalRouteErrorMessage = nil
-
-        defer {
-            isUpdatingPersonalRoute = false
-        }
-
-        do {
-            personalRouteState = try await personalRoutesStore.update(
-                route: route,
-                areaName: areaName,
-                climbingAreaID: climbingAreaID,
-                isSaved: isSaved,
-                isTicked: isTicked
-            )
-        } catch {
-            personalRouteState = previousState
-            personalRouteErrorMessage = "Your library could not be updated."
-        }
-    }
-}
-
-private struct PersonalRouteRequestKey: Hashable {
-    let routeID: String
-    let accountID: String?
 }
 
 private struct RouteContentRequestKey: Hashable {

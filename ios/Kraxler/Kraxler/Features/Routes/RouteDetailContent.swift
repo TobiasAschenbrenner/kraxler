@@ -7,6 +7,9 @@ struct RouteDetailContent<Actions: View>: View {
     let isInCard: Bool
     let actions: Actions
 
+    @Environment(\.isMapCardExpanded) private var expanded
+    private var compact: Bool { isInCard && !expanded }
+
     init(
         route: ClimbingRoute,
         source: ClimbingContentSource,
@@ -23,9 +26,11 @@ struct RouteDetailContent<Actions: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                RouteMapPreview(route: route, source: source)
-                    .accessibilityIdentifier("route-detail-map")
+            VStack(alignment: .leading, spacing: compact ? 18 : 24) {
+                if !compact {
+                    RouteMapPreview(route: route, source: source, height: isInCard ? 206 : RouteMapPreview.height)
+                        .accessibilityIdentifier("route-detail-map")
+                }
                 routeHeader
                 facts
 
@@ -53,6 +58,7 @@ struct RouteDetailContent<Actions: View>: View {
             .padding(.horizontal, KraxlerDesign.pagePadding)
             .padding(.bottom, 32)
         }
+        .padding(.top, compact ? KraxlerDesign.grabberHeight + KraxlerDesign.controlSize + 12 : 0)
         .background(KraxlerScreenBackground())
         .ignoresSafeArea(edges: isInCard ? [] : .top)
         .accessibilityIdentifier("route-detail-screen")
@@ -63,6 +69,7 @@ struct RouteDetailContent<Actions: View>: View {
             Text(route.name)
                 .font(KraxlerDesign.cardTitle)
                 .accessibilityIdentifier("route-detail-name")
+                .cardResizeArea()
 
             HStack(spacing: 8) {
                 Text(route.grade.value)

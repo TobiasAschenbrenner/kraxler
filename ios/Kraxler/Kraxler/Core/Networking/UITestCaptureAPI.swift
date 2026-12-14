@@ -57,6 +57,7 @@
 
     nonisolated private final class CaptureFixtures: @unchecked Sendable {
         private let lock = NSLock()
+        private var climbLog = UITestClimbLog()
         private var profile: [String: Any] = [
             "displayName": "Tobias Aschenbrenner", "avatarBase64": NSNull(),
             "usesDefaultAvatar": false,
@@ -140,18 +141,7 @@
                 let path = request.url!.path
                 if path == "/api/v1/me/profile" {
                     if request.httpMethod == "PUT" {
-                        var data = request.httpBody ?? Data()
-                        if let stream = request.httpBodyStream {
-                            stream.open()
-                            defer { stream.close() }
-                            var buffer = [UInt8](repeating: 0, count: 1024)
-                            while stream.hasBytesAvailable {
-                                let count = stream.read(&buffer, maxLength: buffer.count)
-                                if count <= 0 { break }
-                                data.append(contentsOf: buffer.prefix(count))
-                            }
-                        }
-                        profile = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+                        profile = try request.fixtureBody()
                     }
                     return profile
                 }
@@ -165,21 +155,9 @@
                     }
                     return matches
                 }
-                if path == "/api/v1/me/routes" {
-                    return [routes[0], routes[2], routes[4]].enumerated().map { index, route in
-                        [
-                            "route": route, "routeId": route["id"]!, "isSaved": true,
-                            "isTicked": index == 0,
-                            "areaName": index == 2 ? "Röthelfels" : "Cuvier",
-                            "climbingAreaId": index == 2 ? "roethelfels" : "cuvier",
-                        ]
-                    }
-                }
+                if path == "/api/v1/me/routes" { return climbLog.entries(for: routes) }
                 if path.contains("/me/routes/") {
-                    return [
-                        "routeId": String(path.split(separator: "/").last!),
-                        "isSaved": true, "isTicked": false,
-                    ]
+                    return try climbLog.status(for: request)
                 }
                 if path == "/api/v1/search" {
                     let query =

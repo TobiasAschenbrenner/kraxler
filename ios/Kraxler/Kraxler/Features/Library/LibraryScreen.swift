@@ -15,6 +15,7 @@ struct LibraryScreen: View {
 
     let personalRoutesStore: PersonalRoutesStore
     let climbingRepository: ClimbingRepository
+    let closeCard: () -> Void
 
     @Environment(AuthSession.self) private var authSession
     @State private var selectedSection: LibrarySection = .saved
@@ -22,7 +23,7 @@ struct LibraryScreen: View {
     var body: some View {
         NavigationStack {
             libraryContent
-                .navigationTitle("Library")
+                .toolbar(.hidden, for: .navigationBar)
         }
         .task(id: LibraryRequest(
             accountID: authSession.account?.id,
@@ -40,6 +41,7 @@ struct LibraryScreen: View {
 
     private var libraryContent: some View {
         VStack(spacing: 0) {
+            CardTitleHeader(title: "Library", identifier: "library", closeCard: closeCard)
             sectionPicker
 
             routeList
@@ -59,7 +61,7 @@ struct LibraryScreen: View {
         }
         .pickerStyle(.segmented)
         .padding(.horizontal, KraxlerDesign.pagePadding)
-        .padding(.vertical, 12)
+        .padding(.bottom, KraxlerDesign.sectionSpacing)
         .tint(.primary.opacity(0.78))
         .accessibilityIdentifier("library-section-picker")
     }
@@ -89,8 +91,13 @@ struct LibraryScreen: View {
                                     initialRoute: personalRoute.route,
                                     areaName: personalRoute.areaName,
                                     climbingAreaID: personalRoute.climbingAreaId,
+                                    isInCard: true,
                                     personalRoutesStore: personalRoutesStore
                                 )
+                                .toolbar(.hidden, for: .navigationBar)
+                                .overlay(alignment: .top) {
+                                    RouteCardHeader(origin: "library", closeCard: closeCard)
+                                }
                             } label: {
                                 RouteSummaryRow(
                                     route: personalRoute.route,

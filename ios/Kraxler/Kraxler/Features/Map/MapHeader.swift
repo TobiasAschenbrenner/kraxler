@@ -2,56 +2,57 @@ import SwiftUI
 
 struct MapHeader: View {
     let scale: CompactMapScale
-    let locationIcon: String
-    let locationLabel: String
-    let locationIdentifier: String
-    let onSearch: () -> Void
-    let onLocate: () -> Void
+    let isOffline: Bool
+    let profile: UserProfile?
+    let showsProfile: Bool
+    let onProfile: () -> Void
+
+    @Environment(AuthSession.self) private var authSession
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
+        HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 9) {
                     Text("Kraxler")
                         .font(.system(.title, design: .rounded, weight: .bold))
-
                     KraxlerBrandMark(size: 38)
                 }
-
                 CompactMapScaleView(scale: scale)
+                    .accessibilityIdentifier("map-scale")
+                if isOffline {
+                    offlineIndicator
+                }
             }
             .padding(.top, 8)
+            .allowsHitTesting(false)
 
             Spacer()
 
-            GlassEffectContainer(spacing: KraxlerDesign.controlSpacing) {
-                VStack(spacing: KraxlerDesign.controlSpacing) {
-                    Button {
-                        onSearch()
-                    } label: {
-                        Image(systemName: "magnifyingglass")
-                    }
-                    .buttonStyle(KraxlerIconButtonStyle(foregroundStyle: .primary))
-                    .accessibilityLabel("Search climbing areas and routes")
-                    .accessibilityIdentifier("map-search-button")
-
-                    locationControl
+            if showsProfile {
+                Button(action: onProfile) {
+                    ProfileAvatar(
+                        data: profile?.avatarData,
+                        photoURL: profile?.photoURL(providerURL: authSession.account?.photoURL)
+                            ?? (profile == nil ? authSession.account?.photoURL : nil),
+                        size: KraxlerDesign.controlSize - 6
+                    )
                 }
+                .buttonStyle(KraxlerIconButtonStyle(foregroundStyle: .primary))
+                .accessibilityLabel("Profile")
+                .accessibilityIdentifier("map-profile-button")
             }
         }
         .padding(.horizontal, KraxlerDesign.pagePadding)
         .padding(.top, 8)
-
     }
 
-    private var locationControl: some View {
-        Button {
-            onLocate()
-        } label: {
-            Image(systemName: locationIcon)
-        }
-        .buttonStyle(KraxlerIconButtonStyle())
-        .accessibilityLabel(locationLabel)
-        .accessibilityIdentifier(locationIdentifier)
+    private var offlineIndicator: some View {
+        Label("Offline", systemImage: "wifi.slash")
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .glassEffect(.regular, in: .capsule)
+            .accessibilityIdentifier("map-offline-indicator")
     }
 }

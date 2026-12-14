@@ -18,37 +18,38 @@ struct AreaDetailSheet: View {
     let personalRoutesStore: PersonalRoutesStore?
     let offlineDownloadsStore: OfflineDownloadsStore?
 
-    @Environment(\.dismiss) private var dismiss
+    @Binding var filters: RouteFilters
+    let closeCard: () -> Void
+
     @ScaledMetric(relativeTo: .headline) private var routesHeadingSize: CGFloat = 19
     @State private var routeState: RouteState = .loading
-    @State private var filters = RouteFilters()
     @State private var sheetDestination: SheetDestination?
-    @State private var isExpanded = false
 
     var body: some View {
-        KraxlerCard(surface: .solid, identifier: "area-detail", isExpanded: $isExpanded) {
-            navigationContent
-        }
-        .task(
-            id: RouteRequestKey(
-                areaID: area.id, filters: filters,
-                connectionRevision: climbingRepository.connectionRevision)
-        ) {
-            await loadRoutes()
-        }
-        .sheet(item: $sheetDestination) { destination in
-            switch destination {
-            case .filters:
-                RouteFilterSheet(filters: filters) { filters = $0 }
+        navigationContent
+            .task(
+                id: RouteRequestKey(
+                    areaID: area.id, filters: filters,
+                    connectionRevision: climbingRepository.connectionRevision)
+            ) {
+                await loadRoutes()
             }
-        }
+            .sheet(item: $sheetDestination) { destination in
+                switch destination {
+                case .filters:
+                    RouteFilterSheet(filters: filters) { filters = $0 }
+                }
+            }
     }
 
     private var navigationContent: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                areaControlsHeader
-                routesHeader
+                VStack(spacing: 0) {
+                    areaControlsHeader
+                    routesHeader
+                }
+                .cardResizeArea()
                 routeContent
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -66,7 +67,7 @@ struct AreaDetailSheet: View {
                 )
                 .toolbar(.hidden, for: .navigationBar)
                 .overlay(alignment: .top) {
-                    RouteCardHeader(origin: "area") { dismiss() }
+                    RouteCardHeader(origin: "area", closeCard: closeCard)
                 }
             }
         }
@@ -78,7 +79,7 @@ struct AreaDetailSheet: View {
             CardHeader {
                 OfflineDownloadControl(area: area, offlineDownloadsStore: offlineDownloadsStore)
                 Spacer()
-                CardCloseButton { dismiss() }
+                CardCloseButton(action: closeCard)
                     .accessibilityIdentifier("area-detail-close")
             }
             AreaSummaryHeader(area: area, routes: loadedRoutes)

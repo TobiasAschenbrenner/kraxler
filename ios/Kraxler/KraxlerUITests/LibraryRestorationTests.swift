@@ -12,7 +12,7 @@ final class LibraryRestorationTests: XCTestCase {
         app.launch()
         checkBothSections(in: app)
 
-        app.tabBars.buttons["Profile"].tap()
+        app.buttons["map-profile-button"].tap()
         let signOut = app.buttons["profile-sign-out"]
         XCTAssertTrue(signOut.waitForExistence(timeout: 5))
         signOut.tap()
@@ -23,7 +23,7 @@ final class LibraryRestorationTests: XCTestCase {
     }
 
     private func checkBothSections(in app: XCUIApplication) {
-        let library = app.tabBars.buttons["Library"]
+        let library = app.buttons["map-library-button"]
         XCTAssertTrue(library.waitForExistence(timeout: 8))
         library.tap()
 
@@ -35,5 +35,7 @@ final class LibraryRestorationTests: XCTestCase {
         app.segmentedControls.buttons["Ticked"].tap()
         XCTAssertTrue(both.exists)
         XCTAssertTrue(savedOnly.waitForNonExistence(timeout: 3))
+        app.buttons["library-close"].tap()
+        XCTAssertTrue(library.waitForExistence(timeout: 5))
     }
 }

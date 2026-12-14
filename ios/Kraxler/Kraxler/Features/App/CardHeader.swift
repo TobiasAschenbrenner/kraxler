@@ -34,3 +34,23 @@ struct CardFormHeader<Action: View>: View {
         .padding(.bottom, KraxlerDesign.sectionSpacing)
     }
 }
+
+struct CardTitleHeader: View {
+    let title: LocalizedStringKey
+    let identifier: String
+    let closeCard: () -> Void
+
+    var body: some View {
+        CardHeader {
+            Text(title)
+                .font(KraxlerDesign.cardTitle)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            CardCloseButton(action: closeCard)
+                .accessibilityIdentifier(identifier + "-close")
+        }
+        .padding(.top, KraxlerDesign.grabberHeight)
+        .padding(.bottom, KraxlerDesign.controlSpacing)
+        .cardResizeArea()
+    }
+}

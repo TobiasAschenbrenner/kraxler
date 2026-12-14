@@ -71,9 +71,9 @@ final class ApprovedScreenTests: XCTestCase {
             app.terminate()
             app.launchArguments = ["-ui-test-authenticated", "-ui-test-capture", "-appAppearance", appearance]
             app.launch()
-            XCTAssertTrue(app.tabBars.buttons["Library"].waitForExistence(timeout: 10))
+            XCTAssertTrue(app.buttons["map-library-button"].waitForExistence(timeout: 10))
             capture("\(appearance)-map")
-            app.tabBars.buttons["Library"].tap()
+            app.buttons["map-library-button"].tap()
             XCTAssertTrue(app.buttons["library-route-marie-rose"].waitForExistence(timeout: 8))
             capture("\(appearance)-library")
             app.buttons["library-route-marie-rose"].tap()
@@ -82,7 +82,10 @@ final class ApprovedScreenTests: XCTestCase {
             XCTAssertEqual(app.staticTexts.matching(identifier: "Overhang").count, 1)
             capture("\(appearance)-route")
 
-            app.tabBars.buttons["Profile"].tap()
+            assertRouteHeader(in: app, origin: "library")
+            app.buttons["library-route-close"].tap()
+            XCTAssertTrue(app.buttons["map-profile-button"].waitForExistence(timeout: 5))
+            app.buttons["map-profile-button"].tap()
             XCTAssertTrue(app.staticTexts["profile-name"].waitForExistence(timeout: 5))
             capture("\(appearance)-profile")
             app.buttons["profile-edit"].tap()
@@ -104,7 +107,8 @@ final class ApprovedScreenTests: XCTestCase {
             XCTAssertTrue(app.staticTexts["No downloads"].waitForExistence(timeout: 5))
             capture("\(appearance)-downloads")
 
-            app.tabBars.buttons["Map"].tap()
+            app.buttons["downloads-back"].tap()
+            app.buttons["profile-close"].tap()
             app.buttons["map-search-button"].tap()
             let searchField = app.textFields["map-search-field"]
             XCTAssertTrue(searchField.waitForExistence(timeout: 5))

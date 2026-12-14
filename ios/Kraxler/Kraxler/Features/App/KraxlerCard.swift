@@ -7,39 +7,33 @@ struct KraxlerCard<Content: View>: View {
 
     let surface: Surface
     let identifier: String
+    let heightFraction: CGFloat
     @Binding var isExpanded: Bool
+    let onDismiss: () -> Void
     @ViewBuilder let content: Content
 
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @GestureState private var translation: CGFloat = 0
 
     var body: some View {
         GeometryReader { geometry in
-            ZStack(alignment: .bottom) {
-                Color.clear
-                    .ignoresSafeArea()
-                    .contentShape(Rectangle())
-                    .onTapGesture { dismiss() }
-                    .accessibilityHidden(true)
-
-                content
-                    .overlay(alignment: .top) { grabber }
-                    .geometryGroup()
-                    .frame(maxWidth: .infinity)
-                    .frame(height: height(in: geometry.size.height), alignment: .top)
-                    .clipShape(KraxlerDesign.panelShape)
-                    .background {
-                        background.ignoresSafeArea(.container, edges: [.horizontal, .bottom])
-                    }
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier(identifier + "-panel")
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.28), value: isExpanded)
-            }
+            content
+                .environment(\.cardResizeGesture, AnyGesture(resizeGesture))
+                .overlay(alignment: .top) { grabber }
+                .geometryGroup()
+                .frame(maxWidth: .infinity)
+                .frame(height: height(in: geometry.size.height), alignment: .top)
+                .clipShape(KraxlerDesign.panelShape)
+                .background {
+                    background.ignoresSafeArea(.container, edges: [.horizontal, .bottom])
+                }
+                .contentShape(KraxlerDesign.panelShape)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(identifier + "-panel")
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.28), value: isExpanded)
         }
-        .presentationBackground(.clear)
-        .tint(KraxlerDesign.accent)
-        .accessibilityAction(.escape) { dismiss() }
+        .accessibilityAction(.escape, onDismiss)
     }
 
     @ViewBuilder
@@ -53,7 +47,7 @@ struct KraxlerCard<Content: View>: View {
     }
 
     private func height(in availableHeight: CGFloat) -> CGFloat {
-        let restingHeight = isExpanded ? availableHeight : availableHeight * 0.56
+        let restingHeight = isExpanded ? availableHeight : availableHeight * heightFraction
         return min(availableHeight, max(200, restingHeight - translation))
     }
 
@@ -79,7 +73,7 @@ struct KraxlerCard<Content: View>: View {
             }
     }
 
-    private var resizeGesture: some Gesture {
+    private var resizeGesture: some Gesture<DragGesture.Value> {
         // The card moves during a drag. Measure travel in screen coordinates.
         DragGesture(coordinateSpace: .global)
             .updating($translation) { value, offset, _ in
@@ -100,7 +94,30 @@ struct KraxlerCard<Content: View>: View {
         if isExpanded {
             isExpanded = false
         } else {
-            dismiss()
+            onDismiss()
         }
+    }
+}
+
+private extension EnvironmentValues {
+    @Entry var cardResizeGesture: AnyGesture<DragGesture.Value>? = nil
+}
+
+// Only non-scrolling headers opt in. Lists and forms retain their native gestures.
+private struct CardResizeArea: ViewModifier {
+    @Environment(\.cardResizeGesture) private var resizeGesture
+
+    func body(content: Content) -> some View {
+        if let resizeGesture {
+            content.contentShape(Rectangle()).simultaneousGesture(resizeGesture)
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    func cardResizeArea() -> some View {
+        modifier(CardResizeArea())
     }
 }

@@ -17,18 +17,26 @@ import SwiftUI
         )
     }
 
-    #Preview("Areas loaded") {
-        MapScreen(
-            initialAreas: [.basCuvierPreview, .roethelfelsPreview],
-            loadsRemoteAreas: false
+    @MainActor
+    private func previewMap(areas: [ClimbingArea] = [], error: String? = nil) -> some View {
+        MapCanvas(
+            camera: MapCamera(),
+            model: MapScreenModel(apiClient: APIClient(), initialAreas: areas, initialErrorMessage: error),
+            connectionRevision: 0,
+            loadsRemoteAreas: false,
+            showsLocation: false,
+            selectedAreaID: nil,
+            coveredHeight: 0,
+            selectArea: { _ in },
+            onEmptyTap: {}
         )
+    }
+
+    #Preview("Areas loaded") {
+        previewMap(areas: [.basCuvierPreview, .roethelfelsPreview])
     }
 
     #Preview("Loading error") {
-        MapScreen(
-            initialErrorMessage: "The preview API is unavailable.",
-            loadsRemoteAreas: false
-        )
+        previewMap(error: "The preview API is unavailable.")
     }
-
 #endif

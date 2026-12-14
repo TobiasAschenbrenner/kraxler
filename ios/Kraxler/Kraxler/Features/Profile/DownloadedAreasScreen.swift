@@ -21,12 +21,27 @@ struct DownloadedAreasScreen: View {
         }
         .background(KraxlerScreenBackground())
         .tint(KraxlerDesign.accent)
-        .navigationTitle("Downloads")
-        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .navigationBar)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            CardHeader {
+                CardBackButton()
+                    .accessibilityIdentifier("downloads-back")
+                Spacer()
+            }
+            .overlay {
+                Text("Downloads")
+                    .font(KraxlerDesign.navigationTitle)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("downloaded-areas-screen")
+            }
+            .padding(.top, KraxlerDesign.grabberHeight)
+            .padding(.bottom, KraxlerDesign.controlSpacing)
+            .background(Color(.systemBackground))
+            .cardResizeArea()
+        }
         .task {
             await offlineDownloadsStore.load()
         }
-        .accessibilityIdentifier("downloaded-areas-screen")
     }
 
     private func downloadedAreaRow(

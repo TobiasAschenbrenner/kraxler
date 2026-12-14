@@ -7,13 +7,13 @@ struct ProfileScreen: View {
     }
 
     let offlineDownloadsStore: OfflineDownloadsStore
-    var apiClient: APIClient = APIClient()
+    let apiClient: APIClient
+    let store: ProfileStore
+    let closeCard: () -> Void
 
     @Environment(AuthSession.self) private var authSession
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     @State private var signOutErrorMessage: String?
-    @State private var profile: UserProfile?
-    @State private var profileLoadFailed = false
     @State private var destination: Destination?
 
     var body: some View {
@@ -27,7 +27,11 @@ struct ProfileScreen: View {
             }
             .scrollContentBackground(.hidden)
             .background(KraxlerScreenBackground())
-            .navigationTitle("Profile")
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                CardTitleHeader(title: "Profile", identifier: "profile", closeCard: closeCard)
+                    .background(Color(.systemBackground))
+            }
             .tint(KraxlerDesign.accent)
             .alert(
                 "Sign out failed",
@@ -41,22 +45,19 @@ struct ProfileScreen: View {
                 Text(signOutErrorMessage ?? "Please try again.")
             }
         }
-        .task(id: authSession.account?.id) {
-            profile = nil
-            await loadProfile()
-        }
         .sheet(item: $destination) { _ in
             EditProfileScreen(
-                profile: profile,
+                profile: store.value,
                 account: authSession.account,
                 apiClient: apiClient
-            ) { profile = $0 }
+            ) { store.value = $0 }
         }
         .accessibilityIdentifier("profile-screen")
     }
 
     private var identitySection: some View {
-        Section {
+        let profile = store.value
+        return Section {
             HStack(spacing: 16) {
                 ProfileAvatar(
                     data: profile?.avatarData,
@@ -91,9 +92,9 @@ struct ProfileScreen: View {
             }
             .padding(.vertical, 8)
 
-            if profileLoadFailed {
+            if store.loadFailed {
                 Button("Retry loading profile", systemImage: "arrow.clockwise") {
-                    Task { await loadProfile() }
+                    Task { await store.load(using: apiClient) }
                 }
                 .font(.caption)
             }
@@ -198,22 +199,6 @@ struct ProfileScreen: View {
             build
         case (.none, .none):
             "Unknown"
-        }
-    }
-
-    private func loadProfile() async {
-        let accountID = authSession.account?.id
-        guard accountID != nil else { return }
-        do {
-            let loaded = try await apiClient.userProfile()
-            guard !Task.isCancelled, accountID == authSession.account?.id else { return }
-            profile = loaded
-            profileLoadFailed = false
-        } catch is CancellationError {
-            return
-        } catch {
-            guard !Task.isCancelled else { return }
-            profileLoadFailed = true
         }
     }
 }

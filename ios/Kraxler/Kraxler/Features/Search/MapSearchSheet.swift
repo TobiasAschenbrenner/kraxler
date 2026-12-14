@@ -16,43 +16,59 @@ struct MapSearchSheet: View {
 
     let climbingRepository: ClimbingRepository
     let personalRoutesStore: PersonalRoutesStore?
+    @Binding var isExpanded: Bool
+    let closeCard: () -> Void
     let onSelectArea: (ClimbingArea) -> Void
 
-    @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var retry = 0
+    @State private var selectedRoute: ClimbingRoute?
     @State private var searchState: SearchState = .idle
-    @State private var isExpanded = false
     @FocusState private var isSearchFocused: Bool
 
     var body: some View {
-        KraxlerCard(surface: .glass, identifier: "map-search", isExpanded: $isExpanded) {
-            navigationContent
-        }
-        .onChange(of: isExpanded) { _, expanded in
-            if !expanded { isSearchFocused = false }
-        }
-        .onChange(of: isSearchFocused) { _, isFocused in
-            if isFocused { isExpanded = true }
-        }
-        .task(id: SearchRequest(
-            query: query, connectionRevision: climbingRepository.connectionRevision, retry: retry
-        )) {
-            await search()
-        }
+        navigationContent
+            .onChange(of: isExpanded) { _, expanded in
+                if !expanded { isSearchFocused = false }
+            }
+            .onChange(of: isSearchFocused) { _, isFocused in
+                if isFocused { isExpanded = true }
+            }
+            .task(id: SearchRequest(
+                query: query, connectionRevision: climbingRepository.connectionRevision, retry: retry
+            )) {
+                await search()
+            }
     }
 
+    // A navigation stack paints an opaque base over the map. Keep results mounted
+    // under route details so Back preserves the query and scroll position.
     private var navigationContent: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                searchHeader
-                content
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .padding(.top, KraxlerDesign.grabberHeight)
-            .toolbar(.hidden, for: .navigationBar)
+        VStack(spacing: 0) {
+            searchHeader
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .containerBackground(.clear, for: .navigation)
+        .padding(.top, KraxlerDesign.grabberHeight)
+        .accessibilityHidden(selectedRoute != nil)
+        .allowsHitTesting(selectedRoute == nil)
+        .overlay {
+            if let route = selectedRoute {
+                RouteDetailScreen(
+                    routeID: route.id,
+                    climbingRepository: climbingRepository,
+                    initialRoute: route,
+                    isInCard: true,
+                    personalRoutesStore: personalRoutesStore
+                )
+                .background(Color(.systemBackground))
+                .overlay(alignment: .top) {
+                    RouteCardHeader(
+                        origin: "search", closeCard: closeCard, onBack: { selectedRoute = nil }
+                    )
+                }
+            }
+        }
     }
 
     private var searchHeader: some View {
@@ -76,11 +92,12 @@ struct MapSearchSheet: View {
             .onTapGesture { isSearchFocused = true }
             .glassEffect(.regular.interactive(), in: .capsule)
 
-            CardCloseButton { dismiss() }
+            CardCloseButton(action: closeCard)
                 .accessibilityLabel("Close search")
                 .accessibilityIdentifier("map-search-close")
         }
         .padding(.bottom, KraxlerDesign.controlSpacing)
+        .cardResizeArea()
     }
 
     @ViewBuilder
@@ -116,7 +133,6 @@ struct MapSearchSheet: View {
                         ForEach(results.areas) { area in
                             Button {
                                 onSelectArea(area)
-                                dismiss()
                             } label: {
                                 SearchAreaRow(area: area)
                             }
@@ -130,21 +146,14 @@ struct MapSearchSheet: View {
                 if !results.routes.isEmpty {
                     Section("Routes") {
                         ForEach(results.routes) { route in
-                            NavigationLink {
-                                RouteDetailScreen(
-                                    routeID: route.id,
-                                    climbingRepository: climbingRepository,
-                                    initialRoute: route,
-                                    isInCard: true,
-                                    personalRoutesStore: personalRoutesStore
-                                )
-                                .toolbar(.hidden, for: .navigationBar)
-                                .overlay(alignment: .top) {
-                                    RouteCardHeader(origin: "search") { dismiss() }
-                                }
+                            Button {
+                                isSearchFocused = false
+                                selectedRoute = route
                             } label: {
                                 SearchRouteRow(route: route)
+                                    .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
                             .accessibilityIdentifier("search-route-\(route.id)")
                         }
                     }
@@ -227,7 +236,10 @@ private struct SearchRouteRow: View {
             }
 
             Spacer()
-
+            Image(systemName: "chevron.forward")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
         }
         .padding(.vertical, 4)
     }

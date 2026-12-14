@@ -99,13 +99,13 @@ struct ContentView: View {
             }
 
         case .ready:
-            MainTabView(
+            MapScreen(
                 personalRoutesStore: personalRoutesStore,
                 climbingRepository: climbingRepository,
                 offlineDownloadsStore: offlineDownloadsStore,
                 apiClient: apiClient
             )
-            .accessibilityIdentifier("authenticated-app")
+            .id(authSession.account?.id)
         }
     }
 }

@@ -16,9 +16,11 @@ final class OfflineIndicatorTests: XCTestCase {
             XCTAssertFalse(indicator.exists, "Brief interruptions must stay quiet")
             XCTAssertFalse(app.staticTexts["Areas unavailable"].exists)
             XCTAssertTrue(indicator.waitForExistence(timeout: 12))
-            let tabs = app.tabBars.firstMatch
-            XCTAssertLessThanOrEqual(indicator.frame.maxY, tabs.frame.minY)
-            XCTAssertLessThan(tabs.frame.minY - indicator.frame.maxY, 35)
+            let scale = app.descendants(matching: .any)["map-scale"].firstMatch
+            XCTAssertTrue(scale.exists)
+            XCTAssertGreaterThanOrEqual(indicator.frame.minY, scale.frame.maxY)
+            XCTAssertLessThan(indicator.frame.minY - scale.frame.maxY, 24)
+            XCTAssertEqual(indicator.frame.minX, scale.frame.minX, accuracy: 1)
             XCTAssertLessThan(indicator.frame.height, 32)
             XCTAssertFalse(app.staticTexts["Areas unavailable"].exists)
             let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -53,12 +55,7 @@ final class OfflineIndicatorTests: XCTestCase {
             photo.name = "\(appearance)-downloaded-topo-from-disk"
             photo.lifetime = .keepAlways
             add(photo)
-            let cardBack = app.buttons["area-route-back"]
-            if cardBack.exists {
-                cardBack.tap()
-            } else {
-                app.navigationBars.buttons.firstMatch.tap()
-            }
+            app.buttons["area-route-back"].tap()
             app.buttons["area-detail-close"].tap()
             XCTAssertTrue(indicator.waitForNonExistence(timeout: 25))
             XCTAssertFalse(app.staticTexts["Areas unavailable"].exists)

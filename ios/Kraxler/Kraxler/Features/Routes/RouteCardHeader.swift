@@ -3,10 +3,11 @@ import SwiftUI
 struct RouteCardHeader: View {
     let origin: String
     let closeCard: () -> Void
+    var onBack: (() -> Void)?
 
     var body: some View {
         CardHeader {
-            CardBackButton()
+            CardBackButton(action: onBack)
                 .accessibilityIdentifier(origin + "-route-back")
             Spacer()
             CardCloseButton(action: closeCard)
@@ -14,5 +15,7 @@ struct RouteCardHeader: View {
                 .accessibilityIdentifier(origin + "-route-close")
         }
         .padding(.top, KraxlerDesign.grabberHeight)
+        .padding(.bottom, KraxlerDesign.sectionSpacing)
+        .cardResizeArea()
     }
 }

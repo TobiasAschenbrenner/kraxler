@@ -1,374 +1,182 @@
-import CoreLocation
-import MapboxMaps
 import SwiftUI
 import UIKit
 
 struct MapScreen: View {
-    private enum SheetDestination: Identifiable {
-        case area(ClimbingArea)
+    let personalRoutesStore: PersonalRoutesStore
+    let climbingRepository: ClimbingRepository
+    let offlineDownloadsStore: OfflineDownloadsStore
+    let apiClient: APIClient
 
-        var id: String {
-            switch self {
-            case .area(let area):
-                "area-\(area.id)"
-            }
-        }
-    }
-
-    private static let initialCenter = CLLocationCoordinate2D(
-        latitude: 49.1,
-        longitude: 6.9
-    )
-    private static let initialBounds = MapBounds(
-        west: 1.65,
-        south: 48.05,
-        east: 12.15,
-        north: 50.15
-    )
-
-    private let personalRoutesStore: PersonalRoutesStore?
-    private let climbingRepository: ClimbingRepository
-    private let offlineDownloadsStore: OfflineDownloadsStore?
-    private let loadsRemoteAreas: Bool
-
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     @State private var model: MapScreenModel
+    @State private var camera = MapCamera()
     @State private var locationAuthorization = LocationAuthorizationController()
-    @State private var viewport: Viewport
-    @State private var requestedBounds: MapBounds
-    @State private var sheetDestination: SheetDestination?
-    @State private var isSearchPresented = false
-    @State private var pendingAreaFromSearch: ClimbingArea?
-    @State private var selectedAreaID: String?
-    @State private var hasRequestedInitialLocation = false
     @State private var showsLocationSettingsAlert = false
-    @State private var mapScale: CompactMapScale
+    @State private var hasRequestedInitialLocation = false
+    @State private var profile = ProfileStore()
+    @State private var card: MapCard?
+    @State private var isExpanded = false
+    @State private var showsFilters = false
+    @State private var filters = RouteFilters()
 
     init(
-        apiClient: APIClient = APIClient(),
-        personalRoutesStore: PersonalRoutesStore? = nil,
-        climbingRepository: ClimbingRepository? = nil,
-        offlineDownloadsStore: OfflineDownloadsStore? = nil,
-        initialAreas: [ClimbingArea] = [],
-        initialErrorMessage: String? = nil,
-        loadsRemoteAreas: Bool = true
+        personalRoutesStore: PersonalRoutesStore,
+        climbingRepository: ClimbingRepository,
+        offlineDownloadsStore: OfflineDownloadsStore,
+        apiClient: APIClient
     ) {
         self.personalRoutesStore = personalRoutesStore
-        let repository = climbingRepository ?? ClimbingRepository(apiClient: apiClient)
-        self.climbingRepository = repository
+        self.climbingRepository = climbingRepository
         self.offlineDownloadsStore = offlineDownloadsStore
-        self.loadsRemoteAreas = loadsRemoteAreas
-        _model = State(
-            initialValue: MapScreenModel(
-                climbingRepository: repository,
-                initialAreas: initialAreas,
-                initialErrorMessage: initialErrorMessage
-            )
-        )
-        _viewport = State(
-            initialValue: .camera(center: Self.initialCenter, zoom: 4.8)
-        )
-        _requestedBounds = State(initialValue: Self.initialBounds)
-        _mapScale = State(
-            initialValue: CompactMapScale(
-                latitude: Self.initialCenter.latitude,
-                zoom: 4.8
-            )
-        )
+        self.apiClient = apiClient
+        _model = State(initialValue: MapScreenModel(climbingRepository: climbingRepository))
     }
 
     var body: some View {
-        ZStack(alignment: .top) {
-            GeometryReader { geometry in
-                MapReader { proxy in
-                    MapboxMaps.Map(viewport: $viewport) {
-                        ForEvery(model.visibleAreas) { area in
-                            MapViewAnnotation(coordinate: area.location.coordinate) {
-                                Button {
-                                    selectedAreaID = area.id
-                                    sheetDestination = .area(area)
-                                } label: {
-                                    MapAreaMarker(isSelected: selectedAreaID == area.id)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(area.name)
-                                .accessibilityIdentifier("map-area-\(area.id)")
-                            }
-                            .allowOverlap(false)
-                            .priority(area.type.annotationPriority)
-                        }
+        GeometryReader { geometry in
+            ZStack(alignment: .top) {
+                MapCanvas(
+                    camera: camera,
+                    model: model,
+                    connectionRevision: climbingRepository.connectionRevision,
+                    loadsRemoteAreas: true,
+                    showsLocation: locationAuthorization.isAuthorized,
+                    selectedAreaID: card?.areaID,
+                    coveredHeight: isExpanded ? 0 : geometry.size.height * (card?.heightFraction ?? 0),
+                    selectArea: { present(.area($0)) },
+                    onEmptyTap: closeCard
+                )
 
-                        if locationAuthorization.isAuthorized {
-                            Puck2D(bearing: .heading)
-                        }
-                    }
-                    .mapStyle(mapStyle)
-                    .ornamentOptions(mapOrnamentOptions)
-                    .onMapIdle { _ in
-                        updateVisibleBounds(
-                            using: proxy,
-                            mapSize: geometry.size
-                        )
-                        updateMapScale(using: proxy)
-                    }
-                    .ignoresSafeArea()
+                MapHeader(
+                    scale: camera.scale,
+                    isOffline: climbingRepository.showsOfflineIndicator,
+                    profile: profile.value,
+                    showsProfile: card == nil,
+                    onProfile: { present(.profile) }
+                )
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if card == nil {
+                    MapActions(
+                        camera: camera,
+                        locationAccess: locationAuthorization.accessAction,
+                        hasFilters: !filters.isEmpty,
+                        onSearch: { present(.search) },
+                        onFilters: { showsFilters = true },
+                        onLibrary: { present(.library) },
+                        onLocate: locate
+                    )
                 }
             }
-
-            MapHeader(
-                scale: mapScale,
-                locationIcon: locationControlIcon,
-                locationLabel: locationControlAccessibilityLabel,
-                locationIdentifier: locationAuthorization.isAuthorized
-                    ? "map-user-location-button" : "map-location-permission-button",
-                onSearch: { isSearchPresented = true },
-                onLocate: handleLocationControlTapped
-            )
-
-            MapLoadStatusView(status: model.loadStatus) {
-                Task { await model.loadAreas(in: requestedBounds, force: true) }
-            }
         }
+        .ignoresSafeArea(.keyboard)
         .overlay(alignment: .bottom) {
-            if climbingRepository.showsOfflineIndicator {
-                Label("Offline", systemImage: "wifi.slash")
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
-                    .glassEffect(.regular, in: .capsule)
-                    .accessibilityIdentifier("map-offline-indicator")
-                    .allowsHitTesting(false)
-                    .padding(.bottom, 10)
+            if let card {
+                KraxlerCard(
+                    surface: card == .search ? .glass : .solid,
+                    identifier: card.identifier,
+                    heightFraction: card.heightFraction,
+                    isExpanded: $isExpanded,
+                    onDismiss: closeCard
+                ) {
+                    cardContent(card)
+                }
+                .id(card)
+                .transition(reduceMotion ? .identity : .move(edge: .bottom))
             }
         }
-        .task(
-            id: MapRequestKey(
-                bounds: requestedBounds, connectionRevision: climbingRepository.connectionRevision)
-        ) {
-            guard loadsRemoteAreas else {
-                return
-            }
-            await model.loadAreas(in: requestedBounds, force: true)
+        .tint(KraxlerDesign.accent)
+        .sheet(isPresented: $showsFilters) {
+            RouteFilterSheet(filters: filters) { filters = $0 }
         }
-        .task {
-            requestInitialUserLocation()
+        .task { await profile.load(using: apiClient) }
+        .task { await offlineDownloadsStore.load() }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            locationAuthorization.refreshAuthorizationStatus()
+            Task { await offlineDownloadsStore.load() }
+        }
+        .onAppear {
+            guard !hasRequestedInitialLocation else { return }
+            hasRequestedInitialLocation = true
+            if locationAuthorization.accessAction != .openSettings { locate() }
         }
         .onChange(of: locationAuthorization.isAuthorized) { _, isAuthorized in
-            guard isAuthorized else {
-                return
-            }
-
-            focusOnUserLocation()
-        }
-        .onChange(of: scenePhase) { _, phase in
-            guard phase == .active else {
-                return
-            }
-
-            locationAuthorization.refreshAuthorizationStatus()
+            if isAuthorized { locate() }
         }
         .alert("Location Off", isPresented: $showsLocationSettingsAlert) {
             Button("Cancel", role: .cancel) {}
             Button("Settings") {
-                openLocationSettings()
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
         } message: {
             Text("Allow location access in Settings.")
         }
-        .fullScreenCover(
-            item: $sheetDestination,
-            onDismiss: {
-                selectedAreaID = nil
-                presentPendingAreaFromSearch()
-            }
-        ) { destination in
-            switch destination {
-            case .area(let area):
-                AreaDetailSheet(
-                    area: area,
-                    climbingRepository: climbingRepository,
-                    personalRoutesStore: personalRoutesStore,
-                    offlineDownloadsStore: offlineDownloadsStore
-                )
-            }
-        }
-        .fullScreenCover(
-            isPresented: $isSearchPresented,
-            onDismiss: {
-                presentPendingAreaFromSearch()
-            }
-        ) {
+    }
+
+    @ViewBuilder
+    private func cardContent(_ destination: MapCard) -> some View {
+        switch destination {
+        case .search:
             MapSearchSheet(
                 climbingRepository: climbingRepository,
-                personalRoutesStore: personalRoutesStore
+                personalRoutesStore: personalRoutesStore,
+                isExpanded: $isExpanded,
+                closeCard: closeCard
             ) { area in
-                focusMap(on: area)
-                pendingAreaFromSearch = area
+                camera.showSearchResult(area)
+                present(.area(area))
             }
-        }
-    }
-
-    private var mapStyle: MapStyle {
-        .standard(
-            theme: .faded,
-            lightPreset: colorScheme == .dark ? .night : .day,
-            showPointOfInterestLabels: false,
-            showTransitLabels: false,
-            showPlaceLabels: true,
-            showRoadLabels: true,
-            show3dObjects: false
-        )
-    }
-
-    private var mapOrnamentOptions: OrnamentOptions {
-        OrnamentOptions(
-            scaleBar: ScaleBarViewOptions(
-                visibility: .hidden
-            ),
-            compass: CompassViewOptions(
-                position: .bottomRight,
-                margins: CGPoint(x: 18, y: 16),
-                visibility: .visible
-            ),
-            logo: LogoViewOptions(
-                position: .bottomLeading,
-                margins: CGPoint(x: 16, y: 12)
-            ),
-            attributionButton: AttributionButtonOptions(
-                position: .bottomLeading,
-                margins: CGPoint(x: 16, y: 44),
-                tintColor: .label
+        case .area(let area):
+            AreaDetailSheet(
+                area: area,
+                climbingRepository: climbingRepository,
+                personalRoutesStore: personalRoutesStore,
+                offlineDownloadsStore: offlineDownloadsStore,
+                filters: $filters,
+                closeCard: closeCard
             )
-        )
-    }
-
-    private func focusMap(on area: ClimbingArea) {
-        viewport = .camera(
-            center: area.location.coordinate,
-            zoom: 13.5
-        )
-    }
-
-    private func focusOnUserLocation() {
-        locationAuthorization.requestCurrentLocation { [camera = $viewport] location in
-            camera.wrappedValue = .camera(center: location.coordinate, zoom: 14)
+        case .library:
+            LibraryScreen(
+                personalRoutesStore: personalRoutesStore,
+                climbingRepository: climbingRepository,
+                closeCard: closeCard
+            )
+        case .profile:
+            ProfileScreen(
+                offlineDownloadsStore: offlineDownloadsStore,
+                apiClient: apiClient,
+                store: profile,
+                closeCard: closeCard
+            )
         }
     }
 
-    private func requestInitialUserLocation() {
-        guard !hasRequestedInitialLocation else {
-            return
+    private func present(_ destination: MapCard) {
+        guard destination != card else { return }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) {
+            isExpanded = false
+            card = destination
         }
-
-        hasRequestedInitialLocation = true
-
-        guard locationAuthorization.accessAction != .openSettings else {
-            return
-        }
-
-        focusOnUserLocation()
     }
 
-    private func handleLocationControlTapped() {
+    private func closeCard() {
+        guard card != nil else { return }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
+            card = nil
+            isExpanded = false
+        }
+    }
+
+    private func locate() {
         switch locationAuthorization.accessAction {
         case .requestAuthorization, .requestLocation:
-            focusOnUserLocation()
+            locationAuthorization.requestCurrentLocation { [camera] in camera.showLocation($0) }
         case .openSettings:
             showsLocationSettingsAlert = true
         }
     }
-
-    private var locationControlIcon: String {
-        switch locationAuthorization.accessAction {
-        case .requestAuthorization:
-            "location"
-        case .requestLocation:
-            "location.fill"
-        case .openSettings:
-            "location.slash"
-        }
-    }
-
-    private var locationControlAccessibilityLabel: String {
-        switch locationAuthorization.accessAction {
-        case .requestAuthorization:
-            "Allow location access"
-        case .requestLocation:
-            "Show my location"
-        case .openSettings:
-            "Open location settings"
-        }
-    }
-
-    private func openLocationSettings() {
-        guard let settingsURL = URL(string: UIApplication.openSettingsURLString) else {
-            return
-        }
-
-        openURL(settingsURL)
-    }
-
-    private func updateVisibleBounds(using proxy: MapProxy, mapSize: CGSize) {
-        guard
-            mapSize.width > 0,
-            mapSize.height > 0,
-            let map = proxy.map
-        else {
-            return
-        }
-
-        let bounds = map.coordinateBounds(
-            for: CGRect(origin: .zero, size: mapSize)
-        )
-        requestedBounds = MapBounds(
-            southwest: bounds.southwest,
-            northeast: bounds.northeast
-        )
-    }
-
-    private func updateMapScale(using proxy: MapProxy) {
-        guard let map = proxy.map else {
-            return
-        }
-
-        let camera = map.cameraState
-        mapScale = CompactMapScale(
-            latitude: camera.center.latitude,
-            zoom: camera.zoom
-        )
-    }
-
-    private func presentPendingAreaFromSearch() {
-        guard let area = pendingAreaFromSearch else {
-            return
-        }
-
-        pendingAreaFromSearch = nil
-        Task { @MainActor in
-            await Task.yield()
-            selectedAreaID = area.id
-            sheetDestination = .area(area)
-        }
-    }
-}
-
-extension ClimbingArea.AreaType {
-    fileprivate var annotationPriority: Int {
-        switch self {
-        case .region:
-            0
-        case .climbingArea:
-            2
-        case .sector:
-            1
-        }
-    }
-}
-
-private struct MapRequestKey: Hashable {
-    let bounds: MapBounds
-    let connectionRevision: Int
 }

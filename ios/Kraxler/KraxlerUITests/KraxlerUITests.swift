@@ -87,7 +87,7 @@ final class KraxlerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["authentication-apple"].exists)
         XCTAssertTrue(app.buttons["authentication-google"].exists)
         XCTAssertFalse(app.buttons["authentication-submit"].exists)
-        XCTAssertFalse(app.tabBars.buttons["Map"].exists)
+        XCTAssertFalse(app.buttons["map-search-button"].exists)
     }
 
     @MainActor
@@ -96,10 +96,10 @@ final class KraxlerUITests: XCTestCase {
         app.launchArguments.append("-ui-test-authenticated")
         app.launch()
 
-        XCTAssertTrue(app.tabBars.buttons["Map"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.tabBars.buttons["Library"].exists)
-        XCTAssertTrue(app.tabBars.buttons["Profile"].exists)
-        XCTAssertTrue(app.tabBars.buttons["Map"].isSelected)
+        XCTAssertTrue(app.buttons["map-search-button"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["map-library-button"].exists)
+        XCTAssertTrue(app.buttons["map-profile-button"].exists)
+        XCTAssertFalse(app.tabBars.firstMatch.exists)
     }
 
     @MainActor
@@ -111,8 +111,8 @@ final class KraxlerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["authentication-google"].waitForExistence(timeout: 5))
         app.buttons["authentication-google"].tap()
 
-        XCTAssertTrue(app.tabBars.buttons["Map"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.tabBars.buttons["Map"].isSelected)
+        XCTAssertTrue(app.buttons["map-search-button"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.tabBars.firstMatch.exists)
     }
 
     @MainActor
@@ -124,8 +124,8 @@ final class KraxlerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["authentication-apple"].waitForExistence(timeout: 5))
         app.buttons["authentication-apple"].tap()
 
-        XCTAssertTrue(app.tabBars.buttons["Map"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.tabBars.buttons["Map"].isSelected)
+        XCTAssertTrue(app.buttons["map-search-button"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.tabBars.firstMatch.exists)
     }
 
     @MainActor
@@ -134,8 +134,8 @@ final class KraxlerUITests: XCTestCase {
         app.launchArguments.append("-ui-test-authenticated")
         app.launch()
 
-        XCTAssertTrue(app.tabBars.buttons["Profile"].waitForExistence(timeout: 5))
-        app.tabBars.buttons["Profile"].tap()
+        XCTAssertTrue(app.buttons["map-profile-button"].waitForExistence(timeout: 5))
+        app.buttons["map-profile-button"].tap()
 
         XCTAssertTrue(app.buttons["profile-sign-out"].waitForExistence(timeout: 5))
         app.buttons["profile-sign-out"].tap()
@@ -144,7 +144,7 @@ final class KraxlerUITests: XCTestCase {
             app.descendants(matching: .any)["authentication-screen"]
                 .waitForExistence(timeout: 5)
         )
-        XCTAssertFalse(app.tabBars.buttons["Map"].exists)
+        XCTAssertFalse(app.buttons["map-search-button"].exists)
     }
 
     @MainActor
@@ -153,8 +153,8 @@ final class KraxlerUITests: XCTestCase {
         app.launchArguments.append("-ui-test-authenticated")
         app.launch()
 
-        XCTAssertTrue(app.tabBars.buttons["Profile"].waitForExistence(timeout: 5))
-        app.tabBars.buttons["Profile"].tap()
+        XCTAssertTrue(app.buttons["map-profile-button"].waitForExistence(timeout: 5))
+        app.buttons["map-profile-button"].tap()
         XCTAssertTrue(app.buttons["profile-downloads"].waitForExistence(timeout: 5))
         app.buttons["profile-downloads"].tap()
 
@@ -162,5 +162,8 @@ final class KraxlerUITests: XCTestCase {
             app.descendants(matching: .any)["downloaded-areas-screen"]
                 .waitForExistence(timeout: 5)
         )
+        XCTAssertFalse(app.buttons["profile-close"].exists)
+        app.buttons["downloads-back"].tap()
+        XCTAssertTrue(app.buttons["profile-close"].waitForExistence(timeout: 5))
     }
 }

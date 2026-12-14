@@ -7,7 +7,7 @@ final class OfflineIndicatorTests: XCTestCase {
         for appearance in ["light", "dark"] {
             let app = XCUIApplication()
             app.launchArguments = [
-                "-ui-test-authenticated", "-ui-test-capture", "-ui-test-offline", "-appAppearance",
+                "-ui-test-authenticated", "-ui-test-offline", "-appAppearance",
                 appearance,
             ]
             app.launch()

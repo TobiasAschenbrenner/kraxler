@@ -8,7 +8,7 @@ final class ApprovedScreenTests: XCTestCase {
         for appearance in ["light", "dark"] {
             for mode in ["create-account", "sign-in"] {
                 let app = XCUIApplication()
-                app.launchArguments = ["-ui-test-signed-out", "-ui-test-capture", "-appAppearance", appearance]
+                app.launchArguments = ["-ui-test-signed-out", "-appAppearance", appearance]
                 app.launch()
                 let entryButton = app.buttons["authentication-\(mode)"]
                 XCTAssertTrue(entryButton.waitForExistence(timeout: 10))
@@ -54,7 +54,7 @@ final class ApprovedScreenTests: XCTestCase {
     func testApprovedScreensInBothAppearances() throws {
         for appearance in ["light", "dark"] {
             let app = XCUIApplication()
-            app.launchArguments = ["-ui-test-signed-out", "-ui-test-capture", "-appAppearance", appearance]
+            app.launchArguments = ["-ui-test-signed-out", "-appAppearance", appearance]
             app.launch()
             XCTAssertTrue(app.buttons["authentication-create-account"].waitForExistence(timeout: 10))
             capture("\(appearance)-welcome")
@@ -69,7 +69,7 @@ final class ApprovedScreenTests: XCTestCase {
             capture("\(appearance)-sign-in")
 
             app.terminate()
-            app.launchArguments = ["-ui-test-authenticated", "-ui-test-capture", "-appAppearance", appearance]
+            app.launchArguments = ["-ui-test-authenticated", "-appAppearance", appearance]
             app.launch()
             XCTAssertTrue(app.buttons["map-library-button"].waitForExistence(timeout: 10))
             capture("\(appearance)-map")

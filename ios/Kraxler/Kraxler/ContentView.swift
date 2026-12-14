@@ -13,7 +13,6 @@ import SwiftUI
 struct ContentView: View {
     private let apiClient: APIClient
     private let climbingRepository: ClimbingRepository
-    private let showsRouteDetailFixture: Bool
     @State private var personalRoutesStore: PersonalRoutesStore
     @State private var offlineDownloadsStore: OfflineDownloadsStore
     @Environment(AuthSession.self) private var authSession
@@ -42,33 +41,13 @@ struct ContentView: View {
         _personalRoutesStore = State(
             initialValue: PersonalRoutesStore(apiClient: apiClient)
         )
-#if DEBUG
-        showsRouteDetailFixture = ProcessInfo.processInfo.arguments.contains(
-            "-ui-test-route-detail"
-        )
-#else
-        showsRouteDetailFixture = false
-#endif
     }
 
-    @ViewBuilder
     var body: some View {
-        if showsRouteDetailFixture {
-#if DEBUG
-            NavigationStack {
-                RouteDetailScreen(
-                    routeID: ClimbingRoute.routeDetailFixture.id,
-                    initialRoute: .routeDetailFixture,
-                    loadsRemoteRoute: false
-                )
+        authenticatedContent
+            .onChange(of: authSession.account?.id, initial: true) { _, accountID in
+                personalRoutesStore.selectAccount(accountID)
             }
-#endif
-        } else {
-            authenticatedContent
-                .onChange(of: authSession.account?.id, initial: true) { _, accountID in
-                    personalRoutesStore.selectAccount(accountID)
-                }
-        }
     }
 
     @ViewBuilder
@@ -89,17 +68,7 @@ struct ContentView: View {
             }
             .accessibilityIdentifier("authentication-loading")
 
-        case .notConfigured:
-            NavigationStack {
-                AuthenticationScreen()
-            }
-
-        case .ready where !authSession.isAuthenticated:
-            NavigationStack {
-                AuthenticationScreen()
-            }
-
-        case .ready:
+        case .ready where authSession.isAuthenticated:
             MapScreen(
                 personalRoutesStore: personalRoutesStore,
                 climbingRepository: climbingRepository,
@@ -107,6 +76,11 @@ struct ContentView: View {
                 apiClient: apiClient
             )
             .id(authSession.account?.id)
+
+        case .notConfigured, .ready:
+            NavigationStack {
+                AuthenticationScreen()
+            }
         }
     }
 }

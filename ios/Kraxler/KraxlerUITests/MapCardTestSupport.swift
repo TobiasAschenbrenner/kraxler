@@ -4,7 +4,7 @@ extension XCTestCase {
     @MainActor
     func launchApp(appearance: String, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-test-authenticated", "-ui-test-capture", "-appAppearance", appearance] + extra
+        app.launchArguments = ["-ui-test-authenticated", "-appAppearance", appearance] + extra
         app.launch()
         XCTAssertTrue(app.buttons["map-search-button"].waitForExistence(timeout: 10))
         return app

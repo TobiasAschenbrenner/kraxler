@@ -107,7 +107,7 @@ final class MapNavigationTests: XCTestCase {
 
     private func launchMap() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-test-authenticated", "-ui-test-capture"]
+        app.launchArguments = ["-ui-test-authenticated"]
         app.launch()
         XCTAssertTrue(app.buttons["map-search-button"].waitForExistence(timeout: 10))
         return app

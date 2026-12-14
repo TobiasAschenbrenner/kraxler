@@ -66,7 +66,7 @@ final class MapMarkerTests: XCTestCase {
     private func focusOnCuvier(arguments: [String]) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-test-authenticated", "-ui-test-capture"] + arguments
+        app.launchArguments = ["-ui-test-authenticated"] + arguments
         app.launch()
         XCTAssertTrue(app.buttons["map-search-button"].waitForExistence(timeout: 12))
         app.buttons["map-search-button"].tap()

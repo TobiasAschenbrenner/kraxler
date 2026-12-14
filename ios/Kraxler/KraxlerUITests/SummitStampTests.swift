@@ -55,7 +55,7 @@ final class SummitStampTests: XCTestCase {
     private func openSavedRoute(failing: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-test-authenticated", "-ui-test-capture", "-appAppearance", "dark"]
+        app.launchArguments = ["-ui-test-authenticated", "-appAppearance", "dark"]
         if failing { app.launchArguments.append("-ui-test-log-failure") }
         app.launch()
         XCTAssertTrue(app.buttons["map-search-button"].waitForExistence(timeout: 12))

@@ -15,7 +15,7 @@ final class KraxlerUITests: XCTestCase {
     @MainActor
     func testMapLoadsAreasFromAPI() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-test-authenticated", "-ui-test-capture"]
+        app.launchArguments = ["-ui-test-authenticated"]
         app.launch()
 
         XCTAssertTrue(app.staticTexts["Kraxler"].waitForExistence(timeout: 10))
@@ -54,14 +54,16 @@ final class KraxlerUITests: XCTestCase {
 
     @MainActor
     func testPresentsRouteDetails() throws {
-        let app = XCUIApplication()
-        app.launchArguments.append("-ui-test-route-detail")
-        app.launch()
+        let app = launchApp(appearance: "light")
+        app.buttons["map-library-button"].tap()
+        let row = app.buttons["library-route-marie-rose"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
 
         XCTAssertTrue(
             app.staticTexts["route-detail-name"].waitForExistence(timeout: 5)
         )
-        XCTAssertEqual(app.staticTexts["route-detail-name"].label, "La Marie Rose")
+        XCTAssertEqual(app.staticTexts["route-detail-name"].label, "La Marie-Rose")
         XCTAssertEqual(app.staticTexts["route-detail-grade"].label, "6A")
         XCTAssertEqual(
             app.staticTexts["route-detail-discipline"].label,

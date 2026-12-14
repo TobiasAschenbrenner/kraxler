@@ -77,7 +77,8 @@ extension KraxlerTests {
         let session = AuthSession(client: authentication.client)
         session.start()
 
-        try await session.signInWithApple(presentationAnchor: UIWindow())
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        try await session.signInWithApple(presentationAnchor: UIWindow(windowScene: scene))
 
         #expect(authentication.appleSignInCallCount == 1)
         #expect(session.account?.id == "apple-account")

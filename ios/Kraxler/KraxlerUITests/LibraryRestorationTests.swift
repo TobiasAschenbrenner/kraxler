@@ -4,7 +4,7 @@ import XCTest
 final class LibraryRestorationTests: XCTestCase {
     func testLibraryIsPopulatedOnLaunchRelaunchAndSignIn() {
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-test-authenticated", "-ui-test-capture"]
+        app.launchArguments = ["-ui-test-authenticated"]
         app.launch()
         checkBothSections(in: app)
 

@@ -6,7 +6,7 @@ final class SearchPanelReviewTests: XCTestCase {
         continueAfterFailure = false
         for appearance in ["light", "dark"] {
             let app = XCUIApplication()
-            app.launchArguments = ["-ui-test-authenticated", "-ui-test-capture", "-appAppearance", appearance]
+            app.launchArguments = ["-ui-test-authenticated", "-appAppearance", appearance]
             app.launch()
             XCTAssertTrue(app.buttons["map-search-button"].waitForExistence(timeout: 10))
             app.buttons["map-search-button"].tap()

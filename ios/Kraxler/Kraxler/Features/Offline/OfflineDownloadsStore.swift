@@ -25,6 +25,8 @@ final class OfflineDownloadsStore {
     private let offlineMapStore: OfflineMapStore
     @ObservationIgnored private var inventoryRequest: UUID?
 
+    var downloadedAreaCount: Int { manifestsByAreaID.count }
+
     var downloadedManifests: [OfflineAreaManifest] {
         manifestsByAreaID.values.sorted {
             $0.area.name.localizedStandardCompare($1.area.name) == .orderedAscending

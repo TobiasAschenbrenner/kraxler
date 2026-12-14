@@ -19,12 +19,22 @@ struct ProfileScreen: View {
     var body: some View {
         NavigationStack {
             Form {
-                identitySection
+                ProfileIdentityHeader(
+                    profile: store.value,
+                    account: authSession.account,
+                    loadFailed: store.loadFailed,
+                    edit: { destination = .editProfile },
+                    retry: { await store.load(using: apiClient) }
+                )
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
                 accountSection
                 downloadsSection
                 appearanceSection
                 aboutSection
             }
+            .listSectionSpacing(.compact)
+            .contentMargins(.top, KraxlerDesign.controlSpacing, for: .scrollContent)
             .scrollContentBackground(.hidden)
             .background(KraxlerScreenBackground())
             .toolbar(.hidden, for: .navigationBar)
@@ -55,53 +65,6 @@ struct ProfileScreen: View {
         .accessibilityIdentifier("profile-screen")
     }
 
-    private var identitySection: some View {
-        let profile = store.value
-        return Section {
-            HStack(spacing: 16) {
-                ProfileAvatar(
-                    data: profile?.avatarData,
-                    photoURL: profile?.photoURL(providerURL: authSession.account?.photoURL)
-                        ?? (profile == nil ? authSession.account?.photoURL : nil),
-                    size: 58
-                )
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(profile?.displayName ?? authSession.account?.displayName ?? "Climber")
-                        .font(.title3.bold())
-                        .accessibilityIdentifier("profile-name")
-
-                    Text(authSession.account?.email ?? "Not available")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .accessibilityIdentifier("profile-email")
-                }
-
-                Spacer(minLength: 0)
-
-                Button {
-                    destination = .editProfile
-                } label: {
-                    Image(systemName: "pencil")
-                }
-                .buttonStyle(KraxlerIconButtonStyle())
-                .accessibilityLabel("Edit profile")
-                .accessibilityIdentifier("profile-edit")
-                .disabled(profile == nil)
-            }
-            .padding(.vertical, 8)
-
-            if store.loadFailed {
-                Button("Retry loading profile", systemImage: "arrow.clockwise") {
-                    Task { await store.load(using: apiClient) }
-                }
-                .font(.caption)
-            }
-        }
-        .listRowBackground(KraxlerDesign.sectionBackground)
-    }
-
     private var downloadsSection: some View {
         Section("Offline") {
             NavigationLink {
@@ -112,12 +75,12 @@ struct ProfileScreen: View {
                 HStack {
                     KraxlerSettingsLabel(
                         title: "Downloaded areas",
-                        systemImage: "arrow.down.circle.fill"
+                        systemImage: "icloud.and.arrow.down"
                     )
 
                     Spacer()
 
-                    Text(offlineDownloadsStore.downloadedManifests.count.formatted())
+                    Text(offlineDownloadsStore.downloadedAreaCount.formatted())
                         .foregroundStyle(.secondary)
                 }
             }
@@ -178,6 +141,7 @@ struct ProfileScreen: View {
                     systemImage: "info.circle.fill"
                 )
             }
+            .accessibilityIdentifier("profile-version")
         }
         .listRowBackground(KraxlerDesign.sectionBackground)
     }

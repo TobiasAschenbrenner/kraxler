@@ -57,7 +57,7 @@ struct OfflineDownloadControl: View {
     }
 }
 
-private struct DownloadRing: ProgressViewStyle {
+struct DownloadRing: ProgressViewStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {

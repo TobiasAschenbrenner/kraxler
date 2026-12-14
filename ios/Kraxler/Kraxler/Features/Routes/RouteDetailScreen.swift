@@ -14,6 +14,7 @@ struct RouteDetailScreen: View {
     private let personalRoutesStore: PersonalRoutesStore?
     private let areaName: String?
     private let climbingAreaID: String?
+    private let isInCard: Bool
 
     @Environment(AuthSession.self) private var authSession
     @State private var routeState: RouteState
@@ -28,6 +29,7 @@ struct RouteDetailScreen: View {
         initialRoute: ClimbingRoute? = nil,
         areaName: String? = nil,
         climbingAreaID: String? = nil,
+        isInCard: Bool = false,
         loadsRemoteRoute: Bool = true,
         personalRoutesStore: PersonalRoutesStore? = nil
     ) {
@@ -37,6 +39,7 @@ struct RouteDetailScreen: View {
         self.personalRoutesStore = personalRoutesStore
         self.areaName = areaName
         self.climbingAreaID = climbingAreaID
+        self.isInCard = isInCard
         _routeState = State(
             initialValue: initialRoute.map { RouteState.loaded($0, .remote) } ?? .loading
         )
@@ -78,7 +81,7 @@ struct RouteDetailScreen: View {
         case .loaded(let route, let source):
             RouteDetailContent(
                 route: route, source: source,
-                localTopoURLs: climbingRepository.localTopoURLs(for: route)
+                localTopoURLs: climbingRepository.localTopoURLs(for: route), isInCard: isInCard
             ) {
                 personalRouteActions(for: route)
             }

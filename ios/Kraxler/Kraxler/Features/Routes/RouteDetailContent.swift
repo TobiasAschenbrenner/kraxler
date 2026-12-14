@@ -4,17 +4,20 @@ struct RouteDetailContent<Actions: View>: View {
     let route: ClimbingRoute
     let source: ClimbingContentSource
     let localTopoURLs: [String: URL]
+    let isInCard: Bool
     let actions: Actions
 
     init(
         route: ClimbingRoute,
         source: ClimbingContentSource,
         localTopoURLs: [String: URL] = [:],
+        isInCard: Bool,
         @ViewBuilder actions: () -> Actions
     ) {
         self.route = route
         self.source = source
         self.localTopoURLs = localTopoURLs
+        self.isInCard = isInCard
         self.actions = actions()
     }
 
@@ -22,6 +25,7 @@ struct RouteDetailContent<Actions: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 RouteMapPreview(route: route, source: source)
+                    .accessibilityIdentifier("route-detail-map")
                 routeHeader
                 facts
 
@@ -50,7 +54,7 @@ struct RouteDetailContent<Actions: View>: View {
             .padding(.bottom, 32)
         }
         .background(KraxlerScreenBackground())
-        .ignoresSafeArea(edges: .top)
+        .ignoresSafeArea(edges: isInCard ? [] : .top)
         .accessibilityIdentifier("route-detail-screen")
     }
 

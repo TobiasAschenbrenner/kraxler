@@ -24,6 +24,7 @@ struct AreaDetailSheet: View {
     @State private var routeState: RouteState = .loading
     @State private var filters = RouteFilters()
     @State private var sheetDestination: SheetDestination?
+    @State private var routePath: [ClimbingRoute] = []
     @State private var isExpanded = false
     @GestureState private var dragTranslation: CGFloat = 0
 
@@ -36,21 +37,29 @@ struct AreaDetailSheet: View {
                     .onTapGesture { dismiss() }
                     .accessibilityHidden(true)
 
-                VStack(spacing: 0) {
-                    dragHandle
-                    navigationContent
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: panelHeight(in: geometry.size.height))
-                .background {
-                    UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32)
-                        .fill(Color(.systemBackground))
-                        .ignoresSafeArea(.container, edges: [.horizontal, .bottom])
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("area-detail-panel")
-                .animation(
-                    reduceMotion ? nil : .spring(duration: 0.55, bounce: 0), value: isExpanded)
+                navigationContent
+                    .overlay(alignment: .top) {
+                        dragHandle
+                    }
+                    .overlay(alignment: .topLeading) {
+                        if !routePath.isEmpty {
+                            routeBackButton
+                                .padding(.top, 10)
+                                .padding(.leading, 16)
+                        }
+                    }
+                    .geometryGroup()
+                    .frame(maxWidth: .infinity)
+                    .frame(height: panelHeight(in: geometry.size.height), alignment: .top)
+                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32))
+                    .background {
+                        UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32)
+                            .fill(Color(.systemBackground))
+                            .ignoresSafeArea(.container, edges: [.horizontal, .bottom])
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("area-detail-panel")
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.28), value: isExpanded)
             }
         }
         .presentationBackground(.clear)
@@ -72,16 +81,45 @@ struct AreaDetailSheet: View {
     }
 
     private var navigationContent: some View {
-        NavigationStack {
+        NavigationStack(path: $routePath) {
             VStack(spacing: 0) {
                 areaControlsHeader
                 routesHeader
                 routeContent
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .padding(.top, 24)
             .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: ClimbingRoute.self) { route in
+                RouteDetailScreen(
+                    routeID: route.id,
+                    climbingRepository: climbingRepository,
+                    initialRoute: route,
+                    areaName: area.name,
+                    climbingAreaID: area.type == .climbingArea ? area.id : nil,
+                    isInCard: true,
+                    personalRoutesStore: personalRoutesStore
+                )
+                .toolbar(.hidden, for: .navigationBar)
+            }
         }
         .containerBackground(.clear, for: .navigation)
+    }
+
+    private var routeBackButton: some View {
+        Button {
+            _ = routePath.popLast()
+        } label: {
+            Image(systemName: "chevron.backward")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+                .kraxlerGlassSurface(cornerRadius: 22, interactive: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Back")
+        .accessibilityIdentifier("area-route-back")
     }
 
     private var areaControlsHeader: some View {
@@ -230,17 +268,7 @@ struct AreaDetailSheet: View {
                 } else {
                     Section {
                         ForEach(routes) { route in
-                            NavigationLink {
-                                RouteDetailScreen(
-                                    routeID: route.id,
-                                    climbingRepository: climbingRepository,
-                                    initialRoute: route,
-                                    areaName: area.name,
-                                    climbingAreaID: area.type == .climbingArea ? area.id : nil,
-                                    personalRoutesStore: personalRoutesStore
-                                )
-                                .toolbar(.visible, for: .navigationBar)
-                            } label: {
+                            NavigationLink(value: route) {
                                 RouteSummaryRow(route: route)
                             }
                             .accessibilityIdentifier("route-link-\(route.id)")

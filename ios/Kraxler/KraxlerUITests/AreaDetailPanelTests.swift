@@ -80,7 +80,7 @@ final class AreaDetailPanelTests: XCTestCase {
             app.buttons["route-link-marie-rose"].tap()
             XCTAssertTrue(app.staticTexts["route-detail-name"].waitForExistence(timeout: 8))
             XCTAssertEqual(app.staticTexts["route-detail-name"].label, "La Marie-Rose")
-            let back = app.navigationBars.buttons.firstMatch
+            let back = app.buttons["area-route-back"]
             XCTAssertTrue(back.isHittable)
             capture("\(appearance)-route-from-area")
             back.tap()

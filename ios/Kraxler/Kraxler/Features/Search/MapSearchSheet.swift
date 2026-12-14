@@ -90,8 +90,7 @@ struct MapSearchSheet: View {
             Color.clear
 
         case .loading:
-            ProgressView("Searching…")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            RouteListPlaceholder(label: "Searching…")
 
         case .loaded(let results, .offline) where results.isEmpty:
             ContentUnavailableView(

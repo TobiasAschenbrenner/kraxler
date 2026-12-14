@@ -2,6 +2,8 @@ import MapboxMaps
 import SwiftUI
 
 struct RouteMapPreview: View {
+    static let height: CGFloat = 280
+
     let route: ClimbingRoute
     let source: ClimbingContentSource
     @Environment(\.colorScheme) private var colorScheme
@@ -28,7 +30,7 @@ struct RouteMapPreview: View {
         .mapStyle(mapStyle)
         .gestureOptions(staticMapGestureOptions)
         .ornamentOptions(staticMapOrnamentOptions)
-        .frame(height: 280)
+        .frame(height: Self.height)
         .frame(maxWidth: .infinity, alignment: .leading)
         .containerRelativeFrame(.horizontal)
         .padding(.horizontal, -KraxlerDesign.pagePadding)

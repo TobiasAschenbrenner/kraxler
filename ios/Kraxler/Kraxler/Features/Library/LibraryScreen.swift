@@ -68,8 +68,7 @@ struct LibraryScreen: View {
     private var routeList: some View {
         switch personalRoutesStore.loadState {
         case .idle, .loading:
-            ProgressView("Loading your routes…")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            RouteListPlaceholder(label: "Loading your routes…")
 
         case .loaded where displayedRoutes.isEmpty:
             ContentUnavailableView(

@@ -75,8 +75,7 @@ struct RouteDetailScreen: View {
     private var content: some View {
         switch routeState {
         case .loading:
-            ProgressView("Loading route…")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            RouteDetailPlaceholder()
 
         case .loaded(let route, let source):
             RouteDetailContent(

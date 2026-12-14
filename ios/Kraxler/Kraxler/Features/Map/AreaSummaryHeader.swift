@@ -28,7 +28,6 @@ struct AreaSummaryHeader: View {
             }
         }
         .padding(.top, 6)
-
     }
 
     private func metadataItem(_ title: String, systemImage: String) -> some View {

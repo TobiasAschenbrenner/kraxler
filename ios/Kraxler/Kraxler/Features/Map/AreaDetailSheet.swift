@@ -119,11 +119,7 @@ struct AreaDetailSheet: View {
     private var routeContent: some View {
         switch routeState {
         case .loading:
-            VStack(spacing: 24) {
-                Spacer()
-                ProgressView("Loading routes…")
-                Spacer()
-            }
+            RouteListPlaceholder(label: "Loading routes…")
 
         case .loaded(let routes, _) where routes.isEmpty && filters.isEmpty:
             VStack(spacing: 18) {

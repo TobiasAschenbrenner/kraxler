@@ -13,11 +13,11 @@ final class LocationAuthorizationController: NSObject, CLLocationManagerDelegate
     private let locationManager: CLLocationManager
 
     private(set) var authorizationStatus: CLAuthorizationStatus
-    private(set) var latestLocation: CLLocation?
-    private(set) var locationUpdateID = 0
+    private static let maximumLocationAge: TimeInterval = 15
+    @ObservationIgnored private var pendingFocus: ((CLLocation) -> Void)?
+    @ObservationIgnored private var hasRetried = false
 
-    override init() {
-        let locationManager = CLLocationManager()
+    init(locationManager: CLLocationManager = CLLocationManager()) {
         self.locationManager = locationManager
         authorizationStatus = locationManager.authorizationStatus
 
@@ -51,6 +51,7 @@ final class LocationAuthorizationController: NSObject, CLLocationManagerDelegate
 
     func refreshAuthorizationStatus() {
         authorizationStatus = locationManager.authorizationStatus
+        if !isAuthorized { pendingFocus = nil }
     }
 
     func requestAuthorization() {
@@ -61,32 +62,45 @@ final class LocationAuthorizationController: NSObject, CLLocationManagerDelegate
         locationManager.requestWhenInUseAuthorization()
     }
 
-    func requestCurrentLocation() {
+    func requestCurrentLocation(onLocation: @escaping (CLLocation) -> Void) {
         guard isAuthorized else {
             requestAuthorization()
             return
         }
+        guard pendingFocus == nil else { return }
 
+        pendingFocus = onLocation
+        hasRetried = false
         locationManager.requestLocation()
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        authorizationStatus = manager.authorizationStatus
+        refreshAuthorizationStatus()
     }
 
-    func locationManager(
-        _: CLLocationManager,
-        didUpdateLocations locations: [CLLocation]
-    ) {
-        guard let location = locations.last else {
-            return
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let focus = pendingFocus, isAuthorized else { return }
+
+        // A one-shot request can deliver a cached fix from before the user travelled.
+        let now = Date()
+        let currentLocation = locations.last { location in
+            location.horizontalAccuracy >= 0
+                && CLLocationCoordinate2DIsValid(location.coordinate)
+                && abs(location.timestamp.timeIntervalSince(now)) <= Self.maximumLocationAge
         }
 
-        latestLocation = location
-        locationUpdateID += 1
+        if let currentLocation {
+            pendingFocus = nil
+            focus(currentLocation)
+        } else if !hasRetried {
+            hasRetried = true
+            manager.requestLocation()
+        } else {
+            pendingFocus = nil
+        }
     }
 
     func locationManager(_: CLLocationManager, didFailWithError _: Error) {
-        locationUpdateID += 1
+        pendingFocus = nil
     }
 }

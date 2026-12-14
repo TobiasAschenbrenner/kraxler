@@ -42,7 +42,6 @@ struct MapScreen: View {
     @State private var isSearchPresented = false
     @State private var pendingAreaFromSearch: ClimbingArea?
     @State private var selectedAreaID: String?
-    @State private var isLocationFocusPending = false
     @State private var hasRequestedInitialLocation = false
     @State private var showsLocationSettingsAlert = false
     @State private var mapScale: CompactMapScale
@@ -164,16 +163,6 @@ struct MapScreen: View {
 
             focusOnUserLocation()
         }
-        .onChange(of: locationAuthorization.locationUpdateID) {
-            guard isLocationFocusPending else {
-                return
-            }
-
-            if let location = locationAuthorization.latestLocation {
-                focusMap(on: location)
-            }
-            isLocationFocusPending = false
-        }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else {
                 return
@@ -264,13 +253,9 @@ struct MapScreen: View {
     }
 
     private func focusOnUserLocation() {
-        isLocationFocusPending = true
-
-        if let location = locationAuthorization.latestLocation {
-            focusMap(on: location)
+        locationAuthorization.requestCurrentLocation { [camera = $viewport] location in
+            camera.wrappedValue = .camera(center: location.coordinate, zoom: 14)
         }
-
-        locationAuthorization.requestCurrentLocation()
     }
 
     private func requestInitialUserLocation() {
@@ -324,13 +309,6 @@ struct MapScreen: View {
         }
 
         openURL(settingsURL)
-    }
-
-    private func focusMap(on location: CLLocation) {
-        viewport = .camera(
-            center: location.coordinate,
-            zoom: 14
-        )
     }
 
     private func updateVisibleBounds(using proxy: MapProxy, mapSize: CGSize) {

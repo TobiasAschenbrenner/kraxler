@@ -10,12 +10,27 @@ final class MapMarkerStore {
     private(set) var routeStatus = MapScreenModel.LoadStatus.idle
     private(set) var zoom = 4.75
 
+    @ObservationIgnored private var visibleBounds: MapBounds?
+    var showsFilterPreview = false {
+        didSet {
+            if showsFilterPreview, let visibleBounds { updateWindow(visibleBounds) }
+        }
+    }
+
     private var filters = RouteFilters()
     private var areas: [ClimbingArea] = []
     private var routes: [MapRoute] = []
     private var requestID = UUID()
 
-    var needsRoutes: Bool { zoom >= MarkerLayout.prefetchZoom || !filters.isEmpty }
+    var needsRoutes: Bool { showsFilterPreview || zoom >= MarkerLayout.prefetchZoom || !filters.isEmpty }
+
+    var filterPreview: RouteFilterPreview {
+        if case .failed = routeStatus { return .unavailable }
+        guard let visibleBounds, routeStatus == .loaded else { return .loading }
+        return .map(
+            in: visibleBounds, areas: areas, routes: routes, showsStarts: zoom >= MarkerLayout.routeZoom
+        )
+    }
 
     func updateAreas(_ areas: [ClimbingArea]) {
         self.areas = areas
@@ -40,6 +55,7 @@ final class MapMarkerStore {
 
     func updateWindow(_ visible: MapBounds) {
         guard !visible.queryRegions.isEmpty else { return }
+        visibleBounds = visible
         // Request the next window before the visible screen reaches an edge.
         let needed = visible.padded(by: 0.15)
         if areaBounds?.covers(needed) != true {
@@ -47,6 +63,7 @@ final class MapMarkerStore {
         }
         guard needsRoutes, routeBounds?.covers(needed) != true else { return }
         routeBounds = visible.padded(by: 0.5)
+        routeStatus = .loading
         requestID = UUID()
     }
 

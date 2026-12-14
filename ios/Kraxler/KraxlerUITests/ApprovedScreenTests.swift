@@ -122,7 +122,7 @@ final class ApprovedScreenTests: XCTestCase {
             XCTAssertTrue(app.buttons["route-link-marie-rose"].waitForExistence(timeout: 8))
             capture("\(appearance)-area")
             app.buttons["route-filter-button"].tap()
-            XCTAssertTrue(app.staticTexts["Filters"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["Map & area filters"].waitForExistence(timeout: 5))
             capture("\(appearance)-filters")
             app.terminate()
         }

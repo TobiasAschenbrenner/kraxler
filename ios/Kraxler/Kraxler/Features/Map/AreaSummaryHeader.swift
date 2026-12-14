@@ -3,6 +3,7 @@ import SwiftUI
 struct AreaSummaryHeader: View {
     let area: ClimbingArea
     let routes: [ClimbingRoute]?
+    let totalCount: Int?
 
     var body: some View {
         VStack(alignment: .leading, spacing: KraxlerDesign.controlSpacing) {
@@ -13,7 +14,7 @@ struct AreaSummaryHeader: View {
 
             if let routes {
                 HStack(spacing: 18) {
-                    metadataItem("\(routes.count) routes", systemImage: "square.stack.3d.up")
+                    metadataItem(countLabel(routes.count), systemImage: "square.stack.3d.up")
                     if let gradeRange = gradeRange(for: routes) {
                         metadataItem(gradeRange, systemImage: "chart.bar")
                     }
@@ -28,6 +29,13 @@ struct AreaSummaryHeader: View {
             }
         }
         .padding(.top, 6)
+    }
+
+    private func countLabel(_ count: Int) -> String {
+        if let totalCount {
+            return "\(count) of \(totalCount) " + (totalCount == 1 ? "route" : "routes")
+        }
+        return count == 1 ? "1 route" : "\(count) routes"
     }
 
     private func metadataItem(_ title: String, systemImage: String) -> some View {

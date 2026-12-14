@@ -29,7 +29,7 @@ struct AreaDetailSheet: View {
         navigationContent
             .task(
                 id: RouteRequestKey(
-                    areaID: area.id, filters: filters,
+                    areaID: area.id,
                     connectionRevision: climbingRepository.connectionRevision)
             ) {
                 await loadRoutes()
@@ -37,20 +37,30 @@ struct AreaDetailSheet: View {
             .sheet(item: $sheetDestination) { destination in
                 switch destination {
                 case .filters:
-                    RouteFilterSheet(filters: filters) { filters = $0 }
+                    RouteFilterSheet(filters: filters, preview: filterPreview, retry: loadRoutes) {
+                        filters = $0
+                    }
                 }
             }
     }
 
     private var navigationContent: some View {
-        NavigationStack {
+        let matches = loadedRoutes.map { routes in
+            filters.isEmpty ? routes : routes.filter { $0.matches(filters) }
+        }
+        return NavigationStack {
             VStack(spacing: 0) {
                 VStack(spacing: 0) {
-                    areaControlsHeader
+                    areaControlsHeader(routes: matches)
                     routesHeader
                 }
                 .cardResizeArea()
-                routeContent
+                if !filters.isEmpty {
+                    AppliedRouteFilters(filters: $filters)
+                        .padding(.horizontal, KraxlerDesign.pagePadding)
+                        .padding(.bottom, 8)
+                }
+                routeContent(routes: matches ?? [])
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .padding(.top, KraxlerDesign.grabberHeight)
@@ -74,7 +84,7 @@ struct AreaDetailSheet: View {
         .containerBackground(.clear, for: .navigation)
     }
 
-    private var areaControlsHeader: some View {
+    private func areaControlsHeader(routes: [ClimbingRoute]?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             CardHeader {
                 OfflineDownloadControl(area: area, offlineDownloadsStore: offlineDownloadsStore)
@@ -82,7 +92,7 @@ struct AreaDetailSheet: View {
                 CardCloseButton(action: closeCard)
                     .accessibilityIdentifier("area-detail-close")
             }
-            AreaSummaryHeader(area: area, routes: loadedRoutes)
+            AreaSummaryHeader(area: area, routes: routes, totalCount: filters.isEmpty ? nil : loadedRoutes?.count)
                 .padding(.horizontal, KraxlerDesign.pagePadding)
         }
         .padding(.bottom, 8)
@@ -109,6 +119,14 @@ struct AreaDetailSheet: View {
         .padding(.bottom, KraxlerDesign.sectionSpacing)
     }
 
+    private var filterPreview: RouteFilterPreview {
+        switch routeState {
+        case .loading: .loading
+        case .loaded(let routes, _): .routes(routes)
+        case .failed, .notAvailableOffline: .unavailable
+        }
+    }
+
     private var loadedRoutes: [ClimbingRoute]? {
         guard case .loaded(let routes, _) = routeState else {
             return nil
@@ -117,12 +135,12 @@ struct AreaDetailSheet: View {
     }
 
     @ViewBuilder
-    private var routeContent: some View {
+    private func routeContent(routes: [ClimbingRoute]) -> some View {
         switch routeState {
         case .loading:
             RouteListPlaceholder(label: "Loading routes…")
 
-        case .loaded(let routes, _) where routes.isEmpty && filters.isEmpty:
+        case .loaded where routes.isEmpty && filters.isEmpty:
             VStack(spacing: 18) {
                 ContentUnavailableView(
                     "No routes yet",
@@ -131,7 +149,7 @@ struct AreaDetailSheet: View {
                 )
             }
 
-        case .loaded(let routes, let source):
+        case .loaded(_, let source):
             List {
                 OfflineDownloadStatus(areaID: area.id, offlineDownloadsStore: offlineDownloadsStore)
 
@@ -140,11 +158,6 @@ struct AreaDetailSheet: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("offline-routes-indicator")
-                }
-
-                if !filters.isEmpty {
-                    Section { AppliedRouteFilters(filters: $filters) }
-                        .listRowBackground(Color.clear)
                 }
 
                 if routes.isEmpty {
@@ -190,7 +203,9 @@ struct AreaDetailSheet: View {
     private func loadRoutes() async {
         routeState = .loading
         do {
-            let response = try await climbingRepository.routes(for: area.id, filters: filters)
+            // Keep the full set so the preview, applied list and Clear use
+            // the same data, even if the connection drops while filtering.
+            let response = try await climbingRepository.routes(for: area.id)
             guard !Task.isCancelled else { return }
             routeState = .loaded(response.value, response.source)
         } catch is CancellationError {
@@ -211,6 +226,5 @@ struct AreaDetailSheet: View {
 
 private struct RouteRequestKey: Hashable {
     let areaID: String
-    let filters: RouteFilters
     let connectionRevision: Int
 }

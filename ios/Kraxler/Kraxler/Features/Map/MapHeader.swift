@@ -5,11 +5,23 @@ struct MapHeader: View {
     let isOffline: Bool
     let profile: UserProfile?
     let showsProfile: Bool
+    @Binding var filters: RouteFilters
     let onProfile: () -> Void
 
     @Environment(AuthSession.self) private var authSession
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            controls
+            if showsProfile && !filters.isEmpty {
+                MapFilterSummary(filters: $filters)
+            }
+        }
+        .padding(.horizontal, KraxlerDesign.pagePadding)
+        .padding(.top, 8)
+    }
+
+    private var controls: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 9) {
@@ -42,8 +54,6 @@ struct MapHeader: View {
                 .accessibilityIdentifier("map-profile-button")
             }
         }
-        .padding(.horizontal, KraxlerDesign.pagePadding)
-        .padding(.top, 8)
     }
 
     private var offlineIndicator: some View {

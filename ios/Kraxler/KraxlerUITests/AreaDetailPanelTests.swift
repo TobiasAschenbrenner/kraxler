@@ -62,13 +62,53 @@ final class AreaDetailPanelTests: XCTestCase {
     }
 
     @MainActor
+    func testRangePreviewAndRemovingIndividualFilters() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark")
+        _ = openCuvierFromSearch(in: app)
+        app.buttons["route-filter-button"].tap()
+        let show = app.buttons["filters-apply"]
+        XCTAssertTrue(show.waitForExistence(timeout: 5))
+
+        func pick(_ identifier: String, _ option: String) {
+            let control = app.buttons["filter-" + identifier]
+            XCTAssertTrue(control.waitForExistence(timeout: 5))
+            control.tap()
+            let choice = app.buttons[option].firstMatch
+            XCTAssertTrue(choice.waitForExistence(timeout: 5))
+            choice.tap()
+        }
+
+        pick("grade-system", "Fontainebleau")
+        pick("length-min", "5 m")
+        pick("length-max", "6 m")
+        pick("pitches-min", "1")
+        pick("pitches-max", "1")
+        XCTAssertEqual(show.label, "Show 3 routes")
+        capture("Length and pitch ranges")
+        show.tap()
+        let length = app.buttons["Remove 5–6 m filter"]
+        XCTAssertTrue(length.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["route-link-dernier-jeu"].exists)
+        length.tap()
+        XCTAssertTrue(app.buttons["Remove 1 pitch filter"].exists)
+        XCTAssertTrue(app.buttons["route-link-dernier-jeu"].waitForExistence(timeout: 5))
+        app.buttons["area-detail-close"].tap()
+        let summary = app.buttons["map-clear-filters"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 5))
+        summary.tap()
+        XCTAssertTrue(summary.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["map-filter-button"].value as? String, "No filters")
+    }
+
+    @MainActor
     func testFilteringAndRouteNavigationInBothAppearances() throws {
         continueAfterFailure = false
         for appearance in ["light", "dark"] {
             let app = launchApp(appearance: appearance)
             _ = openCuvierFromSearch(in: app)
             app.buttons["route-filter-button"].tap()
-            XCTAssertTrue(app.staticTexts["Filters"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["Map & area filters"].waitForExistence(timeout: 5))
             XCTAssertFalse(app.progressIndicators["offline-download-progress"].exists)
             let clear = app.buttons["filters-clear"]
             let filterBack = app.buttons["Back"]
@@ -76,13 +116,28 @@ final class AreaDetailPanelTests: XCTestCase {
             XCTAssertLessThan(filterBack.frame.maxX, clear.frame.minX)
             XCTAssertEqual(clear.frame.height, 48, accuracy: 1)
             XCTAssertFalse(clear.isEnabled)
-            let slab = app.switches["Slab"]
+            let slab = app.buttons["style-slab"]
             XCTAssertTrue(slab.waitForExistence(timeout: 5))
-            let toggle = slab.switches.firstMatch
-            if toggle.exists { toggle.tap() } else { slab.tap() }
-            app.buttons["Apply"].tap()
+            let show = app.buttons["filters-apply"]
+            let roof = app.buttons["style-roof"]
+            roof.tap()
+            expectation(for: NSPredicate(format: "label == %@", "No matches"), evaluatedWith: show)
+            waitForExpectations(timeout: 5)
+            XCTAssertFalse(show.isEnabled)
+            XCTAssertTrue(roof.isSelected)
+            slab.tap()
+            XCTAssertTrue(roof.isSelected)
+            XCTAssertTrue(slab.isSelected)
+            roof.tap()
+            expectation(for: NSPredicate(format: "label == %@", "Show 2 routes"), evaluatedWith: show)
+            waitForExpectations(timeout: 8)
+            capture("\(appearance)-style-chips")
+            show.tap()
             let chip = app.buttons["Remove Slab filter"]
             XCTAssertTrue(chip.waitForExistence(timeout: 8))
+            XCTAssertTrue(app.buttons["route-link-dernier-jeu"].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["route-link-marie-rose"].exists)
+            XCTAssertTrue(app.staticTexts["2 of 4 routes"].exists)
             capture("\(appearance)-area-with-filter")
             app.buttons["route-filter-button"].tap()
             XCTAssertTrue(clear.waitForExistence(timeout: 5))

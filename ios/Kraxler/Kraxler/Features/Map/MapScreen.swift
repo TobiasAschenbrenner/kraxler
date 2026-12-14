@@ -19,7 +19,6 @@ struct MapScreen: View {
     @State private var profile = ProfileStore()
     @State private var card: MapCard?
     @State private var isExpanded = false
-    @State private var showsFilters = false
     @State private var filters = RouteFilters()
 
     init(
@@ -36,6 +35,7 @@ struct MapScreen: View {
     }
 
     var body: some View {
+        @Bindable var markers = model.markerStore
         GeometryReader { geometry in
             ZStack(alignment: .top) {
                 MapCanvas(
@@ -56,6 +56,7 @@ struct MapScreen: View {
                     isOffline: climbingRepository.showsOfflineIndicator,
                     profile: profile.value,
                     showsProfile: card == nil,
+                    filters: $filters,
                     onProfile: { present(.profile) }
                 )
             }
@@ -66,7 +67,7 @@ struct MapScreen: View {
                         locationAccess: locationAuthorization.accessAction,
                         hasFilters: !filters.isEmpty,
                         onSearch: { present(.search) },
-                        onFilters: { showsFilters = true },
+                        onFilters: { markers.showsFilterPreview = true },
                         onLibrary: { present(.library) },
                         onLocate: locate
                     )
@@ -91,8 +92,10 @@ struct MapScreen: View {
             }
         }
         .tint(KraxlerDesign.accent)
-        .sheet(isPresented: $showsFilters) {
-            RouteFilterSheet(filters: filters) { filters = $0 }
+        .sheet(isPresented: $markers.showsFilterPreview) {
+            RouteFilterSheet(filters: filters, preview: model.filterPreview, retry: model.retryFilterPreview) {
+                filters = $0
+            }
         }
         .task { await profile.load(using: apiClient) }
         .task { await offlineDownloadsStore.load() }

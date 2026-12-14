@@ -57,6 +57,23 @@ final class MapScreenModel {
         markerStore.updateAreas(visibleAreas)
     }
 
+    var filterPreview: RouteFilterPreview {
+        switch loadStatus {
+        case .failed: .unavailable
+        case .idle, .loading: .loading
+        case .loaded: markerStore.filterPreview
+        }
+    }
+
+    func retryFilterPreview() async {
+        if case .failed = loadStatus, let bounds = markerStore.areaBounds {
+            await loadAreas(in: bounds, force: true)
+        }
+        if case .failed = markerStore.routeStatus, let bounds = markerStore.routeBounds {
+            await loadMapRoutes(in: bounds)
+        }
+    }
+
     func loadMapRoutes(in bounds: MapBounds) async {
         await markerStore.loadRoutes(in: bounds, fetch: climbingRepository.mapRoutes(in:))
     }

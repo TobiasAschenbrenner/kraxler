@@ -73,19 +73,25 @@ final class MapNavigationTests: XCTestCase {
         let app = launchMap()
         let filters = app.buttons["map-filter-button"]
         filters.tap()
-        let slab = app.switches["Slab"]
+        let slab = app.buttons["style-slab"]
         XCTAssertTrue(slab.waitForExistence(timeout: 5))
-        let toggle = slab.switches.firstMatch
-        if toggle.exists { toggle.tap() } else { slab.tap() }
-        app.buttons["Apply"].tap()
+        slab.tap()
+        let show = app.buttons["filters-apply"]
+        expectation(for: NSPredicate(format: "label == %@", "Show 1 area"), evaluatedWith: show)
+        waitForExpectations(timeout: 8)
+        XCTAssertTrue(slab.isSelected)
+        show.tap()
         XCTAssertTrue(filters.waitForExistence(timeout: 5))
         XCTAssertEqual(filters.value as? String, "Filters active")
+        XCTAssertTrue(app.buttons["map-clear-filters"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["map-area-roethelfels"].exists)
         openCuvier(in: app)
         let chip = app.buttons["Remove Slab filter"]
         XCTAssertTrue(chip.waitForExistence(timeout: 5))
         chip.tap()
         app.buttons["area-detail-close"].tap()
         XCTAssertEqual(filters.value as? String, "No filters")
+        XCTAssertFalse(app.buttons["map-clear-filters"].exists)
     }
 
     private func openCuvier(in app: XCUIApplication) {

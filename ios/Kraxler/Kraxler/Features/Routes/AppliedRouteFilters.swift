@@ -6,89 +6,58 @@ struct AppliedRouteFilters: View {
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                if let discipline = filters.discipline {
-                    filterChip(discipline.displayName) { filters.discipline = nil }
-                }
-                if filters.gradeSystem != nil {
-                    filterChip(gradeFilterTitle) {
-                        filters.gradeSystem = nil
-                        filters.gradeMin = nil
-                        filters.gradeMax = nil
+                ForEach(filters.activeTags, id: \.self) { tag in
+                    let title = filters.title(for: tag)
+                    Button {
+                        filters.remove(tag)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(title)
+                            Image(systemName: "xmark")
+                                .font(.caption.bold())
+                                .foregroundStyle(KraxlerDesign.actionColor)
+                        }
+                        .font(.subheadline.weight(.medium))
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 38)
+                        .background(KraxlerDesign.accent.opacity(0.13), in: Capsule())
+                        .frame(minHeight: 44)
+                        .contentShape(Capsule())
                     }
-                }
-                ForEach(filters.styles.sorted(by: { $0.rawValue < $1.rawValue }), id: \.self) {
-                    style in
-                    filterChip(style.displayName) { filters.styles.remove(style) }
-                }
-                if filters.lengthMin != nil || filters.lengthMax != nil {
-                    filterChip(lengthFilterTitle) {
-                        filters.lengthMin = nil
-                        filters.lengthMax = nil
-                    }
-                }
-                if filters.pitchesMin != nil || filters.pitchesMax != nil {
-                    filterChip(pitchFilterTitle) {
-                        filters.pitchesMin = nil
-                        filters.pitchesMax = nil
-                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Remove \(title) filter")
                 }
             }
         }
         .scrollIndicators(.hidden)
-
     }
+}
 
-    private func filterChip(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Text(title)
-                Image(systemName: "xmark").font(.caption2.bold())
+struct MapFilterSummary: View {
+    @Binding var filters: RouteFilters
+
+    var body: some View {
+        let tags = filters.activeTags
+        if let first = tags.first {
+            Button {
+                filters = RouteFilters()
+            } label: {
+                HStack(spacing: 6) {
+                    Text(filters.title(for: first)).lineLimit(1)
+                    if tags.count > 1 { Text("+\(tags.count - 1)") }
+                    Image(systemName: "xmark").font(.caption.bold())
+                }
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 13)
+                .frame(minHeight: 38)
+                .glassEffect(.regular.interactive(), in: .capsule)
+                .frame(minHeight: 44)
+                .contentShape(Capsule())
             }
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 12)
-            .frame(height: 34)
-            .background(Color(.secondarySystemBackground), in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Remove \(title) filter")
-    }
-
-    private var gradeFilterTitle: String {
-        switch (filters.gradeMin, filters.gradeMax) {
-        case (.some(let minimum), .some(let maximum)): "\(minimum)–\(maximum)"
-        case (.some(let minimum), .none): "\(minimum)+"
-        case (.none, .some(let maximum)): "Up to \(maximum)"
-        case (.none, .none): filters.gradeSystem?.displayName ?? "Grade"
-        }
-    }
-
-    private var lengthFilterTitle: String {
-        switch (filters.lengthMin, filters.lengthMax) {
-        case (.some(let minimum), .some(let maximum)) where minimum == maximum:
-            "\(minimum) m"
-        case (.some(let minimum), .some(let maximum)):
-            "\(minimum)–\(maximum) m"
-        case (.some(let minimum), .none):
-            "\(minimum)+ m"
-        case (.none, .some(let maximum)):
-            "Up to \(maximum) m"
-        case (.none, .none):
-            "Length"
-        }
-    }
-
-    private var pitchFilterTitle: String {
-        switch (filters.pitchesMin, filters.pitchesMax) {
-        case (.some(let minimum), .some(let maximum)) where minimum == maximum:
-            "\(minimum) \(minimum == 1 ? "pitch" : "pitches")"
-        case (.some(let minimum), .some(let maximum)):
-            "\(minimum)–\(maximum) pitches"
-        case (.some(let minimum), .none):
-            "\(minimum)+ pitches"
-        case (.none, .some(let maximum)):
-            "Up to \(maximum) \(maximum == 1 ? "pitch" : "pitches")"
-        case (.none, .none):
-            "Pitches"
+            .buttonStyle(.plain)
+            .accessibilityLabel("Clear map and area filters")
+            .accessibilityValue(tags.map { filters.title(for: $0) }.joined(separator: ", "))
+            .accessibilityIdentifier("map-clear-filters")
         }
     }
 }

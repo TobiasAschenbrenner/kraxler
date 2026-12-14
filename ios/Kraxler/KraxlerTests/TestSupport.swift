@@ -116,6 +116,7 @@ extension KraxlerTests {
 final class AuthenticationClientSpy {
     private var account: AuthenticatedAccount?
     private var observer: AuthenticationClient.AccountObserver?
+    var tokenError: Error?
     private(set) var signOutCallCount = 0
     private(set) var appleSignInCallCount = 0
     private(set) var googleSignInCallCount = 0
@@ -167,7 +168,8 @@ final class AuthenticationClientSpy {
                 updateAccount(nil)
             },
             idToken: { [self] in
-                account == nil ? nil : "test-token"
+                if let tokenError { throw tokenError }
+                return account == nil ? nil : "test-token"
             }
         )
     }
@@ -188,13 +190,18 @@ final class OfflineMapStoreSpy: OfflineMapStore {
     private(set) var removedAreaIDs: [String] = []
     var downloadError: Error?
     var removalError: Error?
+    var beforeReturningInventory: (() async -> Void)?
 
     init(downloadedAreaIDs: Set<String> = []) {
         downloadedAreaIDsValue = downloadedAreaIDs
     }
 
     func downloadedAreaIDs() async throws -> Set<String> {
-        downloadedAreaIDsValue
+        let snapshot = downloadedAreaIDsValue
+        let callback = beforeReturningInventory
+        beforeReturningInventory = nil
+        await callback?()
+        return snapshot
     }
 
     func downloadMap(

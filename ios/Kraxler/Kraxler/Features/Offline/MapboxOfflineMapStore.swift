@@ -38,7 +38,10 @@ final class MapboxOfflineMapStore: OfflineMapStore {
 
     func downloadedAreaIDs() async throws -> Set<String> {
         let regions = try await allTileRegions()
-        return Set(regions.compactMap { Self.areaID(from: $0.id) })
+        let completeRegions = regions.filter {
+            $0.requiredResourceCount > 0 && $0.completedResourceCount == $0.requiredResourceCount
+        }
+        return Set(completeRegions.compactMap { Self.areaID(from: $0.id) })
     }
 
     func downloadMap(

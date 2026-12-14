@@ -23,6 +23,7 @@ final class OfflineDownloadsStore {
 
     private let climbingRepository: ClimbingRepository
     private let offlineMapStore: OfflineMapStore
+    @ObservationIgnored private var inventoryRequest: UUID?
 
     var downloadedManifests: [OfflineAreaManifest] {
         manifestsByAreaID.values.sorted {
@@ -46,18 +47,20 @@ final class OfflineDownloadsStore {
                     .map { ($0.area.id, $0) }
             )
         } catch {
-            manifestsByAreaID = [:]
+            // A temporary read error doesn't mean the user's downloads were deleted.
+            return
         }
 
         downloadedTopoAreaIDs = Set(downloadedManifests.filter {
             climbingRepository.hasDownloadedTopos(for: $0)
         }.map(\.id))
 
-        do {
-            downloadedMapAreaIDs = try await offlineMapStore.downloadedAreaIDs()
-        } catch {
-            downloadedMapAreaIDs = []
-        }
+        // A download or deletion can finish while Mapbox reads its regions.
+        let request = UUID()
+        inventoryRequest = request
+        let areaIDs = try? await offlineMapStore.downloadedAreaIDs()
+        guard inventoryRequest == request, !Task.isCancelled else { return }
+        downloadedMapAreaIDs = areaIDs ?? []
     }
 
     func manifest(for areaID: String) -> OfflineAreaManifest? {
@@ -93,39 +96,38 @@ final class OfflineDownloadsStore {
 
         operationsByAreaID[area.id] = .downloading
         downloadProgressByAreaID[area.id] = 0
+        defer { downloadProgressByAreaID[area.id] = nil }
         let hadMapBeforeDownload = downloadedMapAreaIDs.contains(area.id)
 
         do {
             try await offlineMapStore.downloadMap(for: area) { [weak self] progress in
                 self?.downloadProgressByAreaID[area.id] = progress * 0.8
             }
-            downloadedMapAreaIDs.insert(area.id)
 
             try Task.checkCancellation()
             let manifest = try await climbingRepository.download(area) { [weak self] progress in
                 self?.downloadProgressByAreaID[area.id] = 0.8 + progress * 0.2
             }
-            try Task.checkCancellation()
+            // The repository has committed this package. Publish it even if
+            // the calling view disappeared just as the save completed.
+            inventoryRequest = nil
+            downloadedMapAreaIDs.insert(area.id)
             manifestsByAreaID[area.id] = manifest
             downloadedTopoAreaIDs.insert(area.id)
             operationsByAreaID[area.id] = .idle
-            downloadProgressByAreaID[area.id] = nil
-        } catch is CancellationError {
-            if !hadMapBeforeDownload {
-                try? await offlineMapStore.removeMap(for: area.id)
-                downloadedMapAreaIDs.remove(area.id)
-            }
-            operationsByAreaID[area.id] = .idle
-            downloadProgressByAreaID[area.id] = nil
         } catch {
             if !hadMapBeforeDownload {
                 try? await offlineMapStore.removeMap(for: area.id)
+                inventoryRequest = nil
                 downloadedMapAreaIDs.remove(area.id)
             }
-            operationsByAreaID[area.id] = .failed(
-                "The area could not be downloaded. Check your connection and try again."
-            )
-            downloadProgressByAreaID[area.id] = nil
+            if error is CancellationError || Task.isCancelled {
+                operationsByAreaID[area.id] = .idle
+            } else {
+                operationsByAreaID[area.id] = .failed(
+                    "The area could not be downloaded. Check your connection and try again."
+                )
+            }
         }
     }
 
@@ -138,12 +140,14 @@ final class OfflineDownloadsStore {
 
         do {
             try await offlineMapStore.removeMap(for: areaID)
+            inventoryRequest = nil
             downloadedMapAreaIDs.remove(areaID)
             try climbingRepository.removeDownload(for: areaID)
             manifestsByAreaID[areaID] = nil
             downloadedTopoAreaIDs.remove(areaID)
             operationsByAreaID[areaID] = .idle
         } catch {
+            await load()
             operationsByAreaID[areaID] = .failed(
                 "The downloaded area could not be removed. Please try again."
             )

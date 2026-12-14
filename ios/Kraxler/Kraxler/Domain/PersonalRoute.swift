@@ -16,7 +16,7 @@ nonisolated struct PersonalRouteState: Codable, Equatable, Sendable {
     }
 }
 
-nonisolated struct PersonalRoute: Codable, Identifiable, Sendable {
+nonisolated struct PersonalRoute: Codable, Hashable, Identifiable, Sendable {
     let route: ClimbingRoute
     let areaName: String?
     let climbingAreaId: String?

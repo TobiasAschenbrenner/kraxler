@@ -3,8 +3,6 @@ import SwiftUI
 struct RouteSummaryRow: View {
     let route: ClimbingRoute
     var personalState: PersonalRouteState?
-    var statusSymbol: String?
-    var statusColor: Color = KraxlerDesign.accent
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
@@ -36,11 +34,6 @@ struct RouteSummaryRow: View {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(KraxlerDesign.actionColor)
                     .accessibilityLabel("Ticked")
-            }
-            if let statusSymbol {
-                Image(systemName: statusSymbol)
-                    .foregroundStyle(statusColor)
-                    .accessibilityHidden(true)
             }
         }
         .padding(.vertical, 6)

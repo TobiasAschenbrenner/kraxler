@@ -24,6 +24,8 @@ struct LibraryScreen: View {
         NavigationStack {
             libraryContent
                 .toolbar(.hidden, for: .navigationBar)
+                // Keep the detail open even when a change removes its row from this section.
+                .navigationDestination(for: PersonalRoute.self, destination: routeDetail)
         }
         .task(id: LibraryRequest(
             accountID: authSession.account?.id,
@@ -43,8 +45,8 @@ struct LibraryScreen: View {
         VStack(spacing: 0) {
             CardTitleHeader(title: "Library", identifier: "library", closeCard: closeCard)
             sectionPicker
-
             routeList
+                .id(selectedSection)
         }
         .background(KraxlerScreenBackground())
     }
@@ -72,52 +74,15 @@ struct LibraryScreen: View {
         case .idle, .loading:
             RouteListPlaceholder(label: "Loading your routes…")
 
-        case .loaded where displayedRoutes.isEmpty:
-            ContentUnavailableView(
-                selectedSection == .saved ? "No saved routes" : "No ticked routes",
-                systemImage: selectedSection == .saved ? "bookmark" : "checkmark.circle",
-                description: nil
-            )
-
         case .loaded:
-            List {
-                ForEach(groupedRoutes) { group in
-                    Section(group.areaName) {
-                        ForEach(group.routes) { personalRoute in
-                            NavigationLink {
-                                RouteDetailScreen(
-                                    routeID: personalRoute.routeId,
-                                    climbingRepository: climbingRepository,
-                                    initialRoute: personalRoute.route,
-                                    areaName: personalRoute.areaName,
-                                    climbingAreaID: personalRoute.climbingAreaId,
-                                    isInCard: true,
-                                    personalRoutesStore: personalRoutesStore
-                                )
-                                .toolbar(.hidden, for: .navigationBar)
-                                .overlay(alignment: .top) {
-                                    RouteCardHeader(origin: "library", closeCard: closeCard)
-                                }
-                            } label: {
-                                RouteSummaryRow(
-                                    route: personalRoute.route,
-                                    statusSymbol: selectedSection == .saved
-                                        ? "bookmark.fill"
-                                        : "checkmark.circle.fill"
-                                )
-                            }
-                            .accessibilityIdentifier(
-                                "library-route-\(personalRoute.routeId)"
-                            )
-                        }
-                    }
-                    .listRowBackground(KraxlerDesign.sectionBackground)
-                }
-            }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .refreshable {
-                await personalRoutesStore.load(force: true)
+            let groups = groupedRoutes
+            if groups.isEmpty {
+                ContentUnavailableView(
+                    selectedSection == .saved ? "No saved routes" : "No ticked routes",
+                    systemImage: selectedSection == .saved ? "bookmark" : "checkmark.circle"
+                )
+            } else {
+                groupedList(groups)
             }
 
         case .failed(let message):
@@ -136,18 +101,54 @@ struct LibraryScreen: View {
         }
     }
 
-    private var displayedRoutes: [PersonalRoute] {
-        personalRoutesStore.routes.filter { personalRoute in
-            switch selectedSection {
-            case .saved:
-                personalRoute.isSaved
-            case .ticked:
-                personalRoute.isTicked
+    private func groupedList(_ groups: [LibraryRouteGroup]) -> some View {
+        List {
+            ForEach(groups) { group in
+                Section {
+                    ForEach(group.routes) { entry in
+                        NavigationLink(value: entry) {
+                            RouteSummaryRow(route: entry.route)
+                        }
+                        .accessibilityIdentifier("library-route-\(entry.routeId)")
+                    }
+                } header: {
+                    Text(group.areaName)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                        .textCase(nil)
+                }
+                .listRowBackground(KraxlerDesign.sectionBackground)
             }
+        }
+        .listStyle(.insetGrouped)
+        .contentMargins(.top, 0, for: .scrollContent)
+        .scrollContentBackground(.hidden)
+        .refreshable { await personalRoutesStore.load(force: true) }
+    }
+
+    private func routeDetail(_ entry: PersonalRoute) -> some View {
+        RouteDetailScreen(
+            routeID: entry.routeId,
+            climbingRepository: climbingRepository,
+            initialRoute: entry.route,
+            areaName: entry.areaName,
+            climbingAreaID: entry.climbingAreaId,
+            isInCard: true,
+            personalRoutesStore: personalRoutesStore
+        )
+        .toolbar(.hidden, for: .navigationBar)
+        .overlay(alignment: .top) {
+            RouteCardHeader(origin: "library", closeCard: closeCard)
         }
     }
 
     private var groupedRoutes: [LibraryRouteGroup] {
-        LibraryRouteGroup.grouping(displayedRoutes)
+        let routes = personalRoutesStore.routes.filter { entry in
+            switch selectedSection {
+            case .saved: entry.isSaved
+            case .ticked: entry.isTicked
+            }
+        }
+        return LibraryRouteGroup.grouping(routes)
     }
 }

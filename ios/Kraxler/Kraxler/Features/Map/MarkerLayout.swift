@@ -32,21 +32,33 @@ nonisolated enum MarkerLayout {
     static func markers(
         areas: [ClimbingArea], routes: [MapRoute], filters: RouteFilters, zoom: Double
     ) -> [ClimbingMarker] {
+        var grid = MarkerGrid(zoom: zoom, spacing: spacing)
+        let orderedAreas = areas.sorted { $0.id < $1.id }
+
+        // At area zoom, only an active filter needs to inspect routes. Keep
+        // just the matching IDs instead of copying every route into a group.
+        if zoom < routeZoom {
+            if filters.isEmpty {
+                for area in orderedAreas { grid.add(area: area) }
+            } else {
+                let matches = routes.lazy.filter { $0.route.matches(filters) }
+                let ids = Set(matches.map(\.climbingAreaId))
+                for area in orderedAreas where ids.contains(area.id) { grid.add(area: area) }
+            }
+            return grid.markers
+        }
+
         let matches = filters.isEmpty ? routes : routes.filter { $0.route.matches(filters) }
         let byArea = Dictionary(grouping: matches, by: \.climbingAreaId)
-        var grid = MarkerGrid(zoom: zoom, spacing: spacing)
-
-        let showsStarts = zoom >= routeZoom
-        for area in areas.sorted(by: { $0.id < $1.id }) {
+        for area in orderedAreas {
             let matching = byArea[area.id] ?? []
             guard filters.isEmpty || !matching.isEmpty else { continue }
             // Inherited sector and area coordinates are never precise route starts.
-            if !showsStarts || matching.isEmpty || matching.contains(where: { !$0.hasVerifiedStart }) {
+            if matching.isEmpty || matching.contains(where: { !$0.hasVerifiedStart }) {
                 grid.add(area: area)
             }
         }
         // A start may be inside the window even when its parent is outside.
-        guard showsStarts else { return grid.markers }
         for start in matches.filter(\.hasVerifiedStart).sorted(by: { $0.id < $1.id }) {
             grid.add(route: start)
         }

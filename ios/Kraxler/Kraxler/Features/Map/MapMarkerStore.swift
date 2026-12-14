@@ -61,7 +61,17 @@ final class MapMarkerStore {
         if areaBounds?.covers(needed) != true {
             areaBounds = visible.padded(by: 0.5)
         }
-        guard needsRoutes, routeBounds?.covers(needed) != true else { return }
+        guard routeBounds?.covers(needed) != true else { return }
+        guard needsRoutes else {
+            // Moving away at area zoom also invalidates any late route response.
+            if routeBounds != nil {
+                requestID = UUID()
+                routeBounds = nil
+                routes = []
+                routeStatus = .idle
+            }
+            return
+        }
         routeBounds = visible.padded(by: 0.5)
         routeStatus = .loading
         requestID = UUID()
@@ -76,7 +86,9 @@ final class MapMarkerStore {
             let response = try await fetch(bounds)
             guard !Task.isCancelled, id == requestID else { return }
             routes = response
-            refreshMarkers()
+            if zoom >= MarkerLayout.routeZoom || !filters.isEmpty {
+                refreshMarkers()
+            }
             routeStatus = .loaded
         } catch {
             guard !Task.isCancelled, id == requestID else { return }

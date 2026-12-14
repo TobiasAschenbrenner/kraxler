@@ -123,6 +123,34 @@ extension KraxlerTests {
     }
 
     @Test
+    func movingAwayFromRouteZoomDiscardsStaleRoutesButKeepsAreaPins() async throws {
+        let store = MapMarkerStore()
+        let area = crag("crag", 11)
+        store.updateAreas([area])
+        store.updateZoom(17)
+        let close = MapBounds(west: 10.99, south: 48.99, east: 11.01, north: 49.01)
+        store.updateWindow(close)
+        let first = try #require(store.routeBounds)
+        let route = mapRoute("old", 11)
+        await store.loadRoutes(in: first) { _ in [route] }
+        #expect(store.markers == [.routes([route])])
+
+        await store.loadRoutes(in: first) { _ in
+            store.updateZoom(9)
+            store.updateWindow(.world)
+            return [route]
+        }
+        #expect(store.routeBounds == nil)
+        #expect(store.routeStatus == .idle)
+        #expect(store.markers == [.areas([area])])
+
+        store.updateZoom(17)
+        store.updateWindow(close)
+        #expect(store.routeStatus == .loading)
+        #expect(store.markers == [.areas([area])])
+    }
+
+    @Test
     func mapRoutesKeepTheParentAndPrecisionOffline() throws {
         let store = try makeOfflineStore()
         let area = crag("crag", 11)

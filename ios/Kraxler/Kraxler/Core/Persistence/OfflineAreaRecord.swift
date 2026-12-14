@@ -90,6 +90,7 @@ final class OfflineRouteRecord {
     var name: String
     var longitude: Double
     var latitude: Double
+    var locationPrecisionRawValue: String?
     var disciplineRawValue: String
     var gradeSystemRawValue: String
     var gradeValue: String
@@ -107,6 +108,7 @@ final class OfflineRouteRecord {
         name = route.name
         longitude = route.location.coordinates[0]
         latitude = route.location.coordinates[1]
+        locationPrecisionRawValue = route.locationPrecision?.rawValue
         disciplineRawValue = route.discipline.rawValue
         gradeSystemRawValue = route.grade.system.rawValue
         gradeValue = route.grade.value
@@ -149,7 +151,8 @@ final class OfflineRouteRecord {
             lengthMeters: lengthMeters,
             pitches: pitches,
             description: routeDescription,
-            topos: toposData.flatMap { try? JSONDecoder().decode([ClimbingRoute.Topo].self, from: $0) }
+            topos: toposData.flatMap { try? JSONDecoder().decode([ClimbingRoute.Topo].self, from: $0) },
+            locationPrecision: locationPrecisionRawValue.flatMap(ClimbingRoute.LocationPrecision.init(rawValue:))
         )
     }
 }

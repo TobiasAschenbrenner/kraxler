@@ -26,6 +26,38 @@ nonisolated struct MapBounds: Equatable, Hashable, Sendable {
         )
     }
 
+    static let world = MapBounds(west: -180, south: -90, east: 180, north: 90)
+
+    func contains(_ point: GeoJSONPoint) -> Bool {
+        let coordinate = point.coordinate
+        return queryRegions.contains {
+            ($0.west...$0.east).contains(coordinate.longitude)
+                && ($0.south...$0.north).contains(coordinate.latitude)
+        }
+    }
+
+    func covers(_ bounds: MapBounds) -> Bool {
+        let coverage = queryRegions
+        return bounds.queryRegions.allSatisfy { region in
+            coverage.contains {
+                $0.west <= region.west && $0.east >= region.east
+                    && $0.south <= region.south && $0.north >= region.north
+            }
+        }
+    }
+
+    func padded(by fraction: Double) -> MapBounds {
+        let regions = queryRegions
+        guard let first = regions.first else { return self }
+        let width = regions.reduce(0.0) { $0 + $1.east - $1.west }
+        let extra = width * fraction
+        let height = (first.north - first.south) * fraction
+        return MapBounds(
+            west: first.west - extra, south: max(-90, first.south - height),
+            east: first.west + width + extra, north: min(90, first.north + height)
+        )
+    }
+
     var queryValue: String {
         [west, south, east, north]
             .map { String($0) }

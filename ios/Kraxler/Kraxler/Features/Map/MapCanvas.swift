@@ -9,29 +9,35 @@ struct MapCanvas: View {
     let showsLocation: Bool
     let selectedAreaID: String?
     let coveredHeight: CGFloat
-    let selectArea: (ClimbingArea) -> Void
+    let filters: RouteFilters
+    let selectMarker: (ClimbingMarker) -> Void
     let onEmptyTap: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
-    @State private var requestedBounds = MapBounds(west: 1.65, south: 48.05, east: 12.15, north: 50.15)
+    @State private var retry = 0
+
+    private var store: MapMarkerStore { model.markerStore }
+
+    private var status: MapScreenModel.LoadStatus {
+        if case .failed = model.loadStatus { return model.loadStatus }
+        if store.needsRoutes, case .failed = store.routeStatus { return store.routeStatus }
+        if !filters.isEmpty, store.markers.isEmpty, store.routeStatus == .loading { return .loading }
+        return model.loadStatus
+    }
 
     var body: some View {
         GeometryReader { geometry in
             MapReader { proxy in
                 MapboxMaps.Map(viewport: $camera.viewport) {
-                    ForEvery(model.visibleAreas) { area in
-                        MapViewAnnotation(coordinate: area.location.coordinate) {
-                            Button {
-                                selectArea(area)
-                            } label: {
-                                MapAreaMarker(isSelected: selectedAreaID == area.id)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(area.name)
-                            .accessibilityIdentifier("map-area-\(area.id)")
+                    ForEvery(store.markers) { marker in
+                        MapViewAnnotation(coordinate: marker.coordinate) {
+                            MapMarkerButton(marker: marker, selectedAreaID: selectedAreaID, select: selectMarker)
                         }
-                        .allowOverlap(false)
-                        .priority(area.type.annotationPriority)
+                        // We resolve collisions as groups. Mapbox must not discard
+                        // interactive pins near padding, other pins or the puck.
+                        .allowOverlap(true)
+                        .allowOverlapWithPuck(true)
+                        .ignoreCameraPadding(true)
                     }
 
                     if showsLocation {
@@ -47,21 +53,37 @@ struct MapCanvas: View {
                 .ornamentOptions(ornaments)
                 .onCameraChanged { event in
                     camera.updateBearing(event.cameraState.bearing)
+                    store.updateZoom(event.cameraState.zoom)
+                    updateWindow(using: proxy, mapSize: geometry.size)
                 }
                 .onMapIdle { _ in
-                    updateVisibleBounds(using: proxy, mapSize: geometry.size)
+                    guard let state = proxy.map?.cameraState else { return }
+                    store.updateZoom(state.zoom)
+                    updateWindow(using: proxy, mapSize: geometry.size)
+                    camera.scale = CompactMapScale(latitude: state.center.latitude, zoom: state.zoom)
+                }
+                .onChange(of: filters, initial: true) { _, value in
+                    store.updateFilters(value)
+                    updateWindow(using: proxy, mapSize: geometry.size)
                 }
             }
         }
         .ignoresSafeArea()
         .overlay(alignment: .top) {
-            MapLoadStatusView(status: model.loadStatus) {
-                Task { await model.loadAreas(in: requestedBounds, force: true) }
-            }
+            MapLoadStatusView(status: status) { retry += 1 }
         }
-        .task(id: MapRequestKey(bounds: requestedBounds, connectionRevision: connectionRevision)) {
-            guard loadsRemoteAreas else { return }
-            await model.loadAreas(in: requestedBounds, force: true)
+        // A brief debounce skips intermediate windows during camera animations.
+        .task(id: MapRequestKey(connection: connectionRevision, retry: retry, bounds: store.areaBounds)) {
+            guard loadsRemoteAreas, let bounds = store.areaBounds else { return }
+            try? await Task.sleep(for: .milliseconds(130))
+            guard !Task.isCancelled else { return }
+            await model.loadAreas(in: bounds, force: true)
+        }
+        .task(id: MapRequestKey(connection: connectionRevision, retry: retry, bounds: store.routeBounds)) {
+            guard loadsRemoteAreas, let bounds = store.routeBounds else { return }
+            try? await Task.sleep(for: .milliseconds(130))
+            guard !Task.isCancelled else { return }
+            await model.loadMapRoutes(in: bounds)
         }
     }
 
@@ -92,30 +114,15 @@ struct MapCanvas: View {
         )
     }
 
-    private func updateVisibleBounds(using proxy: MapProxy, mapSize: CGSize) {
+    private func updateWindow(using proxy: MapProxy, mapSize: CGSize) {
         guard mapSize.width > 0, mapSize.height > 0, let map = proxy.map else { return }
-
         let bounds = map.coordinateBounds(for: CGRect(origin: .zero, size: mapSize))
-        requestedBounds = MapBounds(southwest: bounds.southwest, northeast: bounds.northeast)
-        let state = map.cameraState
-        camera.scale = CompactMapScale(latitude: state.center.latitude, zoom: state.zoom)
-    }
-}
-
-extension ClimbingArea.AreaType {
-    fileprivate var annotationPriority: Int {
-        switch self {
-        case .region:
-            0
-        case .climbingArea:
-            2
-        case .sector:
-            1
-        }
+        store.updateWindow(MapBounds(southwest: bounds.southwest, northeast: bounds.northeast))
     }
 }
 
 private struct MapRequestKey: Hashable {
-    let bounds: MapBounds
-    let connectionRevision: Int
+    let connection: Int
+    let retry: Int
+    let bounds: MapBounds?
 }

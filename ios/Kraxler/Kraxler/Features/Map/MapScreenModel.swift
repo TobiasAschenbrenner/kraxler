@@ -1,4 +1,3 @@
-import CoreLocation
 import Foundation
 import Observation
 
@@ -15,48 +14,28 @@ final class MapScreenModel {
     private let climbingRepository: ClimbingRepository
     private var lastLoadedBounds: MapBounds?
     private var requestID = UUID()
+    private var downloadedAreaIDs: Set<String> = []
 
     private(set) var areas: [ClimbingArea]
     private(set) var loadStatus: LoadStatus
     private(set) var contentSource: ClimbingContentSource?
 
+    let markerStore = MapMarkerStore()
+
     var visibleAreas: [ClimbingArea] {
-        var areasByLocation: [MapLocationKey: ClimbingArea] = [:]
-
-        for area in areas {
-            let key = MapLocationKey(coordinate: area.location.coordinate)
-
-            guard let currentArea = areasByLocation[key] else {
-                areasByLocation[key] = area
-                continue
-            }
-
-            if area.type.mapMarkerPriority > currentArea.type.mapMarkerPriority {
-                areasByLocation[key] = area
-            }
-        }
-
-        return areasByLocation.values.sorted {
-            $0.name.localizedStandardCompare($1.name) == .orderedAscending
-        }
+        // A sector can also be downloaded independently through Search.
+        areas.filter { $0.type == .climbingArea || downloadedAreaIDs.contains($0.id) }
     }
 
-    init(
+    convenience init(
         apiClient: APIClient,
         initialAreas: [ClimbingArea] = [],
         initialErrorMessage: String? = nil
     ) {
-        climbingRepository = ClimbingRepository(apiClient: apiClient)
-        areas = initialAreas
-        contentSource = initialAreas.isEmpty ? nil : .remote
-
-        if let initialErrorMessage {
-            loadStatus = .failed(initialErrorMessage)
-        } else if initialAreas.isEmpty {
-            loadStatus = .idle
-        } else {
-            loadStatus = .loaded
-        }
+        self.init(
+            climbingRepository: ClimbingRepository(apiClient: apiClient),
+            initialAreas: initialAreas, initialErrorMessage: initialErrorMessage
+        )
     }
 
     init(
@@ -75,6 +54,11 @@ final class MapScreenModel {
         } else {
             loadStatus = .loaded
         }
+        markerStore.updateAreas(visibleAreas)
+    }
+
+    func loadMapRoutes(in bounds: MapBounds) async {
+        await markerStore.loadRoutes(in: bounds, fetch: climbingRepository.mapRoutes(in:))
     }
 
     func loadAreas(in bounds: MapBounds, force: Bool = false) async {
@@ -99,11 +83,13 @@ final class MapScreenModel {
 
             if response.source == .offline {
                 // Keep already visible pins through brief outages, adding downloaded areas.
-                let downloadedIDs = Set(response.value.map(\.id))
-                areas = areas.filter { !downloadedIDs.contains($0.id) } + response.value
+                downloadedAreaIDs = Set(response.value.map(\.id))
+                areas = areas.filter { !downloadedAreaIDs.contains($0.id) } + response.value
             } else {
+                downloadedAreaIDs.removeAll()
                 areas = response.value
             }
+            markerStore.updateAreas(visibleAreas)
             contentSource = response.source
             lastLoadedBounds = bounds
             loadStatus = .loaded
@@ -113,31 +99,6 @@ final class MapScreenModel {
             guard !Task.isCancelled, requestID == currentRequest,
                   (error as? URLError)?.code != .cancelled else { return }
             loadStatus = areas.isEmpty ? .failed("Couldn’t load climbing areas.") : .loaded
-        }
-    }
-}
-
-private struct MapLocationKey: Hashable {
-    private static let precision = 100_000.0
-
-    let latitude: Int
-    let longitude: Int
-
-    init(coordinate: CLLocationCoordinate2D) {
-        latitude = Int((coordinate.latitude * Self.precision).rounded())
-        longitude = Int((coordinate.longitude * Self.precision).rounded())
-    }
-}
-
-private extension ClimbingArea.AreaType {
-    var mapMarkerPriority: Int {
-        switch self {
-        case .region:
-            1
-        case .sector:
-            2
-        case .climbingArea:
-            3
         }
     }
 }

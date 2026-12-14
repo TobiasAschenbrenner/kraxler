@@ -46,7 +46,8 @@ struct MapScreen: View {
                     showsLocation: locationAuthorization.isAuthorized,
                     selectedAreaID: card?.areaID,
                     coveredHeight: isExpanded ? 0 : geometry.size.height * (card?.heightFraction ?? 0),
-                    selectArea: { present(.area($0)) },
+                    filters: filters,
+                    selectMarker: selectMarker,
                     onEmptyTap: closeCard
                 )
 
@@ -139,6 +140,15 @@ struct MapScreen: View {
                 filters: $filters,
                 closeCard: closeCard
             )
+        case .markers(let marker):
+            MarkerCard(
+                marker: marker,
+                areas: model.visibleAreas,
+                climbingRepository: climbingRepository,
+                personalRoutesStore: personalRoutesStore,
+                openArea: { present(.area($0)) },
+                closeCard: closeCard
+            )
         case .library:
             LibraryScreen(
                 personalRoutesStore: personalRoutesStore,
@@ -153,6 +163,20 @@ struct MapScreen: View {
                 closeCard: closeCard
             )
         }
+    }
+
+    private func selectMarker(_ marker: ClimbingMarker) {
+        if case .areas(let areas, let nearby) = marker, nearby.isEmpty {
+            if areas.count == 1 {
+                present(.area(areas[0]))
+                return
+            }
+            if camera.expand(areas, from: model.markerStore.zoom, animated: !reduceMotion) {
+                closeCard()
+                return
+            }
+        }
+        present(.markers(marker))
     }
 
     private func present(_ destination: MapCard) {

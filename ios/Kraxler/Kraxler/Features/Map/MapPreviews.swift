@@ -27,7 +27,8 @@ import SwiftUI
             showsLocation: false,
             selectedAreaID: nil,
             coveredHeight: 0,
-            selectArea: { _ in },
+            filters: RouteFilters(),
+            selectMarker: { _ in },
             onEmptyTap: {}
         )
     }

@@ -1,6 +1,10 @@
 import Foundation
 
 nonisolated struct ClimbingRoute: Codable, Hashable, Identifiable, Sendable {
+    enum LocationPrecision: String, Codable, Sendable {
+        case area, sector, route
+    }
+
     enum Discipline: String, CaseIterable, Codable, Sendable {
         case sport
         case trad
@@ -44,6 +48,7 @@ nonisolated struct ClimbingRoute: Codable, Hashable, Identifiable, Sendable {
     let areaId: String
     let name: String
     let location: GeoJSONPoint
+    let locationPrecision: LocationPrecision?
     let discipline: Discipline
     let grade: Grade
     let styles: [Style]
@@ -63,12 +68,14 @@ nonisolated struct ClimbingRoute: Codable, Hashable, Identifiable, Sendable {
         lengthMeters: Double?,
         pitches: Int?,
         description: String?,
-        topos: [Topo]? = nil
+        topos: [Topo]? = nil,
+        locationPrecision: LocationPrecision? = nil
     ) {
         self.id = id
         self.areaId = areaId
         self.name = name
         self.location = location
+        self.locationPrecision = locationPrecision
         self.discipline = discipline
         self.grade = grade
         self.styles = styles
@@ -106,7 +113,7 @@ extension ClimbingRoute.GradeSystem {
         }
     }
 
-    var values: [String] {
+    nonisolated var values: [String] {
         switch self {
         case .uiaa:
             [

@@ -52,6 +52,18 @@ final class ClimbingRepository {
         }
     }
 
+    func mapRoutes(in bounds: MapBounds) async throws -> [MapRoute] {
+        try Task.checkCancellation()
+        if isOffline { return try offlineStore?.mapRoutes(in: bounds) ?? [] }
+        do {
+            return try await apiClient.mapRoutes(in: bounds)
+        } catch {
+            try Self.checkCancellation(error)
+            guard isOffline || Self.isConnectionLoss(error) else { throw error }
+            return try offlineStore?.mapRoutes(in: bounds) ?? []
+        }
+    }
+
     func routes(
         for areaID: String,
         filters: RouteFilters = RouteFilters()
@@ -199,62 +211,5 @@ final class ClimbingRepository {
         let manifests = try offlineStore.manifests()
         topoStore.pruneDownloads(retaining: Set(manifests.compactMap(\.topoDownloadID)))
         return manifests
-    }
-}
-
-private extension ClimbingRoute {
-    func matches(_ filters: RouteFilters) -> Bool {
-        if let discipline = filters.discipline, self.discipline != discipline {
-            return false
-        }
-
-        if let gradeSystem = filters.gradeSystem, grade.system != gradeSystem {
-            return false
-        }
-
-        if let gradeMin = filters.gradeMin,
-           let rank = grade.system.rank(for: gradeMin),
-           grade.rank < rank {
-            return false
-        }
-
-        if let gradeMax = filters.gradeMax,
-           let rank = grade.system.rank(for: gradeMax),
-           grade.rank > rank {
-            return false
-        }
-
-        if !filters.styles.isEmpty,
-           filters.styles.isDisjoint(with: Set(styles)) {
-            return false
-        }
-
-        if let lengthMin = filters.lengthMin,
-           (lengthMeters ?? 0) < Double(lengthMin) {
-            return false
-        }
-
-        if let lengthMax = filters.lengthMax,
-           (lengthMeters ?? .greatestFiniteMagnitude) > Double(lengthMax) {
-            return false
-        }
-
-        if let pitchesMin = filters.pitchesMin,
-           (pitches ?? 0) < pitchesMin {
-            return false
-        }
-
-        if let pitchesMax = filters.pitchesMax,
-           (pitches ?? .max) > pitchesMax {
-            return false
-        }
-
-        return true
-    }
-}
-
-private extension ClimbingRoute.GradeSystem {
-    func rank(for value: String) -> Int? {
-        values.firstIndex(of: value).map { $0 + 1 }
     }
 }

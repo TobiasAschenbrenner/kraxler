@@ -71,16 +71,26 @@ final class OfflineClimbingStore {
     }
 
     func areas(in bounds: MapBounds) throws -> [ClimbingArea] {
-        let regions = bounds.queryRegions
-        return try areaRecords()
-            .compactMap(\.domainValue)
-            .filter { area in
-                let coordinate = area.location.coordinate
-                return regions.contains { region in
-                    (region.west...region.east).contains(coordinate.longitude)
-                        && (region.south...region.north).contains(coordinate.latitude)
-                }
+        try areaRecords().compactMap(\.domainValue).filter { bounds.contains($0.location) }
+    }
+
+    func mapRoutes(in bounds: MapBounds) throws -> [MapRoute] {
+        var results: [MapRoute] = []
+        // The same route may be downloaded with both its sector and its parent.
+        var seen = Set<String>()
+        let crag = ClimbingArea.AreaType.climbingArea.rawValue
+        let records = try areaRecords().sorted { $0.typeRawValue == crag && $1.typeRawValue != crag }
+        for record in records {
+            guard let area = record.domainValue else { continue }
+            let includesArea = bounds.contains(area.location)
+            for entry in record.routes {
+                guard let route = entry.domainValue,
+                      includesArea || bounds.contains(route.location),
+                      seen.insert(route.id).inserted else { continue }
+                results.append(MapRoute(climbingAreaId: area.id, route: route))
             }
+        }
+        return results
     }
 
     func routes(for areaID: String) throws -> [ClimbingRoute] {

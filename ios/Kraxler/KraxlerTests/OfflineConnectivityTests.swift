@@ -52,6 +52,8 @@ struct OfflineConnectivityTests {
         monitor.update(isConnected: false)
         let repository = ClimbingRepository(apiClient: failingClient(.timedOut), offlineStore: store, connectivity: monitor)
         #expect(try await repository.areas(in: Self.bounds).value == [Self.area])
+        let summary = MapRoute(climbingAreaId: Self.area.id, route: Self.route)
+        #expect(try await repository.mapRoutes(in: Self.bounds) == [summary])
         #expect(try await repository.routes(for: Self.area.id).value == [Self.route])
         #expect(try await repository.route(id: Self.route.id).value == Self.route)
         #expect(try await repository.search("Cuvier").value.areas == [Self.area])
@@ -88,6 +90,7 @@ struct OfflineConnectivityTests {
         try store.save(area: Self.area, routes: [Self.route])
         let repository = ClimbingRepository(apiClient: failingClient(.cancelled), offlineStore: store)
         await #expect(throws: CancellationError.self) { try await repository.areas(in: Self.bounds) }
+        await #expect(throws: CancellationError.self) { try await repository.mapRoutes(in: Self.bounds) }
         await #expect(throws: CancellationError.self) { try await repository.routes(for: Self.area.id) }
         await #expect(throws: CancellationError.self) { try await repository.route(id: Self.route.id) }
         await #expect(throws: CancellationError.self) { try await repository.search("Cuvier") }

@@ -73,6 +73,31 @@
             ],
         ]
 
+        // Synthetic points are confined to the marker interaction test.
+        private var markerTest: Bool { ProcessInfo.processInfo.arguments.contains("-ui-test-markers") }
+
+        private var mapAreas: [[String: Any]] {
+            guard markerTest else { return areas }
+            return areas + [[
+                "id": "neighbor", "name": "Neighbor", "type": "climbingArea",
+                "location": ["type": "Point", "coordinates": [2.63957, 48.44704]],
+            ]]
+        }
+
+        private var mapRoutes: [[String: Any]] {
+            routes.compactMap { original in
+                guard let parent = original["areaId"] as? String else { return nil }
+                var summary = original
+                if markerTest, parent == "cuvier" {
+                    let isSingle = original["id"] as? String == "marie-rose"
+                    let longitude = isSingle ? 2.63780 : 2.63865
+                    summary["location"] = ["type": "Point", "coordinates": [longitude, 48.44704]]
+                    summary["locationPrecision"] = "route"
+                }
+                return ["climbingAreaId": parent, "route": summary]
+            }
+        }
+
         private var routes: [[String: Any]] {
             [
                 route("marie-rose", "La Marie-Rose", "6A", 22, "overhang", 5),
@@ -130,7 +155,8 @@
                     }
                     return profile
                 }
-                if path == "/api/v1/areas" { return areas }
+                if path == "/api/v1/areas" { return mapAreas }
+                if path == "/api/v1/map-routes" { return mapRoutes }
                 if path.hasSuffix("/routes"), path.contains("/areas/") {
                     let areaID = String(path.split(separator: "/")[3])
                     return routes.filter { ($0["areaId"] as? String) == areaID }

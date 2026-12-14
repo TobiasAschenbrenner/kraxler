@@ -30,6 +30,17 @@ final class MapCamera {
         }
     }
 
+    func expand(_ areas: [ClimbingArea], from zoom: Double, animated: Bool) -> Bool {
+        guard let target = MarkerLayout.expansion(for: areas, zoom: zoom) else { return false }
+        let destination = Viewport.camera(center: target.center, zoom: target.zoom)
+        if animated {
+            withViewportAnimation(.easeInOut(duration: 0.35)) { viewport = destination }
+        } else {
+            viewport = destination
+        }
+        return true
+    }
+
     func showSearchResult(_ area: ClimbingArea) {
         viewport = .camera(center: area.location.coordinate, zoom: 13.5)
     }

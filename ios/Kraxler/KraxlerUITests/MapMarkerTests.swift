@@ -1,0 +1,93 @@
+import XCTest
+
+@MainActor
+final class MapMarkerTests: XCTestCase {
+    func testFanExpandsAndRoutesOpenOnlyTheirOwnSelection() {
+        let app = focusOnCuvier(arguments: ["-ui-test-markers"])
+        func pin(_ id: String) -> XCUIElement {
+            app.descendants(matching: .any)[id].firstMatch
+        }
+
+        let fan = pin("map-area-group-cuvier")
+        XCTAssertTrue(fan.waitForExistence(timeout: 8))
+        capture("Area fan")
+        fan.tap()
+        let area = pin("map-area-cuvier")
+        XCTAssertTrue(area.waitForExistence(timeout: 8))
+        XCTAssertTrue(pin("map-area-neighbor").waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["area-detail-close"].exists)
+        capture("Expanded area pins")
+        area.pinch(withScale: 2, velocity: 1.5)
+        let single = pin("map-route-marie-rose")
+        let stack = pin("map-route-group-dalle-marbre")
+        XCTAssertTrue(stack.waitForExistence(timeout: 8))
+        XCTAssertTrue(single.waitForExistence(timeout: 5))
+        XCTAssertEqual(stack.label, "3 routes")
+        XCTAssertTrue(single.label.contains("6A"))
+        capture("Single and stacked route dots")
+
+        stack.tap()
+        let groupClose = app.buttons["route-group-close"]
+        XCTAssertTrue(groupClose.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["La Marie-Rose"].exists)
+        let row = app.buttons["open-route-dernier-jeu"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        capture("Three route list")
+        row.tap()
+        let back = app.buttons["map-route-back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        back.tap()
+        XCTAssertTrue(groupClose.waitForExistence(timeout: 5))
+        groupClose.tap()
+        XCTAssertTrue(groupClose.waitForNonExistence(timeout: 5))
+
+        single.tap()
+        XCTAssertTrue(app.buttons["map-route-close"].waitForExistence(timeout: 5))
+        XCTAssertFalse(back.exists)
+        XCTAssertTrue(app.staticTexts["La Marie-Rose"].waitForExistence(timeout: 5))
+        capture("Single route card")
+    }
+
+    func testPinRemainsVisibleNearTheLeftEdge() {
+        let app = focusOnCuvier(arguments: [])
+        let pin = app.descendants(matching: .any)["map-area-cuvier"].firstMatch
+        XCTAssertTrue(pin.waitForExistence(timeout: 8))
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.78, dy: 0.42))
+        let end = start.withOffset(CGVector(dx: 12 - pin.frame.midX, dy: 0))
+        start.press(forDuration: 0.12, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.55)
+        capture("Area at left edge")
+        XCTAssertTrue(pin.waitForExistence(timeout: 3))
+        XCTAssertLessThan(pin.frame.midX, 28)
+        XCTAssertTrue(pin.isHittable)
+        pin.tap()
+        XCTAssertTrue(app.buttons["area-detail-close"].waitForExistence(timeout: 5))
+    }
+
+    private func focusOnCuvier(arguments: [String]) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-test-authenticated", "-ui-test-capture"] + arguments
+        app.launch()
+        XCTAssertTrue(app.buttons["map-search-button"].waitForExistence(timeout: 12))
+        app.buttons["map-search-button"].tap()
+        let field = app.textFields["map-search-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("cuvier\n")
+        let result = app.buttons["search-area-cuvier"]
+        XCTAssertTrue(result.waitForExistence(timeout: 8))
+        result.tap()
+        let close = app.buttons["area-detail-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        return app
+    }
+
+    private func capture(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+}

@@ -45,29 +45,30 @@ nonisolated struct APIClient: Sendable {
     }
 
     func areas(in bounds: MapBounds) async throws -> [ClimbingArea] {
-        var areas: [ClimbingArea] = []
-        for region in bounds.queryRegions {
-            try Task.checkCancellation()
-            areas += try await fetchAreas(in: region)
-        }
-        return areas
+        try await mapRecords("areas", in: bounds)
     }
 
-    private func fetchAreas(in bounds: MapBounds) async throws -> [ClimbingArea] {
-        var components = URLComponents(
-            url: baseURL.appending(path: "api/v1/areas"),
-            resolvingAgainstBaseURL: false
-        )
-        components?.queryItems = [
-            URLQueryItem(name: "bbox", value: bounds.queryValue)
-        ]
+    func mapRoutes(in bounds: MapBounds) async throws -> [MapRoute] {
+        try await mapRecords("map-routes", in: bounds)
+    }
 
-        guard let url = components?.url else {
-            throw APIClientError.invalidURL
+    private func mapRecords<Record: Decodable & Identifiable & Sendable>(
+        _ path: String, in bounds: MapBounds
+    ) async throws -> [Record] {
+        var records: [Record] = []
+        var seen = Set<Record.ID>()
+        for region in bounds.queryRegions {
+            try Task.checkCancellation()
+            var components = URLComponents(
+                url: baseURL.appending(path: "api/v1/\(path)"),
+                resolvingAgainstBaseURL: false
+            )
+            components?.queryItems = [URLQueryItem(name: "bbox", value: region.queryValue)]
+            guard let url = components?.url else { throw APIClientError.invalidURL }
+            let response: ListResponse<Record> = try await get(url)
+            records += response.data.filter { seen.insert($0.id).inserted }
         }
-
-        let response: ListResponse<ClimbingArea> = try await get(url)
-        return response.data
+        return records
     }
 
     func routes(

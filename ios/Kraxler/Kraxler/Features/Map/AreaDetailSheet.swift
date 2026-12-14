@@ -1,14 +1,9 @@
 import SwiftUI
 
 struct AreaDetailSheet: View {
-    private enum SheetDestination: String, Identifiable {
-        case filters
-        var id: String { rawValue }
-    }
-
     private enum RouteState {
         case loading
-        case loaded([ClimbingRoute], ClimbingContentSource)
+        case loaded([ClimbingRoute])
         case failed(String)
         case notAvailableOffline
     }
@@ -21,9 +16,9 @@ struct AreaDetailSheet: View {
     @Binding var filters: RouteFilters
     let closeCard: () -> Void
 
-    @ScaledMetric(relativeTo: .headline) private var routesHeadingSize: CGFloat = 19
     @State private var routeState: RouteState = .loading
-    @State private var sheetDestination: SheetDestination?
+    @State private var showsFilters = false
+    @State private var compactHeader = false
 
     var body: some View {
         navigationContent
@@ -34,14 +29,16 @@ struct AreaDetailSheet: View {
             ) {
                 await loadRoutes()
             }
-            .sheet(item: $sheetDestination) { destination in
-                switch destination {
-                case .filters:
-                    RouteFilterSheet(filters: filters, preview: filterPreview, retry: loadRoutes) {
-                        filters = $0
-                    }
+            .task(id: climbingRepository.connectionRevision) {
+                if !climbingRepository.isOffline { await personalRoutesStore?.load() }
+            }
+            .sheet(isPresented: $showsFilters) {
+                RouteFilterSheet(filters: filters, preview: filterPreview, retry: loadRoutes) {
+                    filters = $0
                 }
             }
+            .onChange(of: filters) { compactHeader = false }
+            .onChange(of: loadedRoutes?.count) { compactHeader = false }
     }
 
     private var navigationContent: some View {
@@ -50,20 +47,28 @@ struct AreaDetailSheet: View {
         }
         return NavigationStack {
             VStack(spacing: 0) {
-                VStack(spacing: 0) {
-                    areaControlsHeader(routes: matches)
-                    routesHeader
-                }
-                .cardResizeArea()
-                if !filters.isEmpty {
-                    AppliedRouteFilters(filters: $filters)
-                        .padding(.horizontal, KraxlerDesign.pagePadding)
-                        .padding(.bottom, 8)
+                header(routes: matches)
+                if let offlineDownloadsStore {
+                    OfflineDownloadWarning(areaID: area.id, store: offlineDownloadsStore)
                 }
                 routeContent(routes: matches ?? [])
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .padding(.top, KraxlerDesign.grabberHeight)
+            .overlay(alignment: .bottom) {
+                LinearGradient(
+                    colors: [.clear, Color(.systemBackground).opacity(0.94)],
+                    startPoint: .top, endPoint: .bottom
+                )
+                .frame(height: AreaActionPill.bottomClearance)
+                .allowsHitTesting(false)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                AreaActionPill(
+                    area: area, downloads: offlineDownloadsStore,
+                    filterCount: filters.activeTags.count, showFilters: { showsFilters = true }
+                )
+            }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: ClimbingRoute.self) { route in
                 RouteDetailScreen(
@@ -84,51 +89,44 @@ struct AreaDetailSheet: View {
         .containerBackground(.clear, for: .navigation)
     }
 
-    private func areaControlsHeader(routes: [ClimbingRoute]?) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            CardHeader {
-                OfflineDownloadControl(area: area, offlineDownloadsStore: offlineDownloadsStore)
-                Spacer()
-                CardCloseButton(action: closeCard)
-                    .accessibilityIdentifier("area-detail-close")
-            }
-            AreaSummaryHeader(area: area, routes: routes, totalCount: filters.isEmpty ? nil : loadedRoutes?.count)
-                .padding(.horizontal, KraxlerDesign.pagePadding)
-        }
-        .padding(.bottom, 8)
-    }
+    @ViewBuilder
+    private func header(routes: [ClimbingRoute]?) -> some View {
+        AreaSummaryHeader(
+            area: area, routes: routes, totalCount: filters.isEmpty ? nil : loadedRoutes?.count,
+            compact: compactHeader, closeCard: closeCard
+        )
+        .cardResizeArea()
 
-    private var routesHeader: some View {
-        HStack {
-            Text("Routes")
-                .font(.system(size: routesHeadingSize, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("area-routes-heading")
-            Spacer()
-            Button {
-                sheetDestination = .filters
-            } label: {
-                Image(systemName: filterSymbolName)
-            }
-            .buttonStyle(KraxlerIconButtonStyle())
-            .accessibilityLabel("Filter")
-            .accessibilityIdentifier("route-filter-button")
+        if !filters.isEmpty {
+            AppliedRouteFilters(filters: $filters)
+                .padding(.horizontal, KraxlerDesign.pagePadding)
+                .padding(.bottom, 8)
         }
-        .padding(.horizontal, KraxlerDesign.pagePadding)
-        .padding(.bottom, KraxlerDesign.sectionSpacing)
+
+        if !compactHeader {
+            HStack {
+                Text("Routes")
+                    .font(.title3.bold())
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("area-routes-heading")
+                Spacer()
+            }
+            .padding(.bottom, 12)
+            .cardResizeArea()
+            .padding(.horizontal, KraxlerDesign.pagePadding)
+        }
     }
 
     private var filterPreview: RouteFilterPreview {
         switch routeState {
         case .loading: .loading
-        case .loaded(let routes, _): .routes(routes)
+        case .loaded(let routes): .routes(routes)
         case .failed, .notAvailableOffline: .unavailable
         }
     }
 
     private var loadedRoutes: [ClimbingRoute]? {
-        guard case .loaded(let routes, _) = routeState else {
+        guard case .loaded(let routes) = routeState else {
             return nil
         }
         return routes
@@ -140,49 +138,12 @@ struct AreaDetailSheet: View {
         case .loading:
             RouteListPlaceholder(label: "Loading routes…")
 
-        case .loaded where routes.isEmpty && filters.isEmpty:
-            VStack(spacing: 18) {
-                ContentUnavailableView(
-                    "No routes yet",
-                    systemImage: "figure.climbing",
-                    description: nil
-                )
-            }
-
-        case .loaded(_, let source):
-            List {
-                OfflineDownloadStatus(areaID: area.id, offlineDownloadsStore: offlineDownloadsStore)
-
-                if source == .offline {
-                    Label("Showing downloaded routes", systemImage: "arrow.down.circle.fill")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("offline-routes-indicator")
-                }
-
-                if routes.isEmpty {
-                    ContentUnavailableView {
-                        Label(
-                            "No matching routes", systemImage: "line.3.horizontal.decrease.circle")
-                    } actions: {
-                        Button("Clear filters") { filters = RouteFilters() }
-                    }
-                    .listRowBackground(Color.clear)
-                } else {
-                    Section {
-                        ForEach(routes) { route in
-                            NavigationLink(value: route) {
-                                RouteSummaryRow(route: route)
-                            }
-                            .accessibilityIdentifier("route-link-\(route.id)")
-                        }
-                    }
-                    .listRowBackground(KraxlerDesign.sectionBackground)
-                }
-            }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .contentMargins(.top, 0, for: .scrollContent)
+        case .loaded:
+            AreaRouteList(
+                routes: routes, personalRoutesStore: personalRoutesStore, filters: $filters,
+                compactHeader: $compactHeader
+            )
+            .id(filters)
 
         case .notAvailableOffline:
             ContentUnavailableView("Not available offline", systemImage: "wifi.slash")
@@ -207,7 +168,7 @@ struct AreaDetailSheet: View {
             // the same data, even if the connection drops while filtering.
             let response = try await climbingRepository.routes(for: area.id)
             guard !Task.isCancelled else { return }
-            routeState = .loaded(response.value, response.source)
+            routeState = .loaded(response.value)
         } catch is CancellationError {
             return
         } catch ClimbingRepositoryError.notAvailableOffline {
@@ -217,10 +178,6 @@ struct AreaDetailSheet: View {
             guard !Task.isCancelled else { return }
             routeState = .failed("The routes for \(area.name) could not be loaded.")
         }
-    }
-
-    private var filterSymbolName: String {
-        filters.isEmpty ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill"
     }
 }
 

@@ -25,6 +25,26 @@ struct LibraryStateSafetyTests {
     }
 
     @Test
+    func openingAnAreaDoesNotLetASlowLibraryReadEraseANewerTick() async throws {
+        let store = makeStore()
+        let load = Task { await store.load() }
+        await waitForRequests(1)
+        let save = Task { try await store.update(route: Self.route, isSaved: true, isTicked: true) }
+        await waitForRequests(2)
+        DeferredLibraryProtocol.complete(
+            body: #"{"data":{"routeId":"route-1","isSaved":true,"isTicked":true}}"#, at: 1
+        )
+        _ = try await save.value
+        DeferredLibraryProtocol.complete(body: #"{"data":[]}"#)
+        await load.value
+        let state = try #require(store.cachedState(for: Self.route.id))
+        #expect(state.isSaved && state.isTicked)
+        #expect(store.routes.map(\.id) == [Self.route.id])
+        store.selectAccount("someone-else")
+        #expect(store.cachedState(for: Self.route.id) == nil)
+    }
+
+    @Test
     func ignoresSaveConfirmationFromAnEarlierAccount() async throws {
         let store = makeStore()
         store.selectAccount("alice")

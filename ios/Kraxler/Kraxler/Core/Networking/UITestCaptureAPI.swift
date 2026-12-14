@@ -159,7 +159,11 @@
                 if path == "/api/v1/map-routes" { return mapRoutes }
                 if path.hasSuffix("/routes"), path.contains("/areas/") {
                     let areaID = String(path.split(separator: "/")[3])
-                    return routes.filter { ($0["areaId"] as? String) == areaID }
+                    var matches = routes.filter { ($0["areaId"] as? String) == areaID }
+                    if areaID == "cuvier", ProcessInfo.processInfo.arguments.contains("-ui-test-long-area") {
+                        matches += (1...18).map { route("long-\($0)", "Traverse \($0)", "6A", 22, "slab", 4) }
+                    }
+                    return matches
                 }
                 if path == "/api/v1/me/routes" {
                     return [routes[0], routes[2], routes[4]].enumerated().map { index, route in

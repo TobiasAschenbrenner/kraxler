@@ -39,12 +39,17 @@ struct MarkerCard: View {
                 }
                 ForEach(routes.sorted { $0.route.name.localizedStandardCompare($1.route.name) == .orderedAscending }) { entry in
                     NavigationLink(value: entry) {
-                        RouteSummaryRow(route: entry.route)
+                        RouteSummaryRow(
+                            route: entry.route, personalState: personalRoutesStore.cachedState(for: entry.id)
+                        )
                     }
                     .accessibilityIdentifier("open-route-\(entry.id)")
                 }
             }
             .listStyle(.plain)
+            .task(id: climbingRepository.connectionRevision) {
+                if !routes.isEmpty && !climbingRepository.isOffline { await personalRoutesStore.load() }
+            }
         }
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: MapRoute.self) { detail($0, showsBack: true) }

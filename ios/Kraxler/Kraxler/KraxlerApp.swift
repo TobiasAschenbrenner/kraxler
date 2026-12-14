@@ -18,19 +18,23 @@ struct KraxlerApp: App {
     @State private var connectivity = ConnectivityMonitor()
     private let modelContainer: ModelContainer
     private let offlineTopoStore: OfflineTopoStore
+    private let offlineMapStore: OfflineMapStore
 
     init() {
 #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-ui-test-capture") {
+            offlineMapStore = UITestOfflineMapStore()
             offlineTopoStore = OfflineTopoStore(
                 directory: FileManager.default.temporaryDirectory.appending(path: "ui-test-topos-\(UUID().uuidString)"),
                 session: APIClient.uiTestCaptureSession()
             )
         } else {
             offlineTopoStore = OfflineTopoStore()
+            offlineMapStore = MapboxOfflineMapStore()
         }
 #else
         offlineTopoStore = OfflineTopoStore()
+        offlineMapStore = MapboxOfflineMapStore()
 #endif
         let authenticationClient: AuthenticationClient
 #if DEBUG
@@ -71,7 +75,8 @@ struct KraxlerApp: App {
                 apiClient: apiClient,
                 modelContainer: modelContainer,
                 connectivity: connectivity,
-                offlineTopoStore: offlineTopoStore
+                offlineTopoStore: offlineTopoStore,
+                offlineMapStore: offlineMapStore
             )
             .environment(authSession)
             .modelContainer(modelContainer)

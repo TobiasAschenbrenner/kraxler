@@ -22,12 +22,19 @@ final class AreaDetailPanelTests: XCTestCase {
             ).firstMatch
             let close = app.buttons["area-detail-close"]
             assertCardButton(close)
-            assertCardButton(filter)
+            XCTAssertTrue(filter.isHittable)
+            XCTAssertGreaterThanOrEqual(filter.frame.height, 48)
+            XCTAssertGreaterThanOrEqual(download.frame.height, 48)
             XCTAssertEqual(close.frame.maxX, panel.frame.maxX - 20, accuracy: 1)
             XCTAssertTrue(download.exists)
             XCTAssertLessThan(download.frame.maxX, close.frame.minX)
-            XCTAssertGreaterThan(filter.frame.midY - download.frame.midY, 110)
-            XCTAssertGreaterThanOrEqual(app.buttons["route-link-marie-rose"].frame.minY - filter.frame.maxY, 12)
+            XCTAssertEqual(filter.frame.midY, download.frame.midY, accuracy: 1)
+            XCTAssertGreaterThanOrEqual(filter.frame.minX - download.frame.maxX, 10)
+            XCTAssertLessThan(panel.frame.maxY - filter.frame.maxY, 48)
+            XCTAssertGreaterThanOrEqual(filter.frame.minY - close.frame.maxY, 100)
+            XCTAssertTrue(app.buttons["route-link-marie-rose"].label.contains("Saved"))
+            XCTAssertTrue(app.buttons["route-link-marie-rose"].label.contains("Ticked"))
+            XCTAssertFalse(app.buttons["route-link-scampi-fritti"].label.contains("Ticked"))
             XCTAssertEqual(app.staticTexts["area-detail-name"].frame.minX,
                 app.staticTexts["area-routes-heading"].frame.minX, accuracy: 1)
             capture("\(appearance)-approved-area-card")
@@ -59,6 +66,62 @@ final class AreaDetailPanelTests: XCTestCase {
             XCTAssertTrue(app.buttons["map-search-button"].isHittable)
             app.terminate()
         }
+    }
+
+    @MainActor
+    func testLongListCompactsOnlyTheHeaderAndKeepsLastRowReachable() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark", extra: ["-ui-test-long-area"])
+        _ = openCuvierFromSearch(in: app)
+        let handle = app.buttons["area-detail-grabber"]
+        let originalTop = handle.frame.minY
+        let heading = app.staticTexts["area-routes-heading"]
+        XCTAssertTrue(heading.exists)
+        let list = app.collectionViews.firstMatch
+        list.swipeUp()
+        XCTAssertTrue(heading.waitForNonExistence(timeout: 4))
+        XCTAssertEqual(handle.frame.minY, originalTop, accuracy: 2)
+        XCTAssertTrue(app.staticTexts["area-detail-name"].exists)
+        capture("Compact header")
+        let last = app.buttons["route-link-long-18"]
+        let filter = app.buttons["route-filter-button"]
+        for _ in 0..<7 {
+            if last.exists && last.frame.maxY < filter.frame.minY { break }
+            list.swipeUp()
+        }
+        XCTAssertTrue(last.isHittable)
+        XCTAssertLessThan(last.frame.maxY, filter.frame.minY)
+        for _ in 0..<7 {
+            if heading.exists { break }
+            list.swipeDown()
+        }
+        XCTAssertTrue(heading.waitForExistence(timeout: 4))
+        XCTAssertEqual(handle.frame.minY, originalTop, accuracy: 2)
+    }
+
+    @MainActor
+    func testDownloadProgressUpdateAndRemovalFromAreaPill() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "light")
+        _ = openCuvierFromSearch(in: app)
+        let download = app.buttons["offline-download-button"]
+        let menu = app.buttons["offline-download-menu"]
+        let ring = app.descendants(matching: .any)["offline-download-progress"].firstMatch
+        download.tap()
+        XCTAssertTrue(ring.waitForExistence(timeout: 4))
+        capture("Area downloading")
+        XCTAssertTrue(menu.waitForExistence(timeout: 8))
+        XCTAssertEqual(menu.value as? String, "Available offline")
+        XCTAssertFalse(app.staticTexts["Available offline"].exists)
+        capture("Area downloaded")
+        menu.tap()
+        app.buttons["Update download"].tap()
+        XCTAssertTrue(ring.waitForExistence(timeout: 4))
+        XCTAssertTrue(menu.waitForExistence(timeout: 8))
+        menu.tap()
+        app.buttons["Remove download"].tap()
+        XCTAssertTrue(download.waitForExistence(timeout: 8))
+        XCTAssertFalse(menu.exists)
     }
 
     @MainActor
@@ -171,9 +234,9 @@ final class AreaDetailPanelTests: XCTestCase {
     }
 
     @MainActor
-    private func launchApp(appearance: String) -> XCUIApplication {
+    private func launchApp(appearance: String, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-test-authenticated", "-ui-test-capture", "-appAppearance", appearance]
+        app.launchArguments = ["-ui-test-authenticated", "-ui-test-capture", "-appAppearance", appearance] + extra
         app.launch()
         XCTAssertTrue(app.buttons["map-search-button"].waitForExistence(timeout: 10))
         return app

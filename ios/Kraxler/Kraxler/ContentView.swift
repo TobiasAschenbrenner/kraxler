@@ -22,7 +22,8 @@ struct ContentView: View {
         apiClient: APIClient = APIClient(),
         modelContainer: ModelContainer,
         connectivity: ConnectivityMonitor? = nil,
-        offlineTopoStore: OfflineTopoStore? = nil
+        offlineTopoStore: OfflineTopoStore? = nil,
+        offlineMapStore: OfflineMapStore
     ) {
         self.apiClient = apiClient
         let offlineStore = OfflineClimbingStore(modelContainer: modelContainer)
@@ -35,7 +36,7 @@ struct ContentView: View {
         _offlineDownloadsStore = State(
             initialValue: OfflineDownloadsStore(
                 climbingRepository: climbingRepository,
-                offlineMapStore: MapboxOfflineMapStore()
+                offlineMapStore: offlineMapStore
             )
         )
         _personalRoutesStore = State(

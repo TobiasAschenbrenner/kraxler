@@ -1,0 +1,72 @@
+import SwiftUI
+
+struct AreaRouteList: View {
+    let routes: [ClimbingRoute]
+    let personalRoutesStore: PersonalRoutesStore?
+    @Binding var filters: RouteFilters
+    @Binding var compactHeader: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        if routes.isEmpty {
+            emptyState.padding(.bottom, AreaActionPill.bottomClearance)
+        } else {
+            List {
+                ForEach(routes) { route in
+                    NavigationLink(value: route) {
+                        RouteSummaryRow(route: route, personalState: personalRoutesStore?.cachedState(for: route.id))
+                    }
+                    .accessibilityIdentifier("route-link-\(route.id)")
+                }
+                .listRowBackground(KraxlerDesign.sectionBackground)
+            }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .contentMargins(.top, 0, for: .scrollContent)
+            .contentMargins(.bottom, AreaActionPill.bottomClearance, for: .scrollContent)
+            .onScrollGeometryChange(for: HeaderPosition.self) { geometry in
+                HeaderPosition(geometry)
+            } action: { _, position in
+                guard position != .between else { return }
+                let compact = position == .scrolled
+                guard compact != compactHeader else { return }
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
+                    compactHeader = compact
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var emptyState: some View {
+        if filters.isEmpty {
+            ContentUnavailableView("No routes yet", systemImage: "figure.climbing")
+        } else {
+            ContentUnavailableView {
+                Label("No matching routes", systemImage: "line.3.horizontal.decrease.circle")
+            } actions: {
+                Button("Clear filters") { filters = RouteFilters() }
+            }
+        }
+    }
+
+    // Leave enough travel between thresholds for the header to change size
+    // without immediately triggering the reverse change on short lists.
+    private enum HeaderPosition: Equatable {
+        case top, between, scrolled
+
+        init(_ geometry: ScrollGeometry) {
+            let distance = geometry.contentOffset.y + geometry.contentInsets.top
+            let travel = geometry.contentSize.height + geometry.contentInsets.top
+                + geometry.contentInsets.bottom - geometry.containerSize.height
+            if distance <= 2 {
+                self = .top
+            } else if distance > 54 && travel > 76 {
+                self = .scrolled
+            } else {
+                self = .between
+            }
+        }
+    }
+}

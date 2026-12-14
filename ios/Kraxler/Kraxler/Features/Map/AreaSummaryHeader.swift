@@ -5,16 +5,28 @@ struct AreaSummaryHeader: View {
     let routes: [ClimbingRoute]?
     let totalCount: Int?
 
+    let compact: Bool
+    let closeCard: () -> Void
+
     var body: some View {
-        VStack(alignment: .leading, spacing: KraxlerDesign.controlSpacing) {
-            Text(area.name)
-                .font(KraxlerDesign.cardTitle)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("area-detail-name")
+        VStack(alignment: .leading, spacing: compact ? 3 : 7) {
+            HStack(alignment: .top, spacing: KraxlerDesign.controlSpacing) {
+                Text(area.name)
+                    .font(compact ? .title2.bold() : KraxlerDesign.cardTitle)
+                    .lineLimit(compact ? 1 : 2)
+                    .minimumScaleFactor(0.82)
+                    .frame(maxWidth: .infinity, minHeight: KraxlerDesign.controlSize, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("area-detail-name")
+                CardCloseButton(action: closeCard)
+                    .accessibilityLabel("Close area")
+                    .accessibilityIdentifier("area-detail-close")
+            }
 
             if let routes {
-                HStack(spacing: 18) {
+                HStack(spacing: 13) {
                     metadataItem(countLabel(routes.count), systemImage: "square.stack.3d.up")
+                        .layoutPriority(1)
                     if let gradeRange = gradeRange(for: routes) {
                         metadataItem(gradeRange, systemImage: "chart.bar")
                     }
@@ -22,13 +34,14 @@ struct AreaSummaryHeader: View {
                         metadataItem(discipline, systemImage: "figure.climbing")
                     }
                 }
-                .font(.caption.weight(.medium))
+                .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.72)
+                .minimumScaleFactor(0.78)
             }
         }
-        .padding(.top, 6)
+        .padding(.horizontal, KraxlerDesign.pagePadding)
+        .padding(.bottom, compact ? 10 : 16)
     }
 
     private func countLabel(_ count: Int) -> String {

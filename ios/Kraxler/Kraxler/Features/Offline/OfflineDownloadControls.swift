@@ -2,96 +2,101 @@ import SwiftUI
 
 struct OfflineDownloadControl: View {
     let area: ClimbingArea
-    let offlineDownloadsStore: OfflineDownloadsStore?
+    let store: OfflineDownloadsStore
 
     var body: some View {
-        if let offlineDownloadsStore {
-            let operation = offlineDownloadsStore.operation(for: area.id)
-
-            if operation.isInProgress {
-                ProgressView(
-                    value: offlineDownloadsStore.downloadProgress(for: area.id) ?? 0,
-                    total: 1
-                )
-                .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)
-                .accessibilityLabel(
-                    operation == .removing ? "Removing downloaded area" : "Downloading area"
-                )
+        switch store.operation(for: area.id) {
+        case .downloading:
+            let progress = store.downloadProgress(for: area.id) ?? 0
+            ProgressView(value: progress, total: 1)
+                .progressViewStyle(DownloadRing())
+                .areaActionTarget()
+                .accessibilityLabel("Downloading area")
+                .accessibilityValue(progress.formatted(.percent.precision(.fractionLength(0))))
                 .accessibilityIdentifier("offline-download-progress")
-            } else if offlineDownloadsStore.hasAnyDownload(areaID: area.id) {
-                Menu {
-                    Button(
-                        offlineDownloadsStore.hasIncompleteDownload(areaID: area.id)
-                            ? "Complete download" : "Update download",
-                        systemImage: "arrow.clockwise"
-                    ) {
-                        Task { await offlineDownloadsStore.download(area) }
-                    }
-                    Button("Remove download", systemImage: "trash", role: .destructive) {
-                        Task { await offlineDownloadsStore.remove(areaID: area.id) }
-                    }
-                } label: {
-                    Image(
-                        systemName: offlineDownloadsStore.isAvailableOffline(areaID: area.id)
-                            ? "arrow.down.circle.fill" : "exclamationmark.arrow.circlepath")
-                }
-                .buttonStyle(KraxlerIconButtonStyle())
-                .accessibilityLabel("Offline options")
-                .accessibilityIdentifier("offline-download-menu")
+        case .removing:
+            ProgressView()
+                .progressViewStyle(.circular)
+                .areaActionTarget()
+                .accessibilityLabel("Removing downloaded area")
+                .accessibilityIdentifier("offline-download-progress")
+        case .idle, .failed:
+            if store.hasAnyDownload(areaID: area.id) {
+                downloadMenu
             } else {
                 Button {
-                    Task { await offlineDownloadsStore.download(area) }
+                    Task { await store.download(area) }
                 } label: {
-                    Image(systemName: "arrow.down")
+                    Image(systemName: "icloud.and.arrow.down")
+                        .foregroundStyle(KraxlerDesign.actionColor)
+                        .areaActionTarget()
                 }
-                .buttonStyle(KraxlerIconButtonStyle())
                 .accessibilityLabel("Download area")
                 .accessibilityIdentifier("offline-download-button")
             }
         }
+    }
 
+    private var downloadMenu: some View {
+        let ready = store.isAvailableOffline(areaID: area.id)
+        return Menu {
+            Button(ready ? "Update download" : "Complete download", systemImage: "arrow.clockwise") {
+                Task { await store.download(area) }
+            }
+            Button("Remove download", systemImage: "trash", role: .destructive) {
+                Task { await store.remove(areaID: area.id) }
+            }
+        } label: {
+            Image(systemName: ready ? "checkmark.icloud" : "exclamationmark.icloud")
+                .foregroundStyle(ready ? KraxlerDesign.actionColor : KraxlerDesign.warning)
+                .areaActionTarget()
+        }
+        .accessibilityLabel("Offline options")
+        .accessibilityValue(ready ? "Available offline" : "Download incomplete")
+        .accessibilityIdentifier("offline-download-menu")
     }
 }
 
-struct OfflineDownloadStatus: View {
+private struct DownloadRing: ProgressViewStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        let fraction = configuration.fractionCompleted ?? 0
+        ZStack {
+            Circle().stroke(.secondary.opacity(0.25), lineWidth: 3)
+            Circle()
+                .trim(from: 0, to: fraction)
+                .stroke(KraxlerDesign.actionColor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(reduceMotion ? nil : .linear(duration: 0.18), value: fraction)
+            Image(systemName: "arrow.down").font(.caption.bold())
+        }
+        .frame(width: 30, height: 30)
+    }
+}
+
+struct OfflineDownloadWarning: View {
     let areaID: String
-    let offlineDownloadsStore: OfflineDownloadsStore?
+    let store: OfflineDownloadsStore
 
     var body: some View {
-        if let offlineDownloadsStore {
-            switch offlineDownloadsStore.operation(for: areaID) {
-            case .failed(let message):
-                Label(message, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.red)
-                    .accessibilityIdentifier("offline-download-error")
-            case .downloading:
-                let progress = offlineDownloadsStore.downloadProgress(for: areaID) ?? 0
-                HStack(spacing: 10) {
-                    ProgressView(value: progress, total: 1).frame(width: 72)
-                    Text(progress.formatted(.percent.precision(.fractionLength(0))))
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier("offline-download-status")
-            case .removing:
-                Label("Removing download…", systemImage: "trash")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("offline-download-status")
-            case .idle:
-                if offlineDownloadsStore.isAvailableOffline(areaID: areaID) {
-                    Label("Available offline", systemImage: "arrow.down.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("offline-download-status")
-                } else if offlineDownloadsStore.hasIncompleteDownload(areaID: areaID) {
-                    Label("Download incomplete", systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                        .accessibilityIdentifier("offline-download-incomplete")
-                }
-            }
+        switch store.operation(for: areaID) {
+        case .failed(let message):
+            warning(message, id: "offline-download-error")
+        case .idle where store.hasIncompleteDownload(areaID: areaID):
+            warning("Download incomplete", id: "offline-download-incomplete")
+        default:
+            EmptyView()
         }
+    }
 
+    private func warning(_ text: String, id: String) -> some View {
+        Label(text, systemImage: "exclamationmark.triangle.fill")
+            .font(.caption)
+            .foregroundStyle(KraxlerDesign.warning)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, KraxlerDesign.pagePadding)
+            .padding(.bottom, 8)
+            .accessibilityIdentifier(id)
     }
 }

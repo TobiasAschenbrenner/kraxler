@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RouteSummaryRow: View {
     let route: ClimbingRoute
+    var personalState: PersonalRouteState?
     var statusSymbol: String?
     var statusColor: Color = KraxlerDesign.accent
 
@@ -26,6 +27,16 @@ struct RouteSummaryRow: View {
 
             Spacer()
 
+            if personalState?.isSaved == true {
+                Image(systemName: "bookmark.fill")
+                    .foregroundStyle(KraxlerDesign.actionColor)
+                    .accessibilityLabel("Saved")
+            }
+            if personalState?.isTicked == true {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(KraxlerDesign.actionColor)
+                    .accessibilityLabel("Ticked")
+            }
             if let statusSymbol {
                 Image(systemName: statusSymbol)
                     .foregroundStyle(statusColor)

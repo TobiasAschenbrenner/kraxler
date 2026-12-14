@@ -1,0 +1,27 @@
+#if DEBUG
+import Foundation
+
+// UI tests exercise the real inventory and SwiftData store without
+// touching Mapbox packages on the device.
+@MainActor
+final class UITestOfflineMapStore: OfflineMapStore {
+    private var ids: Set<String> = ProcessInfo.processInfo.arguments.contains("-ui-test-offline") ? ["cuvier"] : []
+
+    func downloadedAreaIDs() async throws -> Set<String> { ids }
+
+    func downloadMap(
+        for area: ClimbingArea,
+        progress: @escaping @MainActor @Sendable (Double) -> Void
+    ) async throws {
+        progress(0.5)
+        // Let the system menu finish dismissing before the ring disappears.
+        try await Task.sleep(for: .seconds(4))
+        ids.insert(area.id)
+        progress(1)
+    }
+
+    func removeMap(for areaID: String) async throws {
+        ids.remove(areaID)
+    }
+}
+#endif

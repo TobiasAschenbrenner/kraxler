@@ -18,6 +18,11 @@ final class OfflineIndicatorTests: XCTestCase {
             XCTAssertTrue(indicator.waitForExistence(timeout: 12))
             let scale = app.descendants(matching: .any)["map-scale"].firstMatch
             XCTAssertTrue(scale.exists)
+            // Existence can precede the end of the glass presentation animation.
+            expectation(for: NSPredicate { _, _ in
+                abs(indicator.frame.minX - scale.frame.minX) <= 1
+            }, evaluatedWith: indicator)
+            waitForExpectations(timeout: 3)
             XCTAssertGreaterThanOrEqual(indicator.frame.minY, scale.frame.maxY)
             XCTAssertLessThan(indicator.frame.minY - scale.frame.maxY, 24)
             XCTAssertEqual(indicator.frame.minX, scale.frame.minX, accuracy: 1)
@@ -38,7 +43,11 @@ final class OfflineIndicatorTests: XCTestCase {
             area.tap()
             let route = app.buttons["route-link-marie-rose"]
             XCTAssertTrue(route.waitForExistence(timeout: 5))
-            XCTAssertTrue(app.staticTexts["offline-routes-indicator"].waitForExistence(timeout: 3))
+            XCTAssertFalse(app.staticTexts["Available offline"].exists)
+            let cloud = app.buttons["offline-download-menu"]
+            XCTAssertTrue(cloud.waitForExistence(timeout: 3))
+            XCTAssertEqual(cloud.value as? String, "Available offline")
+            XCTAssertTrue(indicator.exists)
             route.tap()
             XCTAssertTrue(app.staticTexts["route-detail-name"].waitForExistence(timeout: 5))
             let localImage = app.images.matching(

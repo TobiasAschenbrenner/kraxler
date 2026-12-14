@@ -63,6 +63,9 @@ struct MapHeader: View {
             .padding(.horizontal, 9)
             .padding(.vertical, 5)
             .glassEffect(.regular, in: .capsule)
+            .contentShape(.accessibility, Capsule())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Offline")
             .accessibilityIdentifier("map-offline-indicator")
     }
 }

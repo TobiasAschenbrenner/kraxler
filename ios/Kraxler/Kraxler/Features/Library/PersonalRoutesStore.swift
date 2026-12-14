@@ -19,13 +19,16 @@ final class PersonalRoutesStore {
     private var loadingRequestID: UUID?
     private var sessionID = UUID()
     private var accountID: String?
+    private var hasLoadedLibrary = false
+    private var pendingUpdates = Set<String>()
+    private var changedDuringLoad = Set<String>()
 
     init(apiClient: APIClient) {
         self.apiClient = apiClient
     }
 
     func load(force: Bool = false) async {
-        if !force && (loadingRequestID != nil || loadState == .loaded) {
+        if !force && (loadingRequestID != nil || hasLoadedLibrary) {
             return
         }
 
@@ -33,6 +36,7 @@ final class PersonalRoutesStore {
         let requestID = UUID()
         // A tab switch or reconnect can start a refresh before the old task finishes.
         loadingRequestID = requestID
+        changedDuringLoad = pendingUpdates
         if !hasExistingContent {
             loadState = .loading
         }
@@ -45,10 +49,12 @@ final class PersonalRoutesStore {
             let personalRoutes = try await apiClient.personalRoutes()
             try Task.checkCancellation()
             guard loadingRequestID == requestID else { return }
-            routes = personalRoutes
-            statesByRouteID = Dictionary(
-                uniqueKeysWithValues: personalRoutes.map { ($0.routeId, $0.state) }
-            )
+            // A refresh may finish after a tick. Keep edits made since this
+            // request began, including removals and writes still in flight.
+            routes = routes.filter { changedDuringLoad.contains($0.id) }
+                + personalRoutes.filter { !changedDuringLoad.contains($0.id) }
+            statesByRouteID = Dictionary(uniqueKeysWithValues: routes.map { ($0.routeId, $0.state) })
+            hasLoadedLibrary = true
             loadState = .loaded
         } catch {
             guard loadingRequestID == requestID else { return }
@@ -62,9 +68,14 @@ final class PersonalRoutesStore {
         }
     }
 
+    func cachedState(for routeID: String) -> PersonalRouteState? {
+        statesByRouteID[routeID]
+    }
+
     func state(for routeID: String, force: Bool = false) async throws -> PersonalRouteState {
-        if !force, let cachedState = statesByRouteID[routeID] {
-            return cachedState
+        if !force || pendingUpdates.contains(routeID) {
+            if let state = statesByRouteID[routeID] { return state }
+            if hasLoadedLibrary { return .empty(routeID: routeID) }
         }
 
         let currentSession = sessionID
@@ -83,6 +94,10 @@ final class PersonalRoutesStore {
         isTicked: Bool
     ) async throws -> PersonalRouteState {
         let currentSession = sessionID
+        guard pendingUpdates.insert(route.id).inserted else { throw CancellationError() }
+        defer {
+            if sessionID == currentSession { pendingUpdates.remove(route.id) }
+        }
         let previousState = statesByRouteID[route.id] ?? .empty(routeID: route.id)
         let previousRoute = routes.first(where: { $0.routeId == route.id })
         let resolvedAreaName = areaName ?? previousRoute?.areaName
@@ -124,6 +139,9 @@ final class PersonalRoutesStore {
         loadingRequestID = nil
         routes = []
         statesByRouteID = [:]
+        pendingUpdates.removeAll()
+        changedDuringLoad.removeAll()
+        hasLoadedLibrary = false
         loadState = .idle
     }
 
@@ -133,6 +151,7 @@ final class PersonalRoutesStore {
         areaName: String?,
         climbingAreaID: String?
     ) {
+        if loadingRequestID != nil { changedDuringLoad.insert(route.id) }
         statesByRouteID[route.id] = state
 
         guard state.isSaved || state.isTicked else {

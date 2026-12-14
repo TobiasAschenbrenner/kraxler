@@ -85,8 +85,24 @@ struct MapSearchSheet: View {
                     .onSubmit { isSearchFocused = false }
                     .accessibilityLabel("Search areas and routes")
                     .accessibilityIdentifier("map-search-field")
+
+                if !query.isEmpty {
+                    Button {
+                        query = ""
+                        isSearchFocused = true
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear search text")
+                    .accessibilityIdentifier("map-search-clear")
+                }
             }
-            .padding(.horizontal, 16)
+            .padding(.leading, 16)
+            .padding(.trailing, query.isEmpty ? 16 : 4)
             .frame(minHeight: KraxlerDesign.controlSize)
             .contentShape(Capsule())
             .onTapGesture { isSearchFocused = true }
@@ -132,6 +148,7 @@ struct MapSearchSheet: View {
                     Section("Areas") {
                         ForEach(results.areas) { area in
                             Button {
+                                isSearchFocused = false
                                 onSelectArea(area)
                             } label: {
                                 SearchAreaRow(area: area)
@@ -161,6 +178,7 @@ struct MapSearchSheet: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .scrollDismissesKeyboard(.interactively)
             .scrollContentBackground(.hidden)
 
         case .failed(let message):

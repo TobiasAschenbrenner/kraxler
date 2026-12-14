@@ -8,6 +8,7 @@ struct KraxlerCard<Content: View>: View {
     let surface: Surface
     let identifier: String
     let heightFraction: CGFloat
+    var anchorsBelowKeyboard = false
     @Binding var isExpanded: Bool
     let onDismiss: () -> Void
     @ViewBuilder let content: Content
@@ -16,24 +17,35 @@ struct KraxlerCard<Content: View>: View {
     @GestureState private var translation: CGFloat = 0
 
     var body: some View {
-        GeometryReader { geometry in
-            content
-                .environment(\.cardResizeGesture, AnyGesture(resizeGesture))
-                .overlay(alignment: .top) { grabber }
-                .geometryGroup()
-                .frame(maxWidth: .infinity)
-                .frame(height: height(in: geometry.size.height), alignment: .top)
-                .clipShape(KraxlerDesign.panelShape)
-                .background {
-                    background.ignoresSafeArea(.container, edges: [.horizontal, .bottom])
-                }
-                .contentShape(KraxlerDesign.panelShape)
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier(identifier + "-panel")
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.28), value: isExpanded)
+        GeometryReader { available in
+            // Keep the glass on the screen edge. Only the results need to
+            // give up space when iOS changes the keyboard safe area.
+            GeometryReader { screen in
+                let inset = max(0, screen.size.height - available.size.height)
+                panel(height: screen.size.height, bottomInset: inset)
+            }
+            .ignoresSafeArea(anchorsBelowKeyboard ? .keyboard : [], edges: .bottom)
         }
         .accessibilityAction(.escape, onDismiss)
+    }
+
+    private func panel(height availableHeight: CGFloat, bottomInset: CGFloat) -> some View {
+        content
+            .padding(.bottom, bottomInset)
+            .environment(\.cardResizeGesture, AnyGesture(resizeGesture))
+            .overlay(alignment: .top) { grabber }
+            .geometryGroup()
+            .frame(maxWidth: .infinity)
+            .frame(height: height(in: availableHeight), alignment: .top)
+            .clipShape(KraxlerDesign.panelShape)
+            .background {
+                background.ignoresSafeArea(.container, edges: [.horizontal, .bottom])
+            }
+            .contentShape(KraxlerDesign.panelShape)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(identifier + "-panel")
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.28), value: isExpanded)
     }
 
     @ViewBuilder

@@ -26,9 +26,11 @@ final class SearchPanelReviewTests: XCTestCase {
             let handle = app.buttons["Sheet Grabber"].firstMatch
             XCTAssertTrue(handle.exists)
             let collapsedTop = handle.frame.minY
+            let restingBottom = panel.frame.maxY
             drag(handle, by: -220)
             XCTAssertLessThan(handle.frame.minY, collapsedTop - 100)
             waitForStablePosition(of: handle)
+            let expandedTop = handle.frame.minY
             drag(handle, by: 220)
             expectation(for: NSPredicate { _, _ in
                 abs(handle.frame.minY - collapsedTop) <= 2
@@ -45,7 +47,20 @@ final class SearchPanelReviewTests: XCTestCase {
             XCTAssertTrue(app.buttons["search-area-cuvier"].waitForExistence(timeout: 8))
             XCTAssertGreaterThan(close.frame.minX, search.frame.maxX)
             XCTAssertFalse(app.staticTexts["Search"].exists)
+            XCTAssertLessThan(handle.frame.minY, collapsedTop - 100)
+            XCTAssertEqual(panel.frame.maxY, restingBottom, accuracy: 2)
+            XCTAssertEqual(handle.frame.minY, expandedTop, accuracy: 2)
             capture("\(appearance)-search-typing")
+            // With a hardware keyboard, XCTest still exposes an off-screen keyboard.
+            let keyboard = app.keyboards.firstMatch.frame.intersection(app.frame)
+            if !keyboard.isEmpty {
+                XCTAssertGreaterThan(panel.frame.maxY, keyboard.minY)
+                XCTAssertLessThanOrEqual(app.buttons["search-area-cuvier"].frame.maxY, keyboard.minY)
+            }
+            app.buttons["map-search-clear"].tap()
+            XCTAssertTrue(app.buttons["search-area-cuvier"].waitForNonExistence(timeout: 3))
+            XCTAssertTrue(app.keyboards.firstMatch.exists)
+            XCTAssertTrue(close.exists)
             close.tap()
             XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
             XCTAssertTrue(app.buttons["map-search-button"].isHittable)

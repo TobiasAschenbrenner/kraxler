@@ -80,6 +80,7 @@ struct MapScreen: View {
                     surface: card == .search ? .glass : .solid,
                     identifier: card.identifier,
                     heightFraction: card.heightFraction,
+                    anchorsBelowKeyboard: card == .search,
                     isExpanded: $isExpanded,
                     onDismiss: closeCard
                 ) {

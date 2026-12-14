@@ -53,7 +53,7 @@ struct KraxlerCard<Content: View>: View {
     private var background: some View {
         switch surface {
         case .solid:
-            KraxlerDesign.panelShape.fill(Color(.systemBackground))
+            KraxlerDesign.panelShape.fill(KraxlerDesign.cardBackground)
         case .glass:
             Color.clear.glassEffect(.regular, in: KraxlerDesign.panelShape)
         }

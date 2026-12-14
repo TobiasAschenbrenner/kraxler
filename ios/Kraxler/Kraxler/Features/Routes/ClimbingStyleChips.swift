@@ -19,7 +19,7 @@ struct ClimbingStyleChips: View {
                         Text(style.displayName)
                     }
                     .font(.body.weight(.medium))
-                    .foregroundStyle(selected ? Color(.systemBackground) : .primary)
+                    .foregroundStyle(selected ? KraxlerDesign.cardBackground : .primary)
                     .padding(.horizontal, selected ? 9 : 18)
                     .frame(minHeight: 46)
                     .background(selected ? Color.primary : KraxlerDesign.sectionBackground, in: Capsule())

@@ -48,8 +48,9 @@ struct RouteFilterSheet: View {
             Divider()
             applyButton
         }
-        .background(Color(.systemBackground))
+        .background(KraxlerDesign.cardBackground)
         .tint(KraxlerDesign.actionColor)
+        .presentationBackground(KraxlerDesign.cardBackground)
         .presentationDragIndicator(.visible)
         .presentationDetents([.large])
         .task(id: retries) {
@@ -91,7 +92,7 @@ struct RouteFilterSheet: View {
         } label: {
             Text(canClear ? "Clear filters" : result.title)
                 .font(.headline)
-                .foregroundStyle(enabled ? Color(.systemBackground) : .secondary)
+                .foregroundStyle(enabled ? KraxlerDesign.cardBackground : .secondary)
                 .frame(maxWidth: .infinity, minHeight: 56)
                 .background(enabled ? Color.primary : KraxlerDesign.sectionBackground, in: Capsule())
                 .contentShape(Capsule())

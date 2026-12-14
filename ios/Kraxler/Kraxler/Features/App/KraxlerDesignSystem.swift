@@ -3,7 +3,8 @@ import SwiftUI
 enum KraxlerDesign {
     static let accent = Color(red: 0.08, green: 0.68, blue: 0.94)
     static let warning = Color.red
-    static let sectionBackground = Color(.secondarySystemBackground)
+    static let cardBackground = cardColor(.systemBackground)
+    static let sectionBackground = cardColor(.secondarySystemBackground)
     static let pagePadding: CGFloat = 20
     static let cardRadius: CGFloat = 22
     static let compactRadius: CGFloat = 16
@@ -15,6 +16,14 @@ enum KraxlerDesign {
     static let grabberHeight: CGFloat = 32
     static let cardTitle: Font = .largeTitle.bold()
     static let navigationTitle: Font = .title3.weight(.semibold)
+
+    // Native sheets elevate system colors in dark mode. Keep the same palette
+    // as the cards on the map while respecting appearance and contrast settings.
+    private static func cardColor(_ color: UIColor) -> Color {
+        Color(uiColor: UIColor { traits in
+            color.resolvedColor(with: traits.modifyingTraits { $0.userInterfaceLevel = .base })
+        })
+    }
 
     static var panelShape: UnevenRoundedRectangle {
         UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32)
@@ -32,7 +41,7 @@ struct KraxlerScreenBackground: View {
 
     var body: some View {
         ZStack {
-            Color(.systemBackground)
+            KraxlerDesign.cardBackground
 
             if showsTopography {
                 KraxlerTopographicPattern()
@@ -95,14 +104,6 @@ struct KraxlerSettingsLabel: View {
 extension View {
     func kraxlerGlassSurface(cornerRadius: CGFloat = KraxlerDesign.cardRadius) -> some View {
         glassEffect(.regular, in: .rect(cornerRadius: cornerRadius))
-    }
-
-    func kraxlerCard() -> some View {
-        padding()
-            .background(
-                Color(.secondarySystemBackground),
-                in: RoundedRectangle(cornerRadius: KraxlerDesign.cardRadius)
-            )
     }
 }
 

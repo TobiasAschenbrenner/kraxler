@@ -15,6 +15,21 @@ extension KraxlerTests {
         #expect(AppAppearance.allCases.map(\.displayName) == ["System", "Light", "Dark"])
     }
 
+    @Test(arguments: [UIUserInterfaceStyle.light, .dark])
+    func sheetAndMapCardsShareTheSamePalette(style: UIUserInterfaceStyle) {
+        let base = UITraitCollection {
+            $0.userInterfaceStyle = style
+            $0.userInterfaceLevel = .base
+        }
+        let sheet = base.modifyingTraits { $0.userInterfaceLevel = .elevated }
+        let background = UIColor(KraxlerDesign.cardBackground)
+        let section = UIColor(KraxlerDesign.sectionBackground)
+
+        #expect(background.resolvedColor(with: sheet) == background.resolvedColor(with: base))
+        #expect(section.resolvedColor(with: sheet) == section.resolvedColor(with: base))
+        #expect(background.resolvedColor(with: sheet) != section.resolvedColor(with: sheet))
+    }
+
     @Test
     func choosesLocationActionsForEveryAuthorizationState() {
         #expect(

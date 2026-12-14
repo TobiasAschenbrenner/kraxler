@@ -91,7 +91,7 @@ struct EditProfileScreen: View {
                         .disabled(isSaving || isLoadingPhoto || trimmedName.isEmpty || trimmedName.count > 80)
                         .accessibilityIdentifier("profile-save")
                 }
-                .background(Color(.systemBackground))
+                .background(KraxlerDesign.cardBackground)
             }
             .task(id: selectedPhoto) {
                 await loadPhoto()

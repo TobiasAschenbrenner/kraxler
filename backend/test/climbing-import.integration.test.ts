@@ -76,3 +76,44 @@ describe("climbing sample import", () => {
     await expect(validateDataset(data)).rejects.toThrow("HTTPS URL");
   });
 });
+
+describe("GET /api/v1/map-routes", () => {
+  it("uses the parent crag and returns only filter and marker data", async () => {
+    const data = sample();
+    const route = data.routes[0]!;
+    route.description = "Only needed on the detail page";
+    route.topos = [{
+      id: "image", imageUrl: "https://example.com/image.jpg", pixelWidth: 50, pixelHeight: 50, routeNumber: "1",
+    }];
+    await importConnectedDataset(data);
+    const response = await request(app).get("/api/v1/map-routes?bbox=11,49,12,50").expect(200);
+    expect(response.body.data).toHaveLength(1);
+    expect(response.body.data[0]).toMatchObject({
+      climbingAreaId: data.areas[0]!._id,
+      route: { id: route._id, areaId: route.areaId, locationPrecision: "sector", lengthMeters: 20 },
+    });
+    expect(response.body.data[0].route).not.toHaveProperty("topos");
+    expect(response.body.data[0].route).not.toHaveProperty("description");
+    const empty = await request(app).get("/api/v1/map-routes?bbox=5,1,6,2").expect(200);
+    expect(empty.body.data).toEqual([]);
+    await request(app).get("/api/v1/map-routes?bbox=bad").expect(400);
+  });
+
+  it("retains explicit accuracy even outside the area bounds and clears it on approximate reimport", async () => {
+    const data = sample();
+    const route = data.routes[0]!;
+    route.location = { type: "Point", coordinates: [11.252, 49.747] };
+    route.locationPrecision = "route";
+    await importConnectedDataset(data);
+    for (const bbox of ["11.25,49.74,11.26,49.75", "11.24,49.74,11.248,49.75", "-180,-90,180,90"]) {
+      const result = await request(app).get("/api/v1/map-routes").query({ bbox }).expect(200);
+      expect(result.body.data).toHaveLength(1);
+      expect(result.body.data[0].route.locationPrecision).toBe("route");
+    }
+    delete route.locationPrecision;
+    route.location = data.areas[1]!.location;
+    await importConnectedDataset(data);
+    const result = await request(app).get(`/api/v1/routes/${route._id}`).expect(200);
+    expect(result.body.data.locationPrecision).toBe("sector");
+  });
+});

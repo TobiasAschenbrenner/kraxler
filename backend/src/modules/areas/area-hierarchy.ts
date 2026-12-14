@@ -76,3 +76,35 @@ export const climbingAreasByRouteAreaId = async (
   );
 };
 
+export const findAreaAndDescendantIds = async (
+  roots: Types.ObjectId[],
+): Promise<Types.ObjectId[]> => {
+  const areaIds = [...roots];
+  const visitedIds = new Set(roots.map((id) => id.toString()));
+  let parentIds = roots;
+
+  while (parentIds.length > 0) {
+    const children = await AreaModel.find({
+      parentAreaId: { $in: parentIds },
+    })
+      .select({ _id: 1 })
+      .lean()
+      .exec();
+
+    parentIds = children
+      .map((child) => child._id)
+      .filter((childId) => {
+        const id = childId.toString();
+
+        if (visitedIds.has(id)) {
+          return false;
+        }
+
+        visitedIds.add(id);
+        areaIds.push(childId);
+        return true;
+      });
+  }
+
+  return areaIds;
+};

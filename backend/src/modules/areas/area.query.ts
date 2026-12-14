@@ -65,3 +65,31 @@ export const parseAreaQuery = (
 
   return { success: true, boundingBox: result.data.bbox };
 };
+
+export const viewportFilter = ([west, south, east, north]: BoundingBox) => {
+  // A spherical polygon can select the opposite hemisphere or degenerate
+  // at the poles. Use literal coordinate limits for world-scale views.
+  if (east - west >= 180 || south === -90 || north === 90) {
+    return {
+      "location.coordinates.0": { $gte: west, $lte: east },
+      "location.coordinates.1": { $gte: south, $lte: north },
+    };
+  }
+
+  return {
+    location: {
+      $geoWithin: {
+        $geometry: {
+          type: "Polygon",
+          coordinates: [[
+            [west, south],
+            [east, south],
+            [east, north],
+            [west, north],
+            [west, south],
+          ]],
+        },
+      },
+    },
+  };
+};

@@ -38,6 +38,7 @@ export interface ClimbingRoute {
   name: string;
   areaId: Types.ObjectId;
   location: GeoJsonPoint;
+  locationPrecision?: "area" | "sector" | "route";
   discipline: RouteDiscipline;
   grade: RouteGrade;
   styles: ClimbingStyle[];
@@ -112,6 +113,10 @@ const routeSchema = new Schema<ClimbingRoute>(
     location: {
       type: geoJsonPointSchema,
       required: true,
+    },
+    locationPrecision: {
+      type: String,
+      enum: ["area", "sector", "route"],
     },
     discipline: {
       type: String,

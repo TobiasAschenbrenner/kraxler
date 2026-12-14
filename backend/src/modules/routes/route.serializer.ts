@@ -7,6 +7,7 @@ export const serializeRoute = (route: ClimbingRoute & { _id: Types.ObjectId }) =
   areaId: route.areaId.toString(),
   name: route.name,
   location: route.location,
+  ...(route.locationPrecision ? { locationPrecision: route.locationPrecision } : {}),
   discipline: route.discipline,
   grade: {
     system: route.grade.system,
@@ -32,4 +33,3 @@ export const serializeRoute = (route: ClimbingRoute & { _id: Types.ObjectId }) =
     })),
   }),
 });
-

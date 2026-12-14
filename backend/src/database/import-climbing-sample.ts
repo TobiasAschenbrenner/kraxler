@@ -138,6 +138,7 @@ export const validateDataset = async (data: Dataset): Promise<void> => {
 
 export const importConnectedDataset = async (data: Dataset) => {
   await validateDataset(data);
+  const areasById = new Map(data.areas.map((area) => [area._id, area]));
   const areaIdMap = new Map<string, Types.ObjectId>();
   const routeIdMap = new Map<string, string>();
     const pending = [...data.areas];
@@ -180,8 +181,11 @@ export const importConnectedDataset = async (data: Dataset) => {
       const { _id, areaId: sampleAreaId, ...fields } = route;
       const areaId = areaIdMap.get(sampleAreaId)!;
       const { styles, ...knownFields } = fields;
+      // Reimporting an inherited point must never leave a stale route-level flag.
+      const locationPrecision = fields.locationPrecision ??
+        (areasById.get(sampleAreaId)?.type === "sector" ? "sector" : "area");
       const saved = await RouteModel.findOneAndUpdate({ areaId, name: route.name }, {
-        $set: { ...knownFields, areaId, ...(styles.length ? { styles } : {}) },
+        $set: { ...knownFields, areaId, locationPrecision, ...(styles.length ? { styles } : {}) },
         $setOnInsert: { _id: new Types.ObjectId(_id), ...(!styles.length ? { styles: [] } : {}) },
       }, { upsert: true, returnDocument: "after", runValidators: true }).exec();
       assert(saved, `Could not save route: ${route.name}`);

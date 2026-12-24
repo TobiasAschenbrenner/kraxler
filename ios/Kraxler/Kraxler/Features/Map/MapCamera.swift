@@ -12,11 +12,11 @@ final class MapCamera {
     var scale = CompactMapScale(latitude: start.latitude, zoom: initialZoom)
     private(set) var bearing = 0
 
-    // Read the puck provider on demand without subscribing to another stream.
-    @ObservationIgnored weak var locationProvider: MapboxMaps.LocationManager?
+    // Read the live camera and location only when a user requests them.
+    @ObservationIgnored var mapProxy: MapProxy?
 
     var latestLocation: CLLocation? {
-        guard let fix = locationProvider?.latestLocation, let accuracy = fix.horizontalAccuracy else { return nil }
+        guard let fix = mapProxy?.location?.latestLocation, let accuracy = fix.horizontalAccuracy else { return nil }
         return CLLocation(
             coordinate: fix.coordinate, altitude: 0, horizontalAccuracy: accuracy,
             verticalAccuracy: -1, timestamp: fix.timestamp
@@ -55,13 +55,39 @@ final class MapCamera {
         viewport = .camera(center: area.location.coordinate, zoom: 13.5)
     }
 
-    func showArea(_ area: ClimbingArea, coveredHeight: CGFloat) {
-        viewport = .camera(center: area.location.coordinate, zoom: 14)
+    func recenter(on coordinate: CLLocationCoordinate2D, coveredHeight: CGFloat, animated: Bool) {
+        let zoom: CGFloat = 14
+        let destination = Viewport.camera(center: coordinate, zoom: zoom)
             .padding(.bottom, coveredHeight)
+        guard animated, let current = mapProxy?.map?.cameraState else {
+            viewport = destination
+            return
+        }
+
+        let start = CLLocation(latitude: current.center.latitude, longitude: current.center.longitude)
+        let end = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+        let motion = RecenterMotion(distance: start.distance(from: end), zoomChange: zoom - current.zoom)
+        withViewportAnimation(motion.animation) { viewport = destination }
+    }
+}
+
+/// Keep nearby moves at street level. A longer flight reveals the path between places.
+enum RecenterMotion: Equatable {
+    case pan
+    case flight(duration: TimeInterval)
+
+    init(distance: CLLocationDistance, zoomChange: CGFloat) {
+        if distance < 1_000 && abs(zoomChange) < 2 {
+            self = .pan
+        } else {
+            self = .flight(duration: distance > 100_000 ? 1.5 : 1)
+        }
     }
 
-    func showLocation(_ location: CLLocation, coveredHeight: CGFloat) {
-        viewport = .camera(center: location.coordinate, zoom: 14)
-            .padding(.bottom, coveredHeight)
+    var animation: ViewportAnimation {
+        switch self {
+        case .pan: .easeInOut(duration: 0.45)
+        case .flight(let duration): .fly(duration: duration)
+        }
     }
 }

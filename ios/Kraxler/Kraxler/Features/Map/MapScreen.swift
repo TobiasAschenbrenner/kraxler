@@ -82,7 +82,7 @@ struct MapScreen: View {
                         onSearch: { present(.search) },
                         onFilters: { present(.filters) },
                         onLibrary: { present(.library) },
-                        onLocate: locate
+                        onLocate: { locate(animated: !reduceMotion) }
                     )
                     .offset(y: -layout.bottom)
                     .opacity(layout.buttonOpacity)
@@ -116,7 +116,11 @@ struct MapScreen: View {
                     showArea: { area in
                         highlightedAreaID = area.id
                         isExpanded = false
-                        camera.showArea(area, coveredHeight: mapHeight * card.heightFraction)
+                        camera.recenter(
+                            on: area.location.coordinate,
+                            coveredHeight: mapHeight * card.heightFraction,
+                            animated: !reduceMotion
+                        )
                     }
                 ))
                 .transition(reduceMotion ? .identity : .offset(y: distance))
@@ -236,12 +240,12 @@ struct MapScreen: View {
         }
     }
 
-    private func locate() {
+    private func locate(animated: Bool = false) {
         switch locationAuthorization.accessAction {
         case .requestAuthorization, .requestLocation:
             locationAuthorization.requestCurrentLocation(mapLocation: camera.latestLocation) { location in
                 let height = isExpanded ? 0 : mapHeight * (card?.heightFraction ?? 0)
-                camera.showLocation(location, coveredHeight: height)
+                camera.recenter(on: location.coordinate, coveredHeight: height, animated: animated)
             }
         case .openSettings:
             showsLocationSettingsAlert = true

@@ -4,6 +4,14 @@ import Testing
 
 @MainActor
 struct MapNavigationTests {
+    @Test func recenterPansNearbyAndFliesForLongerTripsOrLargeZoomChanges() {
+        #expect(RecenterMotion(distance: 200, zoomChange: -0.5) == .pan)
+        #expect(RecenterMotion(distance: 200, zoomChange: 5) == .flight(duration: 1))
+        #expect(RecenterMotion(distance: 200, zoomChange: -4) == .flight(duration: 1))
+        #expect(RecenterMotion(distance: 9_000, zoomChange: 0) == .flight(duration: 1))
+        #expect(RecenterMotion(distance: 800_000, zoomChange: 0) == .flight(duration: 1.5))
+    }
+
     @Test
     func compassHidesAtNorthAndHandlesNegativeBearings() {
         let camera = MapCamera()

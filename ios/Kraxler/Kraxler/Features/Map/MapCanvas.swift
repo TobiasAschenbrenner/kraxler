@@ -1,3 +1,4 @@
+import Combine
 import MapboxMaps
 import SwiftUI
 
@@ -17,6 +18,7 @@ struct MapCanvas: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var retry = 0
+    @State private var hasHeading = false
 
     private var store: MapMarkerStore { model.markerStore }
 
@@ -46,6 +48,7 @@ struct MapCanvas: View {
 
                     if showsLocation {
                         Puck2D(bearing: .heading)
+                            .bearingImage(hasHeading ? HeadingCone.image : nil)
                     }
 
                     TapInteraction { _ in
@@ -66,7 +69,18 @@ struct MapCanvas: View {
                     updateWindow(using: proxy, mapSize: geometry.size)
                     camera.scale = CompactMapScale(latitude: state.center.latitude, zoom: state.zoom)
                 }
-                .onAppear { camera.locationProvider = proxy.location }
+                .onAppear { camera.mapProxy = proxy }
+                .task(id: showsLocation) {
+                    hasHeading = false
+                    guard showsLocation, let location = proxy.location else { return }
+                    // Without a heading Mapbox defaults to north. Show just the dot until a reading arrives.
+                    let availability = location.onHeadingChange
+                        .map { $0.direction.isFinite && $0.accuracy >= 0 }
+                        .removeDuplicates()
+                    for await available in availability.values {
+                        hasHeading = available
+                    }
+                }
                 .onChange(of: filters, initial: true) { _, value in
                     store.updateFilters(value)
                     updateWindow(using: proxy, mapSize: geometry.size)

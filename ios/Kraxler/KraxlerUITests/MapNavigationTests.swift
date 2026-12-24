@@ -52,6 +52,54 @@ final class MapNavigationTests: XCTestCase {
         }
     }
 
+    func testHalfCardsKeepMapButtonsAvailableAndFullCardsHideThem() {
+        let app = launchMap()
+        let search = app.buttons["map-search-button"]
+        let filters = app.buttons["map-filter-button"]
+        let library = app.buttons["map-library-button"]
+        let profile = app.buttons["map-profile-button"]
+        let locate = app.buttons.matching(NSPredicate(
+            format: "identifier IN %@", ["map-user-location-button", "map-location-permission-button"]
+        )).firstMatch
+
+        func checkHalf(_ name: String, hidden: XCUIElement) {
+            let handle = app.buttons[name + "-grabber"]
+            XCTAssertTrue(handle.waitForExistence(timeout: 5))
+            XCTAssertEqual(handle.value as? String, "Collapsed")
+            XCTAssertFalse(hidden.exists)
+            for button in [search, filters, library, profile, locate] where button !== hidden {
+                XCTAssertTrue(button.isHittable)
+                XCTAssertLessThan(button.frame.maxY, handle.frame.minY)
+            }
+            XCTAssertEqual(handle.frame.minY - locate.frame.maxY, 14, accuracy: 3)
+        }
+
+        search.tap()
+        checkHalf("map-search", hidden: search)
+        let searchShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        searchShot.name = "Half-height Search and map controls"
+        searchShot.lifetime = .keepAlways
+        add(searchShot)
+        filters.tap()
+        checkHalf("filters", hidden: filters)
+        library.tap()
+        checkHalf("library", hidden: library)
+        profile.tap()
+        checkHalf("profile", hidden: profile)
+        let handle = app.buttons["profile-grabber"]
+        handle.tap()
+        XCTAssertTrue(search.waitForNonExistence(timeout: 3))
+        XCTAssertEqual(handle.value as? String, "Expanded")
+        for button in [filters, library, profile, locate] {
+            XCTAssertFalse(button.exists)
+        }
+        handle.tap()
+        XCTAssertTrue(search.waitForExistence(timeout: 3))
+        checkHalf("profile", hidden: profile)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.53, dy: 0.29)).tap()
+        XCTAssertTrue(profile.waitForExistence(timeout: 5))
+    }
+
     func testMapGesturesAndCardDismissal() {
         let app = launchMap()
         openCuvier(in: app)
@@ -88,7 +136,9 @@ final class MapNavigationTests: XCTestCase {
         app.buttons["filters-grabber"].swipeUp()
         let slab = app.buttons["style-slab"]
         XCTAssertTrue(slab.waitForExistence(timeout: 5))
+        let original = slab.frame
         slab.tap()
+        XCTAssertEqual(slab.frame, original)
         let show = app.buttons["filters-apply"]
         expectation(for: NSPredicate(format: "label == %@", "Show 1 area"), evaluatedWith: show)
         waitForExpectations(timeout: 8)
@@ -96,7 +146,7 @@ final class MapNavigationTests: XCTestCase {
         show.tap()
         XCTAssertTrue(filters.waitForExistence(timeout: 5))
         XCTAssertEqual(filters.value as? String, "Filters active")
-        XCTAssertTrue(app.buttons["map-clear-filters"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["map-clear-filters"].exists)
         XCTAssertFalse(app.buttons["map-area-roethelfels"].exists)
         openCuvier(in: app)
         let chip = app.buttons["Remove Slab filter"]

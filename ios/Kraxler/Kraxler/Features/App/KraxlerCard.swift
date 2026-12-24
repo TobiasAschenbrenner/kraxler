@@ -4,11 +4,11 @@ struct KraxlerCard<Content: View>: View {
     let identifier: String
     let heightFraction: CGFloat
     @Binding var isExpanded: Bool
+    @Binding var translation: CGFloat
     let onDismiss: () -> Void
     @ViewBuilder let content: Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var translation: CGFloat = 0
 
     var body: some View {
         GeometryReader { available in
@@ -26,9 +26,10 @@ struct KraxlerCard<Content: View>: View {
         let travel = (isExpanded ? height : half) - translation
         let progress = min(1, max(0, (travel - half) / max(1, height - half)))
         let margin = 8 * (1 - progress)
-        let shape = UnevenRoundedRectangle(
-            topLeadingRadius: 32, bottomLeadingRadius: 32 * (1 - progress),
-            bottomTrailingRadius: 32 * (1 - progress), topTrailingRadius: 32
+        let bottom = Edge.Corner.Style.concentric(minimum: .fixed(32 * (1 - progress)))
+        let shape = ConcentricRectangle(
+            topLeadingCorner: .fixed(32), topTrailingCorner: .fixed(32),
+            bottomLeadingCorner: bottom, bottomTrailingCorner: bottom
         )
 
         return content

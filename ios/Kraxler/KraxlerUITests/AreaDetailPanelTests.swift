@@ -161,10 +161,13 @@ final class AreaDetailPanelTests: XCTestCase {
         XCTAssertTrue(app.buttons["Remove 1 pitch filter"].exists)
         XCTAssertTrue(app.buttons["route-link-dernier-jeu"].waitForExistence(timeout: 5))
         app.buttons["area-detail-close"].tap()
-        let summary = app.buttons["map-clear-filters"]
-        XCTAssertTrue(summary.waitForExistence(timeout: 5))
-        summary.tap()
-        XCTAssertTrue(summary.waitForNonExistence(timeout: 5))
+        let mapFilter = app.buttons["map-filter-button"]
+        XCTAssertTrue(mapFilter.waitForExistence(timeout: 5))
+        XCTAssertEqual(mapFilter.value as? String, "Filters active")
+        XCTAssertFalse(app.buttons["map-clear-filters"].exists)
+        mapFilter.tap()
+        app.buttons["filters-clear"].tap()
+        app.buttons["filters-apply"].tap()
         XCTAssertEqual(app.buttons["map-filter-button"].value as? String, "No filters")
     }
 

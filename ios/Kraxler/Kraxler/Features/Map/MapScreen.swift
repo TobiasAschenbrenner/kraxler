@@ -20,6 +20,7 @@ struct MapScreen: View {
     @State private var profile = ProfileStore()
     @State private var card: MapCard?
     @State private var isExpanded = false
+    @State private var cardDrag: CGFloat = 0
     @State private var highlightedAreaID: String?
     @State private var mapHeight: CGFloat = 0
     @State private var searchQuery = ""
@@ -40,6 +41,10 @@ struct MapScreen: View {
 
     var body: some View {
         GeometryReader { geometry in
+            let layout = MapControlsLayout(
+                card: card, expanded: isExpanded, drag: cardDrag,
+                height: geometry.size.height, bottomInset: geometry.safeAreaInsets.bottom
+            )
             ZStack(alignment: .top) {
                 MapCanvas(
                     camera: camera,
@@ -49,7 +54,8 @@ struct MapScreen: View {
                     showsLocation: locationAuthorization.isAuthorized,
                     selectedAreaID: highlightedAreaID ?? card?.areaID,
                     selectedRouteID: card?.routeID,
-                    coveredHeight: isExpanded ? 0 : geometry.size.height * (card?.heightFraction ?? 0),
+                    coveredHeight: layout.halfHeight,
+                    hand: hand,
                     filters: filters,
                     selectMarker: selectMarker,
                     onEmptyTap: closeCard
@@ -60,15 +66,17 @@ struct MapScreen: View {
                     scale: camera.scale,
                     isOffline: climbingRepository.showsOfflineIndicator,
                     profile: profile.value,
-                    showsProfile: card == nil,
-                    filters: $filters,
+                    showsProfile: layout.interactive && card != .profile,
                     onProfile: { present(.profile) }
                 )
             }
             .overlay(alignment: hand.alignment) {
-                if card == nil {
+                if layout.interactive {
                     MapActions(
                         camera: camera,
+                        card: card,
+                        hand: hand,
+                        availableHeight: layout.availableHeight,
                         locationAccess: locationAuthorization.accessAction,
                         hasFilters: !filters.isEmpty,
                         onSearch: { present(.search) },
@@ -76,20 +84,32 @@ struct MapScreen: View {
                         onLibrary: { present(.library) },
                         onLocate: locate
                     )
+                    .offset(y: -layout.bottom)
+                    .opacity(layout.buttonOpacity)
+                    .allowsHitTesting(layout.buttonOpacity > 0)
+                    .accessibilityHidden(layout.buttonOpacity == 0)
+                    .transition(.opacity)
                 }
             }
+            .allowsHitTesting(layout.interactive)
+            .accessibilityHidden(!layout.interactive)
+            .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: isExpanded)
+            .onChange(of: layout.mapHeight, initial: true) { _, value in mapHeight = value }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { mapHeight = $0 }
         .ignoresSafeArea(.keyboard)
         .overlay(alignment: .bottom) {
             if let card {
+                // Match the travel of the buttons at half height. At full
+                // height the card must clear the screen even with the keyboard up.
+                let distance = isExpanded ? mapHeight : mapHeight * card.heightFraction
                 KraxlerCard(
                     identifier: card.identifier,
                     heightFraction: card.heightFraction,
                     isExpanded: $isExpanded,
+                    translation: $cardDrag,
                     onDismiss: closeCard
                 ) {
-                    cardContent(card)
+                    cardContent(card).id(card)
                 }
                 .environment(\.mapCardActions, MapCardActions(
                     expand: { isExpanded = true },
@@ -99,8 +119,7 @@ struct MapScreen: View {
                         camera.showArea(area, coveredHeight: mapHeight * card.heightFraction)
                     }
                 ))
-                .id(card)
-                .transition(reduceMotion ? .identity : .move(edge: .bottom))
+                .transition(reduceMotion ? .identity : .offset(y: distance))
             }
         }
         .tint(KraxlerDesign.accent)
@@ -200,6 +219,7 @@ struct MapScreen: View {
         guard destination != card else { return }
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) {
             isExpanded = false
+            cardDrag = 0
             highlightedAreaID = nil
             model.markerStore.showsFilterPreview = destination == .filters
             card = destination
@@ -211,8 +231,8 @@ struct MapScreen: View {
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
             highlightedAreaID = nil
             model.markerStore.showsFilterPreview = false
+            // Keep the outgoing panel at its current height. present resets it.
             card = nil
-            isExpanded = false
         }
     }
 

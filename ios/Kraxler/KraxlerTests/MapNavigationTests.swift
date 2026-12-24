@@ -19,6 +19,25 @@ struct MapNavigationTests {
     }
 
     @Test
+    func controlsFollowCardDragAndReturnAfterFullHeightDismissal() {
+        func layout(_ card: MapCard?, expanded: Bool = false, drag: CGFloat = 0) -> MapControlsLayout {
+            MapControlsLayout(card: card, expanded: expanded, drag: drag, height: 800, bottomInset: 34)
+        }
+
+        for card in [MapCard.search, .profile, .library, .filters] {
+            let resting = layout(card)
+            #expect(resting.interactive && resting.buttonOpacity == 1)
+            #expect(resting.bottom + 34 == resting.halfHeight + 14)
+            #expect(layout(card, drag: -40).bottom == resting.bottom + 40)
+            #expect(layout(card, drag: 40).bottom == resting.bottom - 40)
+            #expect(layout(card, drag: -100).buttonOpacity == 0)
+            #expect(!layout(card, expanded: true).interactive)
+        }
+        let closed = layout(nil, expanded: true)
+        #expect(closed.interactive && closed.bottom == 28 && closed.buttonOpacity == 1)
+    }
+
+    @Test
     func onlyAnAreaCardSelectsAPin() {
         let area = ClimbingArea(
             id: "cuvier", name: "Cuvier", type: .climbingArea,

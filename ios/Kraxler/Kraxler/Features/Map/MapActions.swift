@@ -2,6 +2,9 @@ import SwiftUI
 
 struct MapActions: View {
     let camera: MapCamera
+    let card: MapCard?
+    let hand: MapHand
+    let availableHeight: CGFloat
     let locationAccess: LocationAccessAction
     let hasFilters: Bool
     let onSearch: () -> Void
@@ -10,30 +13,41 @@ struct MapActions: View {
     let onLocate: () -> Void
 
     var body: some View {
-        GlassEffectContainer(spacing: KraxlerDesign.controlSpacing) {
-            VStack(spacing: KraxlerDesign.sectionSpacing) {
-                MapCompass(camera: camera)
-                Button(action: onSearch) {
-                    Image(systemName: "magnifyingglass")
+        let count = card == nil || card == .profile ? 4 : 3
+        let rotated = camera.bearing != 0
+        let slots = count + (rotated ? 1 : 0)
+        let size = KraxlerDesign.controlSize
+        let space = availableHeight - (card == .profile ? 12 : 86)
+        let gap = min(KraxlerDesign.sectionSpacing, max(8, (space - CGFloat(slots) * size) / CGFloat(slots - 1)))
+        let moveCompass = rotated && space < CGFloat(slots) * (size + gap) - gap
+        GlassEffectContainer(spacing: min(gap, KraxlerDesign.controlSpacing)) {
+            VStack(spacing: gap) {
+                if rotated && !moveCompass { MapCompass(camera: camera) }
+                if card != .search {
+                    Button(action: onSearch) {
+                        Image(systemName: "magnifyingglass")
+                    }
+                    .accessibilityLabel("Search climbing areas and routes")
+                    .accessibilityIdentifier("map-search-button")
                 }
-                .accessibilityLabel("Search climbing areas and routes")
-                .accessibilityIdentifier("map-search-button")
-
-                Button(action: onFilters) {
-                    Image(systemName: "slider.horizontal.3")
+                if card?.showsMapFilter ?? true {
+                    Button(action: onFilters) {
+                        Image(systemName: KraxlerDesign.filterIcon)
+                    }
+                    .buttonStyle(KraxlerIconButtonStyle(
+                        foregroundStyle: hasFilters ? KraxlerDesign.actionColor : .primary
+                    ))
+                    .accessibilityLabel("Filter routes")
+                    .accessibilityValue(hasFilters ? "Filters active" : "No filters")
+                    .accessibilityIdentifier("map-filter-button")
                 }
-                .buttonStyle(KraxlerIconButtonStyle(
-                    foregroundStyle: hasFilters ? KraxlerDesign.actionColor : .primary
-                ))
-                .accessibilityLabel("Filter routes")
-                .accessibilityValue(hasFilters ? "Filters active" : "No filters")
-                .accessibilityIdentifier("map-filter-button")
-
-                Button(action: onLibrary) {
-                    Image(systemName: "bookmark")
+                if card != .library {
+                    Button(action: onLibrary) {
+                        Image(systemName: "bookmark")
+                    }
+                    .accessibilityLabel("Library")
+                    .accessibilityIdentifier("map-library-button")
                 }
-                .accessibilityLabel("Library")
-                .accessibilityIdentifier("map-library-button")
 
                 Button(action: onLocate) {
                     Image(systemName: locationIcon)
@@ -45,10 +59,15 @@ struct MapActions: View {
                         ? "map-user-location-button" : "map-location-permission-button"
                 )
             }
+            .overlay(alignment: .top) {
+                if moveCompass {
+                    MapCompass(camera: camera)
+                        .offset(x: (hand == .left ? 1 : -1) * (size + gap))
+                }
+            }
             .buttonStyle(KraxlerIconButtonStyle(foregroundStyle: .primary))
         }
         .padding(.horizontal, KraxlerDesign.pagePadding)
-        .padding(.bottom, 28)
     }
 
     private var locationIcon: String {

@@ -30,4 +30,11 @@ enum MapCard: Hashable {
     }
 
     var heightFraction: CGFloat { 0.5 }
+
+    var showsMapFilter: Bool {
+        switch self {
+        case .area, .markers, .filters: false
+        case .library, .profile, .search: true
+        }
+    }
 }

@@ -103,9 +103,12 @@ struct MapSearchSheet: View {
             .onTapGesture { isSearchFocused = true }
             .glassEffect(.regular.interactive(), in: .capsule)
 
-            CardCloseButton(action: closeCard)
-                .accessibilityLabel("Close search")
-                .accessibilityIdentifier("map-search-close")
+            CardCloseButton {
+                isSearchFocused = false
+                closeCard()
+            }
+            .accessibilityLabel("Close search")
+            .accessibilityIdentifier("map-search-close")
         }
         .padding(.bottom, KraxlerDesign.controlSpacing)
     }

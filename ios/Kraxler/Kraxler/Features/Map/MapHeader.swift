@@ -6,18 +6,15 @@ struct MapHeader: View {
     let isOffline: Bool
     let profile: UserProfile?
     let showsProfile: Bool
-    @Binding var filters: RouteFilters
     let onProfile: () -> Void
 
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(AuthSession.self) private var authSession
 
     var body: some View {
         VStack(alignment: hand == .left ? .trailing : .leading, spacing: 6) {
             controls
             if isOffline { offlineIndicator }
-            if showsProfile && !filters.isEmpty {
-                MapFilterSummary(filters: $filters)
-            }
         }
         .padding(.horizontal, KraxlerDesign.pagePadding)
         .padding(.top, 8)
@@ -58,12 +55,15 @@ struct MapHeader: View {
     }
 
     private var offlineIndicator: some View {
-        Label("Offline", systemImage: "wifi.slash")
+        let tint = colorScheme == .dark
+            ? Color(red: 0.23, green: 0.39, blue: 0.51)
+            : Color(red: 0.78, green: 0.90, blue: 0.97)
+        return Label("Offline", systemImage: "wifi.slash")
             .font(.caption.bold())
-            .foregroundStyle(.white)
+            .foregroundStyle(.primary)
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
-            .glassEffect(.regular.tint(Color(red: 0.19, green: 0.33, blue: 0.44).opacity(0.52)), in: .capsule)
+            .glassEffect(.regular.tint(tint.opacity(0.52)), in: .capsule)
             .allowsHitTesting(false)
             .contentShape(.accessibility, Capsule())
             .accessibilityElement(children: .ignore)

@@ -10,6 +10,7 @@ struct MapCanvas: View {
     let selectedAreaID: String?
     var selectedRouteID: String? = nil
     let coveredHeight: CGFloat
+    var hand: MapHand = .right
     let filters: RouteFilters
     let selectMarker: (ClimbingMarker) -> Void
     let onEmptyTap: () -> Void
@@ -22,7 +23,6 @@ struct MapCanvas: View {
     private var status: MapScreenModel.LoadStatus {
         if case .failed = model.loadStatus { return model.loadStatus }
         if store.needsRoutes, case .failed = store.routeStatus { return store.routeStatus }
-        if !filters.isEmpty, store.markers.isEmpty, store.routeStatus == .loading { return .loading }
         return model.loadStatus
     }
 
@@ -108,12 +108,13 @@ struct MapCanvas: View {
     private var ornaments: OrnamentOptions {
         // Move only the credits, never the camera, when a card covers the map.
         let margin = coveredHeight + 12
+        let side: OrnamentPosition = hand == .left ? .bottomTrailing : .bottomLeading
         return OrnamentOptions(
             scaleBar: ScaleBarViewOptions(visibility: .hidden),
             compass: CompassViewOptions(visibility: .hidden),
-            logo: LogoViewOptions(position: .bottomLeading, margins: CGPoint(x: 16, y: margin)),
+            logo: LogoViewOptions(position: side, margins: CGPoint(x: 16, y: margin)),
             attributionButton: AttributionButtonOptions(
-                position: .bottomLeading,
+                position: side,
                 margins: CGPoint(x: 110, y: margin),
                 tintColor: .label
             )

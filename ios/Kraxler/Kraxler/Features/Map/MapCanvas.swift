@@ -76,6 +76,7 @@ struct MapCanvas: View {
         .overlay(alignment: .top) {
             MapLoadStatusView(status: status) { retry += 1 }
         }
+        .onChange(of: connectionRevision) { model.prepareForOfflineWindow() }
         // A brief debounce skips intermediate windows during camera animations.
         .task(id: MapRequestKey(connection: connectionRevision, retry: retry, bounds: store.areaBounds)) {
             guard loadsRemoteAreas, let bounds = store.areaBounds else { return }

@@ -7,14 +7,14 @@ import Testing
 @MainActor
 struct OfflineConnectivityTests {
     @Test
-    func waitsTenContinuousSecondsAndHidesImmediatelyOnReconnection() async {
+    func waitsOneContinuousSecondAndHidesImmediatelyOnReconnection() async {
         let delay = OfflineDelayGate()
         let monitor = ConnectivityMonitor(delay: delay.wait)
         monitor.update(isConnected: false)
         await delay.waitForPendingCount(1)
         #expect(monitor.isOffline)
         #expect(!monitor.showsOfflineIndicator)
-        #expect(delay.durations == [.seconds(10)])
+        #expect(delay.durations == [.seconds(1)])
         monitor.update(isConnected: false)
         #expect(delay.durations.count == 1)
         delay.releaseAll()
@@ -101,7 +101,7 @@ struct OfflineConnectivityTests {
     }
 
     @Test
-    func keepsVisiblePinsDuringInterruptionAndRefreshesSameBoundsAfterReconnect() async throws {
+    func keepsPinsDuringATransientErrorButClearsRemotePinsWhenOffline() async throws {
         let monitor = ConnectivityMonitor()
         let repository = ClimbingRepository(apiClient: failingClient(.networkConnectionLost), connectivity: monitor)
         let model = MapScreenModel(climbingRepository: repository, initialAreas: [Self.area])
@@ -111,7 +111,8 @@ struct OfflineConnectivityTests {
         monitor.update(isConnected: false)
         let oldRevision = repository.connectionRevision
         await model.loadAreas(in: Self.bounds, force: true)
-        #expect(model.areas == [Self.area])
+        #expect(model.areas.isEmpty)
+        #expect(model.markerStore.markers.isEmpty)
         OfflineURLProtocol.handler = { request in
             (HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, Data("{\"data\":[]}".utf8))
         }

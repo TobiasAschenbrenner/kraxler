@@ -76,9 +76,12 @@ struct RouteDetailScreen: View {
             RouteDetailPlaceholder()
 
         case .loaded(let route, _):
-            let images = climbingRepository.localTopoURLs(for: route)
+            let missingDownload = climbingRepository.isOffline
+                && climbingRepository.downloadedArea(for: route.id) == nil
+            let images = missingDownload ? [:] : climbingRepository.localTopoURLs(for: route)
             RouteDetailContent(
-                route: route, localTopoURLs: images, isInCard: header != nil
+                route: route, localTopoURLs: images, isInCard: header != nil,
+                missingDownload: missingDownload
             ) {
                 if let personalRoutesStore {
                     RouteLogControls(
@@ -89,7 +92,7 @@ struct RouteDetailScreen: View {
                 }
             }
             .overlay(alignment: .bottomTrailing) {
-                if let area { ShowAreaButton(area: area) }
+                if !missingDownload, let area { ShowAreaButton(area: area) }
             }
 
         case .notAvailableOffline:

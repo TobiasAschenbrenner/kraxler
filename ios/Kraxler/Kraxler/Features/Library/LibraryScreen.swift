@@ -45,6 +45,11 @@ struct LibraryScreen: View {
         VStack(spacing: 0) {
             CardTitleHeader(title: "Library", identifier: "library", closeCard: closeCard)
             sectionPicker
+            if personalRoutesStore.cacheFailed {
+                Text("Couldn’t save the Library on this device.")
+                    .font(.footnote)
+                    .foregroundStyle(KraxlerDesign.warning)
+            }
             routeList
                 .id(selectedSection)
         }
@@ -107,7 +112,11 @@ struct LibraryScreen: View {
                 Section {
                     ForEach(group.routes) { entry in
                         NavigationLink(value: entry) {
-                            RouteSummaryRow(route: entry.route)
+                            RouteSummaryRow(
+                                route: entry.route,
+                                missingDownload: climbingRepository.isOffline
+                                    && climbingRepository.downloadedArea(for: entry.id) == nil
+                            )
                         }
                         .accessibilityIdentifier("library-route-\(entry.routeId)")
                     }

@@ -13,9 +13,8 @@ final class OfflineIndicatorTests: XCTestCase {
             app.launch()
             XCTAssertTrue(app.buttons["map-search-button"].waitForExistence(timeout: 10))
             let indicator = app.descendants(matching: .any)["map-offline-indicator"].firstMatch
-            XCTAssertFalse(indicator.exists, "Brief interruptions must stay quiet")
             XCTAssertFalse(app.staticTexts["Areas unavailable"].exists)
-            XCTAssertTrue(indicator.waitForExistence(timeout: 12))
+            XCTAssertTrue(indicator.waitForExistence(timeout: 5))
             let scale = app.descendants(matching: .any)["map-scale"].firstMatch
             XCTAssertTrue(scale.exists)
             // Existence can precede the end of the glass presentation animation.
@@ -26,7 +25,7 @@ final class OfflineIndicatorTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(indicator.frame.minY, scale.frame.maxY)
             XCTAssertLessThan(indicator.frame.minY - scale.frame.maxY, 24)
             XCTAssertEqual(indicator.frame.minX, scale.frame.minX, accuracy: 1)
-            XCTAssertLessThan(indicator.frame.height, 32)
+            XCTAssertLessThan(indicator.frame.height, 40)
             XCTAssertFalse(app.staticTexts["Areas unavailable"].exists)
             let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             screenshot.name = "\(appearance)-compact-offline-indicator"

@@ -74,6 +74,15 @@ final class MapScreenModel {
         }
     }
 
+    func prepareForOfflineWindow() {
+        guard climbingRepository.isOffline else { return }
+        requestID = UUID()
+        areas = []
+        lastLoadedBounds = nil
+        markerStore.discardRemoteContent()
+        loadStatus = .idle
+    }
+
     func loadMapRoutes(in bounds: MapBounds) async {
         await markerStore.loadRoutes(in: bounds, fetch: climbingRepository.mapRoutes(in:))
     }
@@ -99,9 +108,13 @@ final class MapScreenModel {
             }
 
             if response.source == .offline {
-                // Keep already visible pins through brief outages, adding downloaded areas.
                 downloadedAreaIDs = Set(response.value.map(\.id))
-                areas = areas.filter { !downloadedAreaIDs.contains($0.id) } + response.value
+                if climbingRepository.isOffline {
+                    areas = response.value
+                } else {
+                    // A single transport error does not mean the phone lost its connection.
+                    areas = areas.filter { !downloadedAreaIDs.contains($0.id) } + response.value
+                }
             } else {
                 downloadedAreaIDs.removeAll()
                 areas = response.value

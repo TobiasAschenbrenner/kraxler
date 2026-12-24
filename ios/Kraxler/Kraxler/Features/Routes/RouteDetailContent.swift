@@ -4,6 +4,7 @@ struct RouteDetailContent<Actions: View>: View {
     let route: ClimbingRoute
     let localTopoURLs: [String: URL]
     let isInCard: Bool
+    let missingDownload: Bool
     let actions: Actions
 
     @Environment(\.isMapCardExpanded) private var expanded
@@ -13,11 +14,13 @@ struct RouteDetailContent<Actions: View>: View {
         route: ClimbingRoute,
         localTopoURLs: [String: URL] = [:],
         isInCard: Bool,
+        missingDownload: Bool,
         @ViewBuilder actions: () -> Actions
     ) {
         self.route = route
         self.localTopoURLs = localTopoURLs
         self.isInCard = isInCard
+        self.missingDownload = missingDownload
         self.actions = actions()
     }
 
@@ -25,9 +28,15 @@ struct RouteDetailContent<Actions: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: compact ? 18 : 24) {
                 routeHeader
+                if missingDownload {
+                    Label("Download this area when online to see the map and topo.", systemImage: "icloud.slash")
+                        .foregroundStyle(.secondary)
+                        .font(.subheadline)
+                        .accessibilityIdentifier("route-download-required")
+                }
                 facts
 
-                if let topos = route.topos, !topos.isEmpty {
+                if !missingDownload, let topos = route.topos, !topos.isEmpty {
                     section("Route topo") {
                         ForEach(topos) { topo in
                             RouteTopoCard(topo: topo, localImageURL: localTopoURLs[topo.id])

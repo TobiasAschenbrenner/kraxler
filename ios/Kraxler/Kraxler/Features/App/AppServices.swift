@@ -35,7 +35,7 @@ struct AppServices {
     static func makeContainer(inMemory: Bool) -> ModelContainer {
         do {
             return try ModelContainer(
-                for: OfflineAreaRecord.self, OfflineRouteRecord.self,
+                for: OfflineAreaRecord.self, OfflineRouteRecord.self, LibraryRecord.self,
                 configurations: ModelConfiguration(isStoredInMemoryOnly: inMemory)
             )
         } catch {

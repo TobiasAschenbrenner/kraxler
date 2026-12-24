@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import Observation
 
 nonisolated enum ClimbingContentSource: Equatable, Sendable {
     case remote
@@ -18,6 +19,7 @@ enum ClimbingRepositoryError: Error, Equatable {
 }
 
 @MainActor
+@Observable
 final class ClimbingRepository {
     private let apiClient: APIClient
     private let offlineStore: OfflineClimbingStore?
@@ -25,7 +27,25 @@ final class ClimbingRepository {
     private let topoStore: OfflineTopoStore
 
     var isOffline: Bool { connectivity?.isOffline ?? false }
-    var connectionRevision: Int { connectivity?.revision ?? 0 }
+    var networkRevision: Int { connectivity?.revision ?? 0 }
+    var connectionRevision: Int { networkRevision &+ inventoryRevision }
+    private var inventoryRevision = 0
+    private var usableAreaIDs: Set<String>?
+
+    func updateOfflineInventory(_ areaIDs: Set<String>) {
+        guard usableAreaIDs != areaIDs else { return }
+        usableAreaIDs = areaIDs
+        if isOffline { inventoryRevision &+= 1 }
+    }
+
+    func downloadedArea(for routeID: String) -> ClimbingArea? {
+        try? offlineStore?.area(containing: routeID, allowed: usableAreaIDs)
+    }
+
+    private func isUsable(_ areaID: String) -> Bool {
+        usableAreaIDs?.contains(areaID) ?? true
+    }
+
     var showsOfflineIndicator: Bool { connectivity?.showsOfflineIndicator ?? false }
 
     init(
@@ -55,13 +75,13 @@ final class ClimbingRepository {
 
     func mapRoutes(in bounds: MapBounds) async throws -> [MapRoute] {
         try Task.checkCancellation()
-        if isOffline { return try offlineStore?.mapRoutes(in: bounds) ?? [] }
+        if isOffline { return try offlineStore?.mapRoutes(in: bounds, allowed: usableAreaIDs) ?? [] }
         do {
             return try await apiClient.mapRoutes(in: bounds)
         } catch {
             try Self.checkCancellation(error)
             guard isOffline || Self.isConnectionLoss(error) else { throw error }
-            return try offlineStore?.mapRoutes(in: bounds) ?? []
+            return try offlineStore?.mapRoutes(in: bounds, allowed: usableAreaIDs) ?? []
         }
     }
 
@@ -92,7 +112,7 @@ final class ClimbingRepository {
             return ClimbingContentResponse(value: try await apiClient.route(id: routeID), source: .remote)
         } catch {
             try Self.checkCancellation(error)
-            if let route = try offlineStore?.route(id: routeID) {
+            if let route = try offlineStore?.route(id: routeID, allowed: usableAreaIDs) {
                 return ClimbingContentResponse(value: route, source: .offline)
             }
             if isOffline || Self.isConnectionLoss(error) { throw ClimbingRepositoryError.notAvailableOffline }
@@ -104,7 +124,7 @@ final class ClimbingRepository {
     // use an arbitrary nearby marker or pretend the route is the area's centre.
     func areaForRoute(_ route: ClimbingRoute, parentID: String?) async -> ClimbingArea? {
         let id = parentID ?? route.areaId
-        if let local = try? offlineStore?.manifest(for: id)?.area { return local }
+        if let local = downloadedArea(for: route.id) { return local }
         guard !isOffline else { return nil }
         let point = route.location.coordinate
         let bounds = MapBounds(
@@ -131,13 +151,13 @@ final class ClimbingRepository {
     }
 
     private func downloadedAreas(in bounds: MapBounds) throws -> ClimbingContentResponse<[ClimbingArea]> {
-        ClimbingContentResponse(value: try offlineStore?.areas(in: bounds) ?? [], source: .offline)
+        ClimbingContentResponse(value: try offlineStore?.areas(in: bounds).filter { isUsable($0.id) } ?? [], source: .offline)
     }
 
     private func downloadedRoutes(
         for areaID: String, filters: RouteFilters
     ) throws -> ClimbingContentResponse<[ClimbingRoute]> {
-        guard let offlineStore, try offlineStore.manifest(for: areaID) != nil else {
+        guard isUsable(areaID), let offlineStore, try offlineStore.manifest(for: areaID) != nil else {
             throw ClimbingRepositoryError.notAvailableOffline
         }
         return ClimbingContentResponse(
@@ -146,7 +166,7 @@ final class ClimbingRepository {
     }
 
     private func downloadedRoute(id routeID: String) throws -> ClimbingContentResponse<ClimbingRoute> {
-        guard let route = try offlineStore?.route(id: routeID) else {
+        guard let route = try offlineStore?.route(id: routeID, allowed: usableAreaIDs) else {
             throw ClimbingRepositoryError.notAvailableOffline
         }
         return ClimbingContentResponse(value: route, source: .offline)
@@ -154,7 +174,7 @@ final class ClimbingRepository {
 
     private func downloadedSearch(_ query: String) throws -> ClimbingContentResponse<SearchResults> {
         ClimbingContentResponse(
-            value: try offlineStore?.search(query) ?? SearchResults(areas: [], routes: []), source: .offline
+            value: try offlineStore?.search(query, allowed: usableAreaIDs) ?? SearchResults(areas: [], routes: []), source: .offline
         )
     }
 
@@ -211,7 +231,7 @@ final class ClimbingRepository {
     }
 
     func localTopoURLs(for route: ClimbingRoute) -> [String: URL] {
-        guard let ids = try? offlineStore?.topoDownloadIDs(for: route.id) else { return [:] }
+        guard let ids = try? offlineStore?.topoDownloadIDs(for: route.id, allowed: usableAreaIDs) else { return [:] }
         var urls: [String: URL] = [:]
         for topo in route.topos ?? [] {
             urls[topo.id] = ids.lazy.compactMap { self.topoStore.localURL(for: topo.imageUrl, downloadID: $0) }.first

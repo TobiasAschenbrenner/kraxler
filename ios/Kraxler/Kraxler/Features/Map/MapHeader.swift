@@ -59,11 +59,11 @@ struct MapHeader: View {
 
     private var offlineIndicator: some View {
         Label("Offline", systemImage: "wifi.slash")
-            .font(.caption2.weight(.medium))
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .glassEffect(.regular, in: .capsule)
+            .font(.caption.bold())
+            .foregroundStyle(.white)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .glassEffect(.regular.tint(.black.opacity(0.65)), in: .capsule)
             .contentShape(.accessibility, Capsule())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Offline")

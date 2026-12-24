@@ -102,7 +102,7 @@ struct MapScreen: View {
         }
         .tint(KraxlerDesign.accent)
         .task { await profile.load(using: apiClient) }
-        .task(id: climbingRepository.connectionRevision) { await offlineDownloadsStore.load() }
+        .task(id: climbingRepository.networkRevision) { await offlineDownloadsStore.load() }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             locationAuthorization.refreshAuthorizationStatus()

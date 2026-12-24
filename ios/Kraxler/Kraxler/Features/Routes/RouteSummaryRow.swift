@@ -3,6 +3,7 @@ import SwiftUI
 struct RouteSummaryRow: View {
     let route: ClimbingRoute
     var personalState: PersonalRouteState?
+    var missingDownload = false
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
@@ -48,6 +49,7 @@ struct RouteSummaryRow: View {
         if let pitches = route.pitches, pitches > 1 {
             details.append("\(pitches) pitches")
         }
+        if missingDownload { details.insert("Not downloaded", at: 0) }
         return details.joined(separator: " · ")
     }
 }

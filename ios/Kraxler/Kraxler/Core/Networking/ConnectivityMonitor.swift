@@ -48,7 +48,7 @@ final class ConnectivityMonitor {
         let delay = delay
         indicatorTask = Task { [weak self] in
             do {
-                try await delay(.seconds(10))
+                try await delay(.seconds(1))
                 guard !Task.isCancelled,
                       let self, self.isOffline, self.outageID == currentOutage else { return }
                 self.showsOfflineIndicator = true

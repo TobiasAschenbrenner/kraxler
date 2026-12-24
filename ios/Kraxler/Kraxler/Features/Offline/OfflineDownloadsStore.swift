@@ -39,6 +39,12 @@ final class OfflineDownloadsStore {
     ) {
         self.climbingRepository = climbingRepository
         self.offlineMapStore = offlineMapStore
+        climbingRepository.updateOfflineInventory([])
+    }
+
+    private func publishInventory() {
+        let ready = downloadedMapAreaIDs.intersection(downloadedTopoAreaIDs).intersection(manifestsByAreaID.keys)
+        climbingRepository.updateOfflineInventory(ready)
     }
 
     func load() async {
@@ -62,7 +68,8 @@ final class OfflineDownloadsStore {
         inventoryRequest = request
         let areaIDs = try? await offlineMapStore.downloadedAreaIDs()
         guard inventoryRequest == request, !Task.isCancelled else { return }
-        downloadedMapAreaIDs = areaIDs ?? []
+        if let areaIDs { downloadedMapAreaIDs = areaIDs }
+        publishInventory()
     }
 
     func manifest(for areaID: String) -> OfflineAreaManifest? {
@@ -116,6 +123,7 @@ final class OfflineDownloadsStore {
             downloadedMapAreaIDs.insert(area.id)
             manifestsByAreaID[area.id] = manifest
             downloadedTopoAreaIDs.insert(area.id)
+            publishInventory()
             operationsByAreaID[area.id] = .idle
         } catch {
             if !hadMapBeforeDownload {
@@ -147,6 +155,7 @@ final class OfflineDownloadsStore {
             try climbingRepository.removeDownload(for: areaID)
             manifestsByAreaID[areaID] = nil
             downloadedTopoAreaIDs.remove(areaID)
+            publishInventory()
             operationsByAreaID[areaID] = .idle
         } catch {
             await load()

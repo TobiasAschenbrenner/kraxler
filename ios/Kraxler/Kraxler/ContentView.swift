@@ -12,7 +12,7 @@ import SwiftUI
 
 struct ContentView: View {
     private let apiClient: APIClient
-    private let climbingRepository: ClimbingRepository
+    @State private var climbingRepository: ClimbingRepository
     @State private var personalRoutesStore: PersonalRoutesStore
     @State private var offlineDownloadsStore: OfflineDownloadsStore
     @Environment(AuthSession.self) private var authSession
@@ -26,20 +26,23 @@ struct ContentView: View {
     ) {
         self.apiClient = apiClient
         let offlineStore = OfflineClimbingStore(modelContainer: modelContainer)
-        climbingRepository = ClimbingRepository(
+        let repository = ClimbingRepository(
             apiClient: apiClient,
             offlineStore: offlineStore,
             connectivity: connectivity,
             topoStore: offlineTopoStore
         )
+        _climbingRepository = State(initialValue: repository)
         _offlineDownloadsStore = State(
             initialValue: OfflineDownloadsStore(
-                climbingRepository: climbingRepository,
+                climbingRepository: repository,
                 offlineMapStore: offlineMapStore
             )
         )
         _personalRoutesStore = State(
-            initialValue: PersonalRoutesStore(apiClient: apiClient)
+            initialValue: PersonalRoutesStore(
+                apiClient: apiClient, cache: LibraryCache(container: modelContainer), connectivity: connectivity
+            )
         )
     }
 

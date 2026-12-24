@@ -74,14 +74,14 @@ final class OfflineClimbingStore {
         try areaRecords().compactMap(\.domainValue).filter { bounds.contains($0.location) }
     }
 
-    func mapRoutes(in bounds: MapBounds) throws -> [MapRoute] {
+    func mapRoutes(in bounds: MapBounds, allowed: Set<String>? = nil) throws -> [MapRoute] {
         var results: [MapRoute] = []
         // The same route may be downloaded with both its sector and its parent.
         var seen = Set<String>()
         let crag = ClimbingArea.AreaType.climbingArea.rawValue
         let records = try areaRecords().sorted { $0.typeRawValue == crag && $1.typeRawValue != crag }
         for record in records {
-            guard let area = record.domainValue else { continue }
+            guard allowed?.contains(record.areaID) != false, let area = record.domainValue else { continue }
             let includesArea = bounds.contains(area.location)
             for entry in record.routes {
                 guard let route = entry.domainValue,
@@ -103,29 +103,43 @@ final class OfflineClimbingStore {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    func route(id routeID: String) throws -> ClimbingRoute? {
-        var descriptor = FetchDescriptor<OfflineRouteRecord>(
-            predicate: #Predicate { $0.routeID == routeID }
-        )
-        descriptor.fetchLimit = 1
-        return try context.fetch(descriptor).first?.domainValue
+    func route(id routeID: String, allowed: Set<String>? = nil) throws -> ClimbingRoute? {
+        try records(for: routeID, allowed: allowed).first?.domainValue
     }
 
-    func topoDownloadIDs(for routeID: String) throws -> [String] {
-        let descriptor = FetchDescriptor<OfflineRouteRecord>(
-            predicate: #Predicate { $0.routeID == routeID }
-        )
-        return Array(Set(try context.fetch(descriptor).compactMap { $0.area?.topoDownloadID }))
+    func topoDownloadIDs(for routeID: String, allowed: Set<String>? = nil) throws -> [String] {
+        let routes = try records(for: routeID, allowed: allowed)
+        return Array(Set(routes.compactMap { $0.area?.topoDownloadID }))
     }
 
-    func search(_ query: String) throws -> SearchResults {
+    private func records(for id: String, allowed: Set<String>?) throws -> [OfflineRouteRecord] {
+        let request = FetchDescriptor<OfflineRouteRecord>(predicate: #Predicate { $0.routeID == id })
+        return try context.fetch(request).filter { row in
+            guard let allowed else { return true }
+            guard let area = row.area else { return false }
+            return allowed.contains(area.areaID)
+        }
+    }
+
+    func area(containing routeID: String, allowed: Set<String>?) throws -> ClimbingArea? {
+        let areas = try records(for: routeID, allowed: allowed).compactMap { $0.area?.domainValue }
+        return areas.first { $0.type == .climbingArea } ?? areas.first
+    }
+
+    func search(_ query: String, allowed: Set<String>? = nil) throws -> SearchResults {
         let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
 
         let areas = try areaRecords()
+            .filter { allowed?.contains($0.areaID) != false }
             .compactMap(\.domainValue)
             .filter { $0.name.localizedCaseInsensitiveContains(normalizedQuery) }
 
+        var seen = Set<String>()
         let routes = try context.fetch(FetchDescriptor<OfflineRouteRecord>())
+            .filter { row in
+                guard let id = row.area?.areaID, allowed?.contains(id) != false else { return false }
+                return seen.insert(row.routeID).inserted
+            }
             .compactMap(\.domainValue)
             .filter { $0.name.localizedCaseInsensitiveContains(normalizedQuery) }
 

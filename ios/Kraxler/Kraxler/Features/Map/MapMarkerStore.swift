@@ -32,6 +32,14 @@ final class MapMarkerStore {
         )
     }
 
+    func discardRemoteContent() {
+        requestID = UUID()
+        routes = []
+        markers = []
+        areas = []
+        routeStatus = .idle
+    }
+
     func updateAreas(_ areas: [ClimbingArea]) {
         self.areas = areas
         refreshMarkers()

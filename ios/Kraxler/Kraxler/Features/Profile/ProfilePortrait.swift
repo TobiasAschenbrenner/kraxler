@@ -11,13 +11,22 @@ struct ProfilePortrait<Control: View>: View {
             .padding(.vertical, 8)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(data == nil && photoURL == nil ? "Default profile photo" : "Profile photo")
-            .overlay(alignment: .bottomTrailing) { control }
+            .overlay(alignment: .bottomTrailing) {
+                // Keep the glass independent of the menu's larger hit area.
+                ZStack {
+                    Color.clear
+                        .frame(width: 32, height: 32)
+                        .glassEffect(.regular, in: .circle)
+                        .allowsHitTesting(false)
+                    control
+                        .buttonStyle(.plain)
+                }
+            }
             .accessibilityElement(children: .contain)
             .frame(maxWidth: .infinity)
     }
 }
 
-/// Keep the glass small and the tap target as large as other card actions.
 struct PortraitIcon: View {
     let symbol: String
     var size: CGFloat = 16
@@ -26,8 +35,6 @@ struct PortraitIcon: View {
         Image(systemName: symbol)
             .font(.system(size: size, weight: .semibold))
             .foregroundStyle(KraxlerDesign.actionColor)
-            .frame(width: 32, height: 32)
-            .glassEffect(.regular.interactive(), in: .circle)
             .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)
             .contentShape(Circle())
     }

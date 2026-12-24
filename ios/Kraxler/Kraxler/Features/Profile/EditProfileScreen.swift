@@ -97,7 +97,7 @@ struct EditProfileScreen: View {
             // The camera is wider than the pencil at the same symbol point size.
             PortraitIcon(symbol: "camera", size: 10)
         }
-        .buttonStyle(.plain)
+        .menuStyle(.button)
         .disabled(isSaving || isLoadingPhoto)
         .accessibilityLabel("Change photo")
         .accessibilityIdentifier("profile-change-photo")

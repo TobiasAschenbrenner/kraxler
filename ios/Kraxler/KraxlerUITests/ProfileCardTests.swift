@@ -7,19 +7,24 @@ final class ProfileCardTests: XCTestCase {
         for appearance in ["light", "dark"] {
             let app = launchApp(appearance: appearance)
             app.buttons["map-profile-button"].tap()
-            app.buttons["profile-grabber"].tap()
             let pencil = app.buttons["profile-edit"]
-            XCTAssertTrue(pencil.waitForExistence(timeout: 5))
-            assertCardButton(pencil)
-            let pencilCenter = pencil.frame.midX
-            capturePortrait(appearance + "-pencil")
-
-            pencil.tap()
             let camera = app.buttons["profile-change-photo"]
-            XCTAssertTrue(camera.waitForExistence(timeout: 5))
-            capturePortrait(appearance + "-camera")
-            assertCardButton(camera)
-            XCTAssertEqual(camera.frame.midX, pencilCenter, accuracy: 1)
+            for height in ["half", "full"] {
+                if height == "full" {
+                    app.buttons["Back"].tap()
+                    app.buttons["profile-grabber"].tap()
+                }
+                XCTAssertTrue(pencil.waitForExistence(timeout: 5))
+                assertCardButton(pencil)
+                let pencilCenter = pencil.frame.midX
+                capturePortrait(appearance + "-" + height + "-pencil")
+
+                pencil.tap()
+                XCTAssertTrue(camera.waitForExistence(timeout: 5))
+                assertCardButton(camera)
+                XCTAssertEqual(camera.frame.midX, pencilCenter, accuracy: 1)
+                capturePortrait(appearance + "-" + height + "-camera")
+            }
 
             camera.tap()
             XCTAssertTrue(app.buttons["Choose photo"].waitForExistence(timeout: 5))

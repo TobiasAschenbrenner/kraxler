@@ -31,7 +31,6 @@ struct ProfileIdentityHeader: View {
     private var portrait: some View {
         ProfilePortrait(data: profile?.avatarData, photoURL: photoURL) {
             Button(action: edit) { PortraitIcon(symbol: "pencil") }
-                .buttonStyle(.plain)
                 .accessibilityLabel("Edit profile")
                 .accessibilityIdentifier("profile-edit")
                 .disabled(profile == nil)

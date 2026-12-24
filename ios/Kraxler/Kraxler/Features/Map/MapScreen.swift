@@ -20,6 +20,8 @@ struct MapScreen: View {
     @State private var profile = ProfileStore()
     @State private var card: MapCard?
     @State private var isExpanded = false
+    @State private var highlightedAreaID: String?
+    @State private var mapHeight: CGFloat = 0
     @State private var searchQuery = ""
     @State private var filters = RouteFilters()
 
@@ -45,7 +47,7 @@ struct MapScreen: View {
                     connectionRevision: climbingRepository.connectionRevision,
                     loadsRemoteAreas: true,
                     showsLocation: locationAuthorization.isAuthorized,
-                    selectedAreaID: card?.areaID,
+                    selectedAreaID: highlightedAreaID ?? card?.areaID,
                     selectedRouteID: card?.routeID,
                     coveredHeight: isExpanded ? 0 : geometry.size.height * (card?.heightFraction ?? 0),
                     filters: filters,
@@ -77,6 +79,7 @@ struct MapScreen: View {
                 }
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { mapHeight = $0 }
         .ignoresSafeArea(.keyboard)
         .overlay(alignment: .bottom) {
             if let card {
@@ -87,6 +90,11 @@ struct MapScreen: View {
                     onDismiss: closeCard
                 ) {
                     cardContent(card)
+                }
+                .environment(\.showClimbingArea) { area in
+                    highlightedAreaID = area.id
+                    isExpanded = false
+                    camera.showArea(area, coveredHeight: mapHeight * card.heightFraction)
                 }
                 .id(card)
                 .transition(reduceMotion ? .identity : .move(edge: .bottom))
@@ -189,6 +197,7 @@ struct MapScreen: View {
         guard destination != card else { return }
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) {
             isExpanded = false
+            highlightedAreaID = nil
             model.markerStore.showsFilterPreview = destination == .filters
             card = destination
         }
@@ -197,6 +206,7 @@ struct MapScreen: View {
     private func closeCard() {
         guard card != nil else { return }
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
+            highlightedAreaID = nil
             model.markerStore.showsFilterPreview = false
             card = nil
             isExpanded = false

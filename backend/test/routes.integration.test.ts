@@ -214,7 +214,13 @@ describe("GET /api/v1/areas/:areaId/routes", () => {
 });
 
 describe("GET /api/v1/routes/:routeId", () => {
-  it("returns the complete route details", async () => {
+  it("returns the parent crag and its own coordinates for a sector route", async () => {
+    const parent = await AreaModel.create({
+      name: "Röthelfels",
+      type: "climbingArea",
+      location: { type: "Point", coordinates: [11.24, 49.74] },
+    });
+    await AreaModel.updateOne({ _id: areaId }, { parentAreaId: parent._id });
     const route = await RouteModel.create({
       name: "Lebe deinen Traum",
       areaId,
@@ -240,6 +246,12 @@ describe("GET /api/v1/routes/:routeId", () => {
       data: {
         id: route._id.toString(),
         areaId: areaId.toString(),
+        climbingArea: {
+          id: parent.id,
+          name: "Röthelfels",
+          type: "climbingArea",
+          location: { type: "Point", coordinates: [11.24, 49.74] },
+        },
         name: "Lebe deinen Traum",
         location: {
           type: "Point",

@@ -46,6 +46,7 @@ nonisolated struct ClimbingRoute: Codable, Hashable, Identifiable, Sendable {
 
     let id: String
     let areaId: String
+    let climbingArea: ClimbingArea?
     let name: String
     let location: GeoJSONPoint
     let locationPrecision: LocationPrecision?
@@ -69,10 +70,12 @@ nonisolated struct ClimbingRoute: Codable, Hashable, Identifiable, Sendable {
         pitches: Int?,
         description: String?,
         topos: [Topo]? = nil,
-        locationPrecision: LocationPrecision? = nil
+        locationPrecision: LocationPrecision? = nil,
+        climbingArea: ClimbingArea? = nil
     ) {
         self.id = id
         self.areaId = areaId
+        self.climbingArea = climbingArea
         self.name = name
         self.location = location
         self.locationPrecision = locationPrecision

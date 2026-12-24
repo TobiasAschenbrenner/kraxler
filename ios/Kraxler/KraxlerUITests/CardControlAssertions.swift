@@ -18,8 +18,10 @@ extension XCTestCase {
         let close = app.buttons[origin + "-route-close"]
         assertCardButton(back)
         assertCardButton(close)
-        XCTAssertEqual(back.frame.minX, app.frame.minX + 20, accuracy: 1)
-        XCTAssertEqual(close.frame.maxX, app.frame.maxX - 20, accuracy: 1)
+        let grabber = app.buttons["Sheet Grabber"].firstMatch
+        let margin: CGFloat = grabber.value as? String == "Expanded" ? 20 : 28
+        XCTAssertEqual(back.frame.minX, app.frame.minX + margin, accuracy: 1)
+        XCTAssertEqual(close.frame.maxX, app.frame.maxX - margin, accuracy: 1)
         XCTAssertEqual(back.frame.midY, close.frame.midY, accuracy: 1)
     }
 }

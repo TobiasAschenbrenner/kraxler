@@ -58,15 +58,10 @@ struct MapSearchSheet: View {
                     routeID: route.id,
                     climbingRepository: climbingRepository,
                     initialRoute: route,
-                    isInCard: true,
+                    header: RouteCardHeader(origin: "search", closeCard: closeCard, onBack: { selectedRoute = nil }),
                     personalRoutesStore: personalRoutesStore
                 )
                 .background(Color(.systemBackground))
-                .overlay(alignment: .top) {
-                    RouteCardHeader(
-                        origin: "search", closeCard: closeCard, onBack: { selectedRoute = nil }
-                    )
-                }
             }
         }
     }

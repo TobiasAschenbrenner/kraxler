@@ -79,13 +79,11 @@ struct AreaDetailSheet: View {
                     initialRoute: route,
                     areaName: area.name,
                     climbingAreaID: area.type == .climbingArea ? area.id : nil,
-                    isInCard: true,
+                    area: area,
+                    header: RouteCardHeader(origin: "area", closeCard: closeCard),
                     personalRoutesStore: personalRoutesStore
                 )
                 .toolbar(.hidden, for: .navigationBar)
-                .overlay(alignment: .top) {
-                    RouteCardHeader(origin: "area", closeCard: closeCard)
-                }
             }
         }
         .containerBackground(.clear, for: .navigation)

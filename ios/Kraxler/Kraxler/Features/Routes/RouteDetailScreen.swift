@@ -14,7 +14,8 @@ struct RouteDetailScreen: View {
     private let personalRoutesStore: PersonalRoutesStore?
     private let areaName: String?
     private let climbingAreaID: String?
-    private let isInCard: Bool
+    private let header: RouteCardHeader?
+    @State private var area: ClimbingArea?
 
     @State private var routeState: RouteState
 
@@ -25,7 +26,8 @@ struct RouteDetailScreen: View {
         initialRoute: ClimbingRoute? = nil,
         areaName: String? = nil,
         climbingAreaID: String? = nil,
-        isInCard: Bool = false,
+        area: ClimbingArea? = nil,
+        header: RouteCardHeader? = nil,
         loadsRemoteRoute: Bool = true,
         personalRoutesStore: PersonalRoutesStore? = nil
     ) {
@@ -35,25 +37,36 @@ struct RouteDetailScreen: View {
         self.personalRoutesStore = personalRoutesStore
         self.areaName = areaName
         self.climbingAreaID = climbingAreaID
-        self.isInCard = isInCard
+        self.header = header
+        _area = State(initialValue: area ?? initialRoute?.climbingArea)
         _routeState = State(
             initialValue: initialRoute.map { RouteState.loaded($0, .remote) } ?? .loading
         )
     }
 
     var body: some View {
-        content
-            .toolbarBackground(.hidden, for: .navigationBar)
-            .task(
-                id: RouteContentRequestKey(
-                    routeID: routeID, connectionRevision: climbingRepository.connectionRevision)
-            ) {
-                guard loadsRemoteRoute else {
-                    return
-                }
-
-                await loadRoute()
+        VStack(spacing: 0) {
+            if let header { namedHeader(header) }
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .task(
+            id: RouteContentRequestKey(
+                routeID: routeID, connectionRevision: climbingRepository.connectionRevision)
+        ) {
+            guard loadsRemoteRoute else {
+                return
             }
+
+            await loadRoute()
+        }
+    }
+
+    private func namedHeader(_ header: RouteCardHeader) -> RouteCardHeader {
+        var result = header
+        result.areaName = area?.name ?? areaName
+        return result
     }
 
     @ViewBuilder
@@ -62,18 +75,21 @@ struct RouteDetailScreen: View {
         case .loading:
             RouteDetailPlaceholder()
 
-        case .loaded(let route, let source):
+        case .loaded(let route, _):
             let images = climbingRepository.localTopoURLs(for: route)
             RouteDetailContent(
-                route: route, source: source, localTopoURLs: images, isInCard: isInCard
+                route: route, localTopoURLs: images, isInCard: header != nil
             ) {
                 if let personalRoutesStore {
                     RouteLogControls(
-                        route: route, store: personalRoutesStore, areaName: areaName,
-                        climbingAreaID: climbingAreaID, localTopo: route.topos?.first.flatMap { images[$0.id] }
+                        route: route, store: personalRoutesStore, areaName: area?.name ?? areaName,
+                        climbingAreaID: area?.id ?? climbingAreaID, localTopo: route.topos?.first.flatMap { images[$0.id] }
                     )
                     .id(route.id)
                 }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if let area { ShowAreaButton(area: area) }
             }
 
         case .notAvailableOffline:
@@ -105,6 +121,13 @@ struct RouteDetailScreen: View {
                 return
             }
             routeState = .loaded(response.value, response.source)
+            if let parent = response.value.climbingArea {
+                area = parent
+            } else if area == nil || response.source == .offline {
+                let parent = await climbingRepository.areaForRoute(response.value, parentID: climbingAreaID)
+                guard !Task.isCancelled else { return }
+                area = parent
+            }
         } catch is CancellationError {
             return
         } catch ClimbingRepositoryError.notAvailableOffline {

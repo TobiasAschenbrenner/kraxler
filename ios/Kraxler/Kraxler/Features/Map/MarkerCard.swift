@@ -62,12 +62,10 @@ struct MarkerCard: View {
             climbingRepository: climbingRepository,
             areaName: areas.first { $0.id == entry.climbingAreaId }?.name,
             climbingAreaID: entry.climbingAreaId,
-            isInCard: true,
+            area: areas.first { $0.id == entry.climbingAreaId },
+            header: RouteCardHeader(origin: "map", closeCard: closeCard, showsBack: showsBack),
             personalRoutesStore: personalRoutesStore
         )
         .toolbar(.hidden, for: .navigationBar)
-        .overlay(alignment: .top) {
-            RouteCardHeader(origin: "map", closeCard: closeCard, showsBack: showsBack)
-        }
     }
 }

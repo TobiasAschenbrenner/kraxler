@@ -133,13 +133,10 @@ struct LibraryScreen: View {
             initialRoute: entry.route,
             areaName: entry.areaName,
             climbingAreaID: entry.climbingAreaId,
-            isInCard: true,
+            header: RouteCardHeader(origin: "library", closeCard: closeCard),
             personalRoutesStore: personalRoutesStore
         )
         .toolbar(.hidden, for: .navigationBar)
-        .overlay(alignment: .top) {
-            RouteCardHeader(origin: "library", closeCard: closeCard)
-        }
     }
 
     private var groupedRoutes: [LibraryRouteGroup] {

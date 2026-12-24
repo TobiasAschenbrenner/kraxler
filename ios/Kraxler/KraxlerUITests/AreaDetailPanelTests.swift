@@ -224,6 +224,11 @@ final class AreaDetailPanelTests: XCTestCase {
             let back = app.buttons["area-route-back"]
             assertRouteHeader(in: app, origin: "area")
             capture("\(appearance)-route-from-area")
+            XCTAssertEqual(app.staticTexts["route-area-name"].label, "Cuvier")
+            XCTAssertFalse(app.otherElements["route-detail-map"].exists)
+            app.buttons["route-show-area"].tap()
+            XCTAssertEqual(app.buttons["area-detail-grabber"].value as? String, "Collapsed")
+            XCTAssertTrue(app.staticTexts["route-detail-name"].exists)
             back.tap()
             XCTAssertTrue(app.staticTexts["area-detail-name"].waitForExistence(timeout: 5))
             XCTAssertFalse(chip.exists)

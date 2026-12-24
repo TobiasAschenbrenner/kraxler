@@ -45,6 +45,11 @@ final class MapCamera {
         viewport = .camera(center: area.location.coordinate, zoom: 13.5)
     }
 
+    func showArea(_ area: ClimbingArea, coveredHeight: CGFloat) {
+        viewport = .camera(center: area.location.coordinate, zoom: 14)
+            .padding(.bottom, coveredHeight)
+    }
+
     func showLocation(_ location: CLLocation) {
         viewport = .camera(center: location.coordinate, zoom: 14)
     }

@@ -1,19 +1,20 @@
 import type { Types } from "mongoose";
 
+import { serializeArea } from "./area.serializer.js";
 import { AreaModel, type Area } from "./area.model.js";
 
 export const climbingAreasByRouteAreaId = async (
   routeAreaIds: Types.ObjectId[],
-): Promise<Map<string, { id: string; name: string }>> => {
+): Promise<Map<string, ReturnType<typeof serializeArea>>> => {
   const uniqueRouteAreaIds = [
     ...new Map(routeAreaIds.map((areaId) => [areaId.toString(), areaId])).values(),
   ];
-  const areasById = new Map<string, Pick<Area, "name" | "type" | "parentAreaId"> & { _id: Types.ObjectId }>();
+  const areasById = new Map<string, Pick<Area, "name" | "type" | "parentAreaId" | "location"> & { _id: Types.ObjectId }>();
   let pendingAreaIds = uniqueRouteAreaIds;
 
   while (pendingAreaIds.length > 0) {
     const areas = await AreaModel.find({ _id: { $in: pendingAreaIds } })
-      .select({ name: 1, type: 1, parentAreaId: 1 })
+      .select({ name: 1, type: 1, parentAreaId: 1, location: 1 })
       .lean()
       .exec();
     const nextParentIds = new Map<string, Types.ObjectId>();
@@ -50,24 +51,24 @@ export const climbingAreasByRouteAreaId = async (
 
       while (true) {
         if (currentArea.type === "climbingArea") {
-          return [[routeAreaIdString, { id: currentArea._id.toString(), name: currentArea.name }] as const];
+          return [[routeAreaIdString, serializeArea(currentArea)] as const];
         }
 
         if (currentArea.parentAreaId == null) {
-          return [[routeAreaIdString, { id: routeAreaIdString, name: routeArea.name }] as const];
+          return [[routeAreaIdString, serializeArea(routeArea)] as const];
         }
 
         const parentId = currentArea.parentAreaId.toString();
 
         if (visitedAreaIds.has(parentId)) {
-          return [[routeAreaIdString, { id: routeAreaIdString, name: routeArea.name }] as const];
+          return [[routeAreaIdString, serializeArea(routeArea)] as const];
         }
 
         visitedAreaIds.add(parentId);
         const parentArea = areasById.get(parentId);
 
         if (parentArea === undefined) {
-          return [[routeAreaIdString, { id: routeAreaIdString, name: routeArea.name }] as const];
+          return [[routeAreaIdString, serializeArea(routeArea)] as const];
         }
 
         currentArea = parentArea;

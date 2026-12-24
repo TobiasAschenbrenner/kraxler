@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 
 nonisolated enum ClimbingContentSource: Equatable, Sendable {
@@ -97,6 +98,20 @@ final class ClimbingRepository {
             if isOffline || Self.isConnectionLoss(error) { throw ClimbingRepositoryError.notAvailableOffline }
             throw error
         }
+    }
+
+    // Older servers omit the parent on route details. Match by ID only, never
+    // use an arbitrary nearby marker or pretend the route is the area's centre.
+    func areaForRoute(_ route: ClimbingRoute, parentID: String?) async -> ClimbingArea? {
+        let id = parentID ?? route.areaId
+        if let local = try? offlineStore?.manifest(for: id)?.area { return local }
+        guard !isOffline else { return nil }
+        let point = route.location.coordinate
+        let bounds = MapBounds(
+            west: point.longitude - 0.1, south: point.latitude - 0.1,
+            east: point.longitude + 0.1, north: point.latitude + 0.1
+        )
+        return try? await apiClient.areas(in: bounds).first { $0.id == id }
     }
 
     func search(_ query: String) async throws -> ClimbingContentResponse<SearchResults> {

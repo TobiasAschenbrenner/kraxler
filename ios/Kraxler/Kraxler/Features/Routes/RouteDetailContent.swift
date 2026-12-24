@@ -2,7 +2,6 @@ import SwiftUI
 
 struct RouteDetailContent<Actions: View>: View {
     let route: ClimbingRoute
-    let source: ClimbingContentSource
     let localTopoURLs: [String: URL]
     let isInCard: Bool
     let actions: Actions
@@ -12,13 +11,11 @@ struct RouteDetailContent<Actions: View>: View {
 
     init(
         route: ClimbingRoute,
-        source: ClimbingContentSource,
         localTopoURLs: [String: URL] = [:],
         isInCard: Bool,
         @ViewBuilder actions: () -> Actions
     ) {
         self.route = route
-        self.source = source
         self.localTopoURLs = localTopoURLs
         self.isInCard = isInCard
         self.actions = actions()
@@ -27,10 +24,6 @@ struct RouteDetailContent<Actions: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: compact ? 18 : 24) {
-                if !compact {
-                    RouteMapPreview(route: route, source: source, height: isInCard ? 206 : RouteMapPreview.height)
-                        .accessibilityIdentifier("route-detail-map")
-                }
                 routeHeader
                 facts
 
@@ -56,12 +49,10 @@ struct RouteDetailContent<Actions: View>: View {
                 }
             }
             .padding(.horizontal, KraxlerDesign.pagePadding)
-            .padding(.bottom, 32)
+            .padding(.bottom, isInCard ? AreaActionPill.bottomClearance : 32)
         }
         .cardScrolling()
-        .padding(.top, compact ? KraxlerDesign.grabberHeight + KraxlerDesign.controlSize + 12 : 0)
-        .background(KraxlerScreenBackground())
-        .ignoresSafeArea(edges: isInCard ? [] : .top)
+        .containerBackground(.clear, for: .navigation)
         .accessibilityIdentifier("route-detail-screen")
     }
 

@@ -2,7 +2,7 @@ import type { RequestHandler } from "express";
 import { isValidObjectId, Types } from "mongoose";
 
 import { ApiError } from "../../errors/api-error.js";
-import { findAreaAndDescendantIds } from "../areas/area-hierarchy.js";
+import { climbingAreasByRouteAreaId, findAreaAndDescendantIds } from "../areas/area-hierarchy.js";
 import { AreaModel } from "../areas/area.model.js";
 import { RouteModel } from "./route.model.js";
 import { serializeRoute } from "./route.serializer.js";
@@ -139,7 +139,9 @@ export const getRouteById: RequestHandler = async (
       return;
     }
 
-    response.json({ data: serializeRoute(route) });
+    const parents = await climbingAreasByRouteAreaId([route.areaId]);
+    const climbingArea = parents.get(route.areaId.toString());
+    response.json({ data: { ...serializeRoute(route), climbingArea } });
   } catch (error) {
     next(error);
   }

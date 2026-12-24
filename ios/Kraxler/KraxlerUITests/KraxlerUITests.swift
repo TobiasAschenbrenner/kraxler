@@ -149,8 +149,12 @@ final class KraxlerUITests: XCTestCase {
         app.buttons["map-profile-button"].tap()
         app.buttons["profile-grabber"].tap()
 
-        XCTAssertTrue(app.buttons["profile-sign-out"].waitForExistence(timeout: 5))
-        app.buttons["profile-sign-out"].tap()
+        // Sign out sits above Version and can be partly below the bottom edge.
+        app.collectionViews.firstMatch.swipeUp()
+        let signOut = app.buttons["profile-sign-out"]
+        XCTAssertTrue(signOut.waitForExistence(timeout: 5))
+        XCTAssertTrue(signOut.isHittable)
+        signOut.tap()
 
         XCTAssertTrue(
             app.descendants(matching: .any)["authentication-screen"]

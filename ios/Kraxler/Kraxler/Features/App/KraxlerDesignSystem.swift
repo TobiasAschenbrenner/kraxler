@@ -3,6 +3,26 @@ import SwiftUI
 enum KraxlerDesign {
     static let accent = Color(red: 0.08, green: 0.68, blue: 0.94)
     static let warning = Color.red
+    static let filterIcon = "slider.horizontal.3"
+    static let filterFill = adaptive(light: 0x007AAA, dark: 0x65CDFB)
+    static let filterLabel = adaptive(light: 0xFFFFFF, dark: 0x02263A)
+    static let selectedChipFill = adaptive(light: 0xD5F1FF, dark: 0x074568)
+    static let selectedChipLabel = adaptive(light: 0x005E87, dark: 0x9DE6FF)
+    static let selectedTileFill = adaptive(light: 0xE2F4FF, dark: 0x0B3046)
+    static let selectedTileLabel = adaptive(light: 0x00628F, dark: 0x77D5FF)
+
+    private static func adaptive(light: UInt32, dark: UInt32) -> Color {
+        Color(uiColor: UIColor { traits in
+            let rgb = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(
+                red: CGFloat(rgb >> 16) / 255,
+                green: CGFloat((rgb >> 8) & 255) / 255,
+                blue: CGFloat(rgb & 255) / 255,
+                alpha: 1
+            )
+        })
+    }
+
     static let cardBackground = cardColor(.systemBackground)
     static let sectionBackground = cardColor(.secondarySystemBackground)
     static let pagePadding: CGFloat = 20

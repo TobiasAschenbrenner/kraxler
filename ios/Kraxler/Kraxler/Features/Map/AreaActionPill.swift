@@ -18,7 +18,7 @@ struct AreaActionPill: View {
             }
 
             Button(action: showFilters) {
-                Image(systemName: "line.3.horizontal.decrease")
+                Image(systemName: KraxlerDesign.filterIcon)
                     .foregroundStyle(.primary)
                     .areaActionTarget()
                     .overlay(alignment: .topTrailing) {

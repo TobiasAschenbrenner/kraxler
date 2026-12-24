@@ -56,19 +56,30 @@ struct ClimbingPreferencesScreen: View {
         } label: {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
-                    Image(systemName: icon(style)).font(.title2)
-                    Spacer()
-                    if selected { Image(systemName: "checkmark.circle.fill") }
+                    Image(icon(style))
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 26, height: 26)
+                    Spacer(minLength: 0)
+                    if selected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 16))
+                            .transition(.identity)
+                    }
                 }
                 Text(style.shortName).font(.subheadline.bold()).minimumScaleFactor(0.7).lineLimit(1)
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .foregroundStyle(selected ? KraxlerDesign.cardBackground : Color.primary)
-            .background(selected ? Color.primary : KraxlerDesign.sectionBackground,
+            .foregroundStyle(selected ? KraxlerDesign.selectedTileLabel : Color.primary)
+            .background(selected ? KraxlerDesign.selectedTileFill : KraxlerDesign.sectionBackground.opacity(0.66),
                         in: .rect(cornerRadius: KraxlerDesign.compactRadius))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PreferenceTileStyle())
+        .transaction {
+            $0.animation = nil
+            $0.disablesAnimations = true
+        }
         .accessibilityLabel(style.shortName)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("preference-\(style.rawValue)")
@@ -76,9 +87,9 @@ struct ClimbingPreferencesScreen: View {
 
     private func icon(_ style: Discipline) -> String {
         switch style {
-        case .bouldering: "mountain.2.fill"
-        case .sport: "figure.climbing"
-        case .trad: UIImage(systemName: "carabiner") == nil ? "link" : "carabiner"
+        case .bouldering: "Boulder"
+        case .sport: "Quickdraw"
+        case .trad: "WiredNut"
         }
     }
 
@@ -112,7 +123,7 @@ struct ClimbingPreferencesScreen: View {
         }
         .padding(.horizontal)
         .padding(.vertical, 8)
-        .background(KraxlerDesign.sectionBackground, in: .rect(cornerRadius: KraxlerDesign.cardRadius))
+        .background(KraxlerDesign.sectionBackground.opacity(0.66), in: .rect(cornerRadius: KraxlerDesign.cardRadius))
     }
 
     private func save() {
@@ -123,5 +134,11 @@ struct ClimbingPreferencesScreen: View {
         } catch {
             saveFailed = true
         }
+    }
+}
+
+private struct PreferenceTileStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.scaleEffect(configuration.isPressed ? 0.98 : 1)
     }
 }

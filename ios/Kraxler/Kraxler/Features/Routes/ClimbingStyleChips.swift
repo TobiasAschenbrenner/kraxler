@@ -10,20 +10,22 @@ struct ClimbingStyleChips: View {
                 Button {
                     if selected { selection.remove(style) } else { selection.insert(style) }
                 } label: {
-                    HStack(spacing: 6) {
-                        if selected {
-                            Image(systemName: "checkmark")
-                                .font(.subheadline.bold())
-                                .accessibilityHidden(true)
+                    // Reserve the heavier label’s width so selection never reflows a row.
+                    Text(style.displayName)
+                        .font(.body.weight(.semibold))
+                        .hidden()
+                        .overlay {
+                            Text(style.displayName)
+                                .font(.body.weight(selected ? .semibold : .medium))
+                                .foregroundStyle(selected ? KraxlerDesign.selectedChipLabel : .primary)
                         }
-                        Text(style.displayName)
-                    }
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(selected ? KraxlerDesign.cardBackground : .primary)
-                    .padding(.horizontal, selected ? 9 : 18)
-                    .frame(minHeight: 46)
-                    .background(selected ? Color.primary : KraxlerDesign.sectionBackground, in: Capsule())
-                    .contentShape(Capsule())
+                        .padding(.horizontal, 18)
+                        .frame(minHeight: 46)
+                        .background(
+                            selected ? KraxlerDesign.selectedChipFill : KraxlerDesign.sectionBackground.opacity(0.66),
+                            in: Capsule()
+                        )
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(style.displayName)
@@ -57,7 +59,7 @@ private struct ChipLayout: Layout {
         var cursor = CGPoint.zero
         var size = CGSize.zero
         for view in subviews {
-            let item = view.sizeThatFits(.unspecified)
+            let item = view.sizeThatFits(ProposedViewSize(width: width.isFinite ? width : nil, height: nil))
             if cursor.x > 0 && cursor.x + item.width > width {
                 cursor = CGPoint(x: 0, y: size.height + gap)
             }

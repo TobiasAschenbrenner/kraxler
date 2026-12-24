@@ -75,7 +75,7 @@ struct RouteFilterSheet: View {
     private func rows(@ViewBuilder content: () -> some View) -> some View {
         VStack(spacing: 0) { content() }
             .padding(.horizontal, KraxlerDesign.sectionSpacing)
-            .background(KraxlerDesign.sectionBackground, in: .rect(cornerRadius: KraxlerDesign.cardRadius))
+            .background(KraxlerDesign.sectionBackground.opacity(0.66), in: .rect(cornerRadius: KraxlerDesign.cardRadius))
     }
 
     private var applyButton: some View {
@@ -93,9 +93,9 @@ struct RouteFilterSheet: View {
         } label: {
             Text(canClear ? "Clear filters" : result.title)
                 .font(.headline)
-                .foregroundStyle(enabled ? KraxlerDesign.cardBackground : .secondary)
+                .foregroundStyle(enabled ? KraxlerDesign.filterLabel : .secondary)
                 .frame(maxWidth: .infinity, minHeight: 56)
-                .background(enabled ? Color.primary : KraxlerDesign.sectionBackground, in: Capsule())
+                .background(enabled ? KraxlerDesign.filterFill : KraxlerDesign.sectionBackground, in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)

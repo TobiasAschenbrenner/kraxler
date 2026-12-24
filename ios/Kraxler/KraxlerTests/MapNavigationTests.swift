@@ -26,9 +26,9 @@ struct MapNavigationTests {
         )
         #expect(MapCard.area(area).areaID == area.id)
         #expect(MapCard.area(area).heightFraction == MapCard.search.heightFraction)
-        for card in [MapCard.search, .library, .profile] {
+        for card in [MapCard.search, .filters, .library, .profile] {
             #expect(card.areaID == nil)
-            #expect(card.heightFraction > 0 && card.heightFraction < 1)
+            #expect(card.heightFraction == 0.5)
         }
     }
 }

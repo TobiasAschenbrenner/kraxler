@@ -2,7 +2,7 @@ import XCTest
 
 final class SearchPanelReviewTests: XCTestCase {
     @MainActor
-    func testEdgeToEdgeSearchInBothAppearances() throws {
+    func testFloatingSearchInBothAppearances() throws {
         continueAfterFailure = false
         for appearance in ["light", "dark"] {
             let app = XCUIApplication()
@@ -12,8 +12,8 @@ final class SearchPanelReviewTests: XCTestCase {
             app.buttons["map-search-button"].tap()
             let panel = app.otherElements["map-search-panel"].firstMatch
             XCTAssertTrue(panel.waitForExistence(timeout: 8))
-            XCTAssertEqual(panel.frame.minX, app.frame.minX, accuracy: 1)
-            XCTAssertEqual(panel.frame.maxX, app.frame.maxX, accuracy: 1)
+            XCTAssertEqual(panel.frame.minX, app.frame.minX + 8, accuracy: 1)
+            XCTAssertEqual(panel.frame.maxX, app.frame.maxX - 8, accuracy: 1)
             let search = app.textFields["map-search-field"]
             let close = app.buttons["map-search-close"]
             XCTAssertTrue(search.exists)
@@ -31,6 +31,7 @@ final class SearchPanelReviewTests: XCTestCase {
             XCTAssertLessThan(handle.frame.minY, collapsedTop - 100)
             waitForStablePosition(of: handle)
             let expandedTop = handle.frame.minY
+            XCTAssertEqual(panel.frame.width, app.frame.width, accuracy: 2)
             drag(handle, by: 220)
             expectation(for: NSPredicate { _, _ in
                 abs(handle.frame.minY - collapsedTop) <= 2
@@ -48,7 +49,7 @@ final class SearchPanelReviewTests: XCTestCase {
             XCTAssertGreaterThan(close.frame.minX, search.frame.maxX)
             XCTAssertFalse(app.staticTexts["Search"].exists)
             XCTAssertLessThan(handle.frame.minY, collapsedTop - 100)
-            XCTAssertEqual(panel.frame.maxY, restingBottom, accuracy: 2)
+            XCTAssertEqual(panel.frame.maxY, restingBottom + 8, accuracy: 2)
             XCTAssertEqual(handle.frame.minY, expandedTop, accuracy: 2)
             capture("\(appearance)-search-typing")
             // With a hardware keyboard, XCTest still exposes an off-screen keyboard.
@@ -82,6 +83,10 @@ final class SearchPanelReviewTests: XCTestCase {
             XCTAssertTrue(app.buttons["search-area-cuvier"].waitForNonExistence(timeout: 5))
             XCTAssertTrue(close.exists)
             search.typeText("cuvier\n")
+            XCTAssertTrue(app.buttons["search-area-cuvier"].waitForExistence(timeout: 8))
+            close.tap()
+            app.buttons["map-search-button"].tap()
+            XCTAssertEqual(search.value as? String, "cuvier")
             XCTAssertTrue(app.buttons["search-area-cuvier"].waitForExistence(timeout: 8))
             app.buttons["search-area-cuvier"].tap()
             XCTAssertTrue(app.buttons["route-link-marie-rose"].waitForExistence(timeout: 8))

@@ -13,8 +13,8 @@ final class AreaDetailPanelTests: XCTestCase {
             waitForStablePosition(of: handle)
             let collapsedTop = handle.frame.minY
             XCTAssertEqual(collapsedTop, searchTop, accuracy: 3)
-            XCTAssertEqual(panel.frame.minX, app.frame.minX, accuracy: 1)
-            XCTAssertEqual(panel.frame.maxX, app.frame.maxX, accuracy: 1)
+            XCTAssertEqual(panel.frame.minX, app.frame.minX + 8, accuracy: 1)
+            XCTAssertEqual(panel.frame.maxX, app.frame.maxX - 8, accuracy: 1)
 
             let filter = app.buttons["route-filter-button"]
             let download = app.descendants(matching: .any).matching(
@@ -45,8 +45,6 @@ final class AreaDetailPanelTests: XCTestCase {
             XCTAssertEqual(handle.value as? String, "Expanded")
             capture("\(appearance)-approved-area-expanded")
             app.buttons["route-link-marie-rose"].swipeDown()
-            XCTAssertEqual(handle.value as? String, "Expanded")
-            handle.swipeDown()
             waitForStablePosition(of: handle)
             XCTAssertEqual(handle.frame.minY, collapsedTop, accuracy: 3)
             XCTAssertEqual(handle.value as? String, "Collapsed")
@@ -79,8 +77,13 @@ final class AreaDetailPanelTests: XCTestCase {
         XCTAssertTrue(heading.exists)
         let list = app.collectionViews.firstMatch
         list.swipeUp()
+        waitForStablePosition(of: handle)
+        XCTAssertLessThan(handle.frame.minY, originalTop - 100)
+        let fullTop = handle.frame.minY
+        XCTAssertTrue(heading.exists)
+        list.swipeUp()
         XCTAssertTrue(heading.waitForNonExistence(timeout: 4))
-        XCTAssertEqual(handle.frame.minY, originalTop, accuracy: 2)
+        XCTAssertEqual(handle.frame.minY, fullTop, accuracy: 2)
         XCTAssertTrue(app.staticTexts["area-detail-name"].exists)
         capture("Compact header")
         let last = app.buttons["route-link-long-18"]
@@ -96,7 +99,7 @@ final class AreaDetailPanelTests: XCTestCase {
             list.swipeDown()
         }
         XCTAssertTrue(heading.waitForExistence(timeout: 4))
-        XCTAssertEqual(handle.frame.minY, originalTop, accuracy: 2)
+        XCTAssertEqual(handle.frame.minY, fullTop, accuracy: 2)
     }
 
     @MainActor
@@ -142,6 +145,7 @@ final class AreaDetailPanelTests: XCTestCase {
             choice.tap()
         }
 
+        app.buttons["area-detail-grabber"].swipeUp()
         pick("grade-system", "Fontainebleau")
         pick("length-min", "5 m")
         pick("length-max", "6 m")
@@ -182,6 +186,7 @@ final class AreaDetailPanelTests: XCTestCase {
             let slab = app.buttons["style-slab"]
             XCTAssertTrue(slab.waitForExistence(timeout: 5))
             let show = app.buttons["filters-apply"]
+            app.buttons["area-detail-grabber"].swipeUp()
             let roof = app.buttons["style-roof"]
             roof.tap()
             expectation(for: NSPredicate(format: "label == %@", "No matches"), evaluatedWith: show)
@@ -212,9 +217,7 @@ final class AreaDetailPanelTests: XCTestCase {
             chip.tap()
             XCTAssertTrue(chip.waitForNonExistence(timeout: 8))
 
-            let handle = app.buttons["area-detail-grabber"]
-            handle.swipeUp()
-            waitForStablePosition(of: handle)
+            XCTAssertEqual(app.buttons["area-detail-grabber"].value as? String, "Expanded")
             app.buttons["route-link-marie-rose"].tap()
             XCTAssertTrue(app.staticTexts["route-detail-name"].waitForExistence(timeout: 8))
             XCTAssertEqual(app.staticTexts["route-detail-name"].label, "La Marie-Rose")

@@ -32,11 +32,6 @@ struct AreaDetailSheet: View {
             .task(id: climbingRepository.connectionRevision) {
                 if !climbingRepository.isOffline { await personalRoutesStore?.load() }
             }
-            .sheet(isPresented: $showsFilters) {
-                RouteFilterSheet(filters: filters, preview: filterPreview, retry: loadRoutes) {
-                    filters = $0
-                }
-            }
             .onChange(of: filters) { compactHeader = false }
             .onChange(of: loadedRoutes?.count) { compactHeader = false }
     }
@@ -69,7 +64,14 @@ struct AreaDetailSheet: View {
                     filterCount: filters.activeTags.count, showFilters: { showsFilters = true }
                 )
             }
+            .containerBackground(.clear, for: .navigation)
             .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(isPresented: $showsFilters) {
+                RouteFilterSheet(
+                    filters: filters, preview: filterPreview, retry: loadRoutes,
+                    onBack: { showsFilters = false }
+                ) { filters = $0 }
+            }
             .navigationDestination(for: ClimbingRoute.self) { route in
                 RouteDetailScreen(
                     routeID: route.id,
@@ -95,7 +97,6 @@ struct AreaDetailSheet: View {
             area: area, routes: routes, totalCount: filters.isEmpty ? nil : loadedRoutes?.count,
             compact: compactHeader, closeCard: closeCard
         )
-        .cardResizeArea()
 
         if !filters.isEmpty {
             AppliedRouteFilters(filters: $filters)
@@ -112,7 +113,6 @@ struct AreaDetailSheet: View {
                 Spacer()
             }
             .padding(.bottom, 12)
-            .cardResizeArea()
             .padding(.horizontal, KraxlerDesign.pagePadding)
         }
     }

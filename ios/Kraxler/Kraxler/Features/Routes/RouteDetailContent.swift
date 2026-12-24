@@ -58,6 +58,7 @@ struct RouteDetailContent<Actions: View>: View {
             .padding(.horizontal, KraxlerDesign.pagePadding)
             .padding(.bottom, 32)
         }
+        .cardScrolling()
         .padding(.top, compact ? KraxlerDesign.grabberHeight + KraxlerDesign.controlSize + 12 : 0)
         .background(KraxlerScreenBackground())
         .ignoresSafeArea(edges: isInCard ? [] : .top)
@@ -69,7 +70,6 @@ struct RouteDetailContent<Actions: View>: View {
             Text(route.name)
                 .font(KraxlerDesign.cardTitle)
                 .accessibilityIdentifier("route-detail-name")
-                .cardResizeArea()
 
             HStack(spacing: 8) {
                 Text(route.grade.value)

@@ -19,6 +19,7 @@ struct MapScreen: View {
     @State private var profile = ProfileStore()
     @State private var card: MapCard?
     @State private var isExpanded = false
+    @State private var searchQuery = ""
     @State private var filters = RouteFilters()
 
     init(
@@ -35,7 +36,6 @@ struct MapScreen: View {
     }
 
     var body: some View {
-        @Bindable var markers = model.markerStore
         GeometryReader { geometry in
             ZStack(alignment: .top) {
                 MapCanvas(
@@ -67,7 +67,7 @@ struct MapScreen: View {
                         locationAccess: locationAuthorization.accessAction,
                         hasFilters: !filters.isEmpty,
                         onSearch: { present(.search) },
-                        onFilters: { markers.showsFilterPreview = true },
+                        onFilters: { present(.filters) },
                         onLibrary: { present(.library) },
                         onLocate: locate
                     )
@@ -78,10 +78,8 @@ struct MapScreen: View {
         .overlay(alignment: .bottom) {
             if let card {
                 KraxlerCard(
-                    surface: card == .search ? .glass : .solid,
                     identifier: card.identifier,
                     heightFraction: card.heightFraction,
-                    anchorsBelowKeyboard: card == .search,
                     isExpanded: $isExpanded,
                     onDismiss: closeCard
                 ) {
@@ -92,11 +90,6 @@ struct MapScreen: View {
             }
         }
         .tint(KraxlerDesign.accent)
-        .sheet(isPresented: $markers.showsFilterPreview) {
-            RouteFilterSheet(filters: filters, preview: model.filterPreview, retry: model.retryFilterPreview) {
-                filters = $0
-            }
-        }
         .task { await profile.load(using: apiClient) }
         .task(id: climbingRepository.connectionRevision) { await offlineDownloadsStore.load() }
         .onChange(of: scenePhase) { _, phase in
@@ -125,11 +118,17 @@ struct MapScreen: View {
     @ViewBuilder
     private func cardContent(_ destination: MapCard) -> some View {
         switch destination {
+        case .filters:
+            RouteFilterSheet(
+                filters: filters, preview: model.filterPreview, retry: model.retryFilterPreview,
+                onBack: closeCard
+            ) { filters = $0 }
         case .search:
             MapSearchSheet(
                 climbingRepository: climbingRepository,
                 personalRoutesStore: personalRoutesStore,
                 isExpanded: $isExpanded,
+                query: $searchQuery,
                 closeCard: closeCard
             ) { area in
                 camera.showSearchResult(area)
@@ -187,6 +186,7 @@ struct MapScreen: View {
         guard destination != card else { return }
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) {
             isExpanded = false
+            model.markerStore.showsFilterPreview = destination == .filters
             card = destination
         }
     }
@@ -194,6 +194,7 @@ struct MapScreen: View {
     private func closeCard() {
         guard card != nil else { return }
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
+            model.markerStore.showsFilterPreview = false
             card = nil
             isExpanded = false
         }

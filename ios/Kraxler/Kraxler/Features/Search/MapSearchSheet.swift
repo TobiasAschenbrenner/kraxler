@@ -17,10 +17,10 @@ struct MapSearchSheet: View {
     let climbingRepository: ClimbingRepository
     let personalRoutesStore: PersonalRoutesStore?
     @Binding var isExpanded: Bool
+    @Binding var query: String
     let closeCard: () -> Void
     let onSelectArea: (ClimbingArea) -> Void
 
-    @State private var query = ""
     @State private var retry = 0
     @State private var selectedRoute: ClimbingRoute?
     @State private var searchState: SearchState = .idle
@@ -113,7 +113,6 @@ struct MapSearchSheet: View {
                 .accessibilityIdentifier("map-search-close")
         }
         .padding(.bottom, KraxlerDesign.controlSpacing)
-        .cardResizeArea()
     }
 
     @ViewBuilder
@@ -177,6 +176,7 @@ struct MapSearchSheet: View {
                     .listRowBackground(Color.primary.opacity(0.05))
                 }
             }
+            .cardScrolling()
             .listStyle(.insetGrouped)
             .scrollDismissesKeyboard(.interactively)
             .scrollContentBackground(.hidden)

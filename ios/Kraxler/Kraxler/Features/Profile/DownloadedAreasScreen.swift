@@ -16,12 +16,13 @@ struct DownloadedAreasScreen: View {
                 List(downloads) { manifest in
                     DownloadedAreaRow(manifest: manifest, store: offlineDownloadsStore)
                 }
+                .cardScrolling()
                 .listStyle(.plain)
                 .contentMargins(.top, 0, for: .scrollContent)
                 .scrollContentBackground(.hidden)
             }
         }
-        .background(KraxlerScreenBackground())
+        .containerBackground(.clear, for: .navigation)
         .tint(KraxlerDesign.accent)
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -38,8 +39,6 @@ struct DownloadedAreasScreen: View {
             }
             .padding(.top, KraxlerDesign.grabberHeight)
             .padding(.bottom, KraxlerDesign.controlSpacing)
-            .background(Color(.systemBackground))
-            .cardResizeArea()
         }
         .task {
             await offlineDownloadsStore.load()

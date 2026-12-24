@@ -21,6 +21,7 @@ struct AreaRouteList: View {
                 }
                 .listRowBackground(KraxlerDesign.sectionBackground)
             }
+            .cardScrolling()
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .contentMargins(.top, 0, for: .scrollContent)

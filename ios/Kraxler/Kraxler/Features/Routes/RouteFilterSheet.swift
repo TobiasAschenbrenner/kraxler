@@ -3,9 +3,9 @@ import SwiftUI
 struct RouteFilterSheet: View {
     let preview: RouteFilterPreview
     let retry: () async -> Void
+    let onBack: () -> Void
     let onApply: (RouteFilters) -> Void
 
-    @Environment(\.dismiss) private var dismiss
     @State private var draft: RouteFilters
     @State private var retries = 0
     private let hadFilters: Bool
@@ -14,18 +14,20 @@ struct RouteFilterSheet: View {
         filters: RouteFilters,
         preview: RouteFilterPreview,
         retry: @escaping () async -> Void,
+        onBack: @escaping () -> Void,
         onApply: @escaping (RouteFilters) -> Void
     ) {
         hadFilters = !filters.isEmpty
         self.preview = preview
         self.retry = retry
+        self.onBack = onBack
         self.onApply = onApply
         _draft = State(initialValue: filters)
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            CardFormHeader(title: "Map & area filters") {
+            CardFormHeader(title: "Map & area filters", onBack: onBack) {
                 Button("Clear") { draft = RouteFilters() }
                     .accessibilityIdentifier("filters-clear")
                     .disabled(draft.isEmpty)
@@ -45,14 +47,13 @@ struct RouteFilterSheet: View {
                 .padding(.horizontal, KraxlerDesign.pagePadding)
                 .padding(.vertical, 8)
             }
+            .cardScrolling()
             Divider()
             applyButton
         }
-        .background(KraxlerDesign.cardBackground)
+        .containerBackground(.clear, for: .navigation)
+        .toolbar(.hidden, for: .navigationBar)
         .tint(KraxlerDesign.actionColor)
-        .presentationBackground(KraxlerDesign.cardBackground)
-        .presentationDragIndicator(.visible)
-        .presentationDetents([.large])
         .task(id: retries) {
             if retries > 0 { await retry() }
         }
@@ -87,7 +88,7 @@ struct RouteFilterSheet: View {
                 retries += 1
             } else {
                 onApply(draft)
-                dismiss()
+                onBack()
             }
         } label: {
             Text(canClear ? "Clear filters" : result.title)

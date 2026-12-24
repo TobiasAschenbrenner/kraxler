@@ -1,7 +1,7 @@
 import Foundation
 
 enum MapCard: Hashable {
-    case search
+    case search, filters
     case area(ClimbingArea)
     case markers(ClimbingMarker)
     case library
@@ -15,6 +15,7 @@ enum MapCard: Hashable {
     var identifier: String {
         switch self {
         case .search: "map-search"
+        case .filters: "filters"
         case .area: "area-detail"
         case .markers(.areas): "area-group"
         case .markers(.routes(let routes)): routes.count == 1 ? "map-route" : "route-group"
@@ -23,11 +24,5 @@ enum MapCard: Hashable {
         }
     }
 
-    var heightFraction: CGFloat {
-        switch self {
-        case .search, .area, .markers: 0.56
-        case .library: 0.64
-        case .profile: 0.8
-        }
-    }
+    var heightFraction: CGFloat { 0.5 }
 }

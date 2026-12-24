@@ -73,6 +73,7 @@ final class MapNavigationTests: XCTestCase {
         let app = launchMap()
         let filters = app.buttons["map-filter-button"]
         filters.tap()
+        app.buttons["filters-grabber"].swipeUp()
         let slab = app.buttons["style-slab"]
         XCTAssertTrue(slab.waitForExistence(timeout: 5))
         slab.tap()

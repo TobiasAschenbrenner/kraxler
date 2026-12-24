@@ -48,7 +48,7 @@ struct LibraryScreen: View {
             routeList
                 .id(selectedSection)
         }
-        .background(KraxlerScreenBackground())
+        .containerBackground(.clear, for: .navigation)
     }
 
     private var sectionPicker: some View {
@@ -120,10 +120,10 @@ struct LibraryScreen: View {
                 .listRowBackground(KraxlerDesign.sectionBackground)
             }
         }
+        .cardScrolling()
         .listStyle(.insetGrouped)
         .contentMargins(.top, 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
-        .refreshable { await personalRoutesStore.load(force: true) }
     }
 
     private func routeDetail(_ entry: PersonalRoute) -> some View {

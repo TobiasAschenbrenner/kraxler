@@ -33,14 +33,14 @@ struct ProfileScreen: View {
                 appearanceSection
                 aboutSection
             }
+            .cardScrolling()
             .listSectionSpacing(.compact)
             .contentMargins(.top, KraxlerDesign.controlSpacing, for: .scrollContent)
             .scrollContentBackground(.hidden)
-            .background(KraxlerScreenBackground())
+            .containerBackground(.clear, for: .navigation)
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .top, spacing: 0) {
                 CardTitleHeader(title: "Profile", identifier: "profile", closeCard: closeCard)
-                    .background(Color(.systemBackground))
             }
             .tint(KraxlerDesign.accent)
             .alert(

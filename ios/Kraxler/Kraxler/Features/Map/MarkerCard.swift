@@ -46,6 +46,7 @@ struct MarkerCard: View {
                     .accessibilityIdentifier("open-route-\(entry.id)")
                 }
             }
+            .cardScrolling()
             .listStyle(.plain)
             .task(id: climbingRepository.connectionRevision) {
                 if !routes.isEmpty && !climbingRepository.isOffline { await personalRoutesStore.load() }

@@ -19,6 +19,5 @@ struct RouteCardHeader: View {
         }
         .padding(.top, KraxlerDesign.grabberHeight)
         .padding(.bottom, KraxlerDesign.sectionSpacing)
-        .cardResizeArea()
     }
 }

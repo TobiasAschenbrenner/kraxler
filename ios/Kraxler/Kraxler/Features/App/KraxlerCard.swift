@@ -1,67 +1,71 @@
 import SwiftUI
 
 struct KraxlerCard<Content: View>: View {
-    enum Surface {
-        case solid, glass
-    }
-
-    let surface: Surface
     let identifier: String
     let heightFraction: CGFloat
-    var anchorsBelowKeyboard = false
     @Binding var isExpanded: Bool
     let onDismiss: () -> Void
     @ViewBuilder let content: Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @GestureState private var translation: CGFloat = 0
+    @State private var translation: CGFloat = 0
 
     var body: some View {
         GeometryReader { available in
-            // Keep the glass on the screen edge. Only the results need to
-            // give up space when iOS changes the keyboard safe area.
             GeometryReader { screen in
                 let inset = max(0, screen.size.height - available.size.height)
-                panel(height: screen.size.height, bottomInset: inset)
+                panel(height: screen.size.height, bottomInset: max(inset, available.safeAreaInsets.bottom))
             }
-            .ignoresSafeArea(anchorsBelowKeyboard ? .keyboard : [], edges: .bottom)
+            .ignoresSafeArea([.keyboard, .container], edges: .bottom)
         }
         .accessibilityAction(.escape, onDismiss)
     }
 
-    private func panel(height availableHeight: CGFloat, bottomInset: CGFloat) -> some View {
-        content
-            .padding(.bottom, bottomInset)
+    private func panel(height: CGFloat, bottomInset: CGFloat) -> some View {
+        let half = height * heightFraction
+        let travel = (isExpanded ? height : half) - translation
+        let progress = min(1, max(0, (travel - half) / max(1, height - half)))
+        let margin = 8 * (1 - progress)
+        let shape = UnevenRoundedRectangle(
+            topLeadingRadius: 32, bottomLeadingRadius: 32 * (1 - progress),
+            bottomTrailingRadius: 32 * (1 - progress), topTrailingRadius: 32
+        )
+
+        return content
+            .padding(.bottom, max(0, bottomInset - margin))
             .environment(\.isMapCardExpanded, isExpanded)
-            .environment(\.cardResizeGesture, AnyGesture(resizeGesture))
             .overlay(alignment: .top) { grabber }
             .geometryGroup()
             .frame(maxWidth: .infinity)
-            .frame(height: height(in: availableHeight), alignment: .top)
-            .clipShape(KraxlerDesign.panelShape)
+            .frame(height: min(height, max(half, travel)) - margin, alignment: .top)
+            .clipShape(shape)
             .background {
-                background.ignoresSafeArea(.container, edges: [.horizontal, .bottom])
+                Color.clear.glassEffect(.regular, in: shape)
+                    .overlay(shape.fill(KraxlerDesign.cardBackground.opacity(0.18 + 0.8 * progress)))
             }
-            .contentShape(KraxlerDesign.panelShape)
+            .contentShape(shape)
+            .gesture(CardPan(isExpanded: isExpanded, onMove: { translation = $0 }, onEnd: settle))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(identifier + "-panel")
+            .padding([.horizontal, .bottom], margin)
+            .offset(y: max(0, half - travel))
             .frame(maxHeight: .infinity, alignment: .bottom)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.28), value: isExpanded)
+            .animation(motion, value: isExpanded)
     }
 
-    @ViewBuilder
-    private var background: some View {
-        switch surface {
-        case .solid:
-            KraxlerDesign.panelShape.fill(KraxlerDesign.cardBackground)
-        case .glass:
-            Color.clear.glassEffect(.regular, in: KraxlerDesign.panelShape)
+    private var motion: Animation? {
+        reduceMotion ? nil : .smooth(duration: 0.28)
+    }
+
+    private func settle(_ travel: CGFloat) {
+        withAnimation(motion) {
+            translation = 0
+            if travel < -48 {
+                isExpanded = true
+            } else if travel > 48 {
+                collapseOrDismiss()
+            }
         }
-    }
-
-    private func height(in availableHeight: CGFloat) -> CGFloat {
-        let restingHeight = isExpanded ? availableHeight : availableHeight * heightFraction
-        return min(availableHeight, max(200, restingHeight - translation))
     }
 
     private var grabber: some View {
@@ -71,7 +75,6 @@ struct KraxlerCard<Content: View>: View {
             .frame(maxWidth: .infinity)
             .frame(height: KraxlerDesign.grabberHeight)
             .contentShape(Rectangle())
-            .gesture(resizeGesture)
             .onTapGesture { isExpanded.toggle() }
             .accessibilityLabel("Sheet Grabber")
             .accessibilityIdentifier(identifier + "-grabber")
@@ -82,23 +85,6 @@ struct KraxlerCard<Content: View>: View {
                 case .increment: isExpanded = true
                 case .decrement: collapseOrDismiss()
                 @unknown default: break
-                }
-            }
-    }
-
-    private var resizeGesture: some Gesture<DragGesture.Value> {
-        // The card moves during a drag. Measure travel in screen coordinates.
-        DragGesture(coordinateSpace: .global)
-            .updating($translation) { value, offset, _ in
-                offset = value.translation.height
-            }
-            .onEnded { value in
-                let distance = value.translation.height
-                let travel = abs(distance) >= 60 ? distance : value.predictedEndTranslation.height
-                if travel < -60 {
-                    isExpanded = true
-                } else if travel > 100 {
-                    collapseOrDismiss()
                 }
             }
     }
@@ -116,25 +102,14 @@ extension EnvironmentValues {
     @Entry var isMapCardExpanded = true
 }
 
-private extension EnvironmentValues {
-    @Entry var cardResizeGesture: AnyGesture<DragGesture.Value>? = nil
-}
-
-// Only non-scrolling headers opt in. Lists and forms retain their native gestures.
-private struct CardResizeArea: ViewModifier {
-    @Environment(\.cardResizeGesture) private var resizeGesture
+private struct CardScrolling: ViewModifier {
+    @Environment(\.isMapCardExpanded) private var expanded
 
     func body(content: Content) -> some View {
-        if let resizeGesture {
-            content.contentShape(Rectangle()).simultaneousGesture(resizeGesture)
-        } else {
-            content
-        }
+        content.scrollDisabled(!expanded)
     }
 }
 
 extension View {
-    func cardResizeArea() -> some View {
-        modifier(CardResizeArea())
-    }
+    func cardScrolling() -> some View { modifier(CardScrolling()) }
 }

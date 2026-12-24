@@ -156,7 +156,7 @@ struct RouteDetailContent<Actions: View>: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 4)
         .frame(maxWidth: .infinity)
     }
 

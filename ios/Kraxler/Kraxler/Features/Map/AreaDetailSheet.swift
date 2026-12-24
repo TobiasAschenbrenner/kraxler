@@ -50,14 +50,7 @@ struct AreaDetailSheet: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .padding(.top, KraxlerDesign.grabberHeight)
-            .overlay(alignment: .bottom) {
-                LinearGradient(
-                    colors: [.clear, Color(.systemBackground).opacity(0.94)],
-                    startPoint: .top, endPoint: .bottom
-                )
-                .frame(height: AreaActionPill.bottomClearance)
-                .allowsHitTesting(false)
-            }
+            .fadeBehindCardActions()
             .overlay(alignment: .bottomTrailing) {
                 AreaActionPill(
                     area: area, downloads: offlineDownloadsStore,

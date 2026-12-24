@@ -54,3 +54,19 @@ extension View {
             .contentShape(Rectangle())
     }
 }
+
+extension View {
+    /// Fade the content itself. A scrolling list can draw past its frame into
+    /// the floating card's bottom inset, below a fixed background gradient.
+    func fadeBehindCardActions(visible: Bool = true) -> some View {
+        mask {
+            VStack(spacing: 0) {
+                Color.black
+                if visible {
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: AreaActionPill.bottomClearance)
+                }
+            }
+        }
+    }
+}

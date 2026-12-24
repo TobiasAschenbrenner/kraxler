@@ -91,6 +91,7 @@ struct RouteDetailScreen: View {
                     .id(route.id)
                 }
             }
+            .fadeBehindCardActions(visible: !missingDownload && area != nil && header != nil)
             .overlay(alignment: .bottomTrailing) {
                 if !missingDownload, let area { ShowAreaButton(area: area) }
             }

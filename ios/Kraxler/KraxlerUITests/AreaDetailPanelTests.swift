@@ -186,8 +186,12 @@ final class AreaDetailPanelTests: XCTestCase {
             let slab = app.buttons["style-slab"]
             XCTAssertTrue(slab.waitForExistence(timeout: 5))
             let show = app.buttons["filters-apply"]
-            app.buttons["area-detail-grabber"].swipeUp()
+            let handle = app.buttons["area-detail-grabber"]
+            handle.swipeUp()
+            waitForStablePosition(of: handle)
+            XCTAssertEqual(handle.value as? String, "Expanded")
             let roof = app.buttons["style-roof"]
+            XCTAssertTrue(roof.isHittable)
             roof.tap()
             expectation(for: NSPredicate(format: "label == %@", "No matches"), evaluatedWith: show)
             waitForExpectations(timeout: 5)

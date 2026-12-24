@@ -28,7 +28,8 @@ extension AppServices {
               arguments.contains("-ui-test-offline") else { return false }
 
         await UITestOfflineScenario.run(
-            connectivity: connectivity, modelContainer: modelContainer, topoStore: offlineTopoStore
+            connectivity: connectivity, modelContainer: modelContainer, topoStore: offlineTopoStore,
+            authSession: authSession
         )
         return true
     }

@@ -28,10 +28,10 @@ struct AppServices {
     }
 
     func start() async {
-        authSession.start()
 #if DEBUG
         if await startOfflineScenarioIfRequested() { return }
 #endif
+        authSession.start()
         connectivity.start()
     }
 

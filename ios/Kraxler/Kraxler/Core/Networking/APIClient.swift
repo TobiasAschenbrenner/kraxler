@@ -50,12 +50,13 @@ nonisolated struct APIClient: Sendable {
     /// A delayed Library request must never pick up the next user's credentials.
     func forAccount(_ id: String?) -> APIClient {
         guard let accountIDProvider else { return self }
-        return APIClient(baseURL: baseURL, session: session, decoder: decoder) {
+        let tokenForAccount: AuthTokenProvider = {
             guard let id, accountIDProvider() == id else { throw CancellationError() }
             let token = try await authTokenProvider()
             guard accountIDProvider() == id else { throw CancellationError() }
             return token
         }
+        return APIClient(baseURL: baseURL, session: session, decoder: decoder, authTokenProvider: tokenForAccount)
     }
 
     func areas(in bounds: MapBounds) async throws -> [ClimbingArea] {

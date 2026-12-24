@@ -12,13 +12,19 @@ struct LibrarySyncStatus: View {
                 HStack {
                     Label("\(store.pendingCount) waiting to sync", systemImage: "icloud.and.arrow.up")
                         .foregroundStyle(.secondary)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("library-pending")
                     if store.syncFailed {
-                        Button("Retry") { Task { await store.syncPending() } }
-                            .frame(minHeight: 44)
-                            .accessibilityIdentifier("library-retry-sync")
+                        Button {
+                            Task { await store.syncPending() }
+                        } label: {
+                            Text("Retry")
+                                .frame(minWidth: 48, minHeight: 48)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityIdentifier("library-retry-sync")
                     }
                 }
-                .accessibilityIdentifier("library-pending")
             }
         }
         .font(.footnote)

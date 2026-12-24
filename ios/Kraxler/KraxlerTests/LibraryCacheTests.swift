@@ -44,6 +44,29 @@ extension KraxlerTests {
     }
 
     @Test
+    func addingTheLibraryToAnExistingDatabaseKeepsTheDownloads() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "offline.store")
+        do {
+            let previous = try ModelContainer(
+                for: OfflineAreaRecord.self, OfflineRouteRecord.self,
+                configurations: ModelConfiguration(url: url, cloudKitDatabase: .none)
+            )
+            let downloads = OfflineClimbingStore(modelContainer: previous)
+            try downloads.save(area: Self.offlineArea, routes: [Self.offlineRoute])
+        }
+        let upgraded = try ModelContainer(
+            for: OfflineAreaRecord.self, OfflineRouteRecord.self, LibraryRecord.self,
+            configurations: ModelConfiguration(url: url, cloudKitDatabase: .none)
+        )
+        let downloads = OfflineClimbingStore(modelContainer: upgraded)
+        #expect(try downloads.route(id: Self.offlineRoute.id) == Self.offlineRoute)
+        #expect(try LibraryCache(container: upgraded).read(for: "anna") == nil)
+    }
+
+    @Test
     func offlinePinsAndSearchRequireCompletePackages() async throws {
         let monitor = ConnectivityMonitor()
         monitor.update(isConnected: false)

@@ -31,17 +31,31 @@ nonisolated struct APIClient: Sendable {
     private let session: URLSession
     private let decoder: JSONDecoder
     private let authTokenProvider: AuthTokenProvider
+    private let accountIDProvider: (@MainActor @Sendable () -> String?)?
 
     init(
         baseURL: URL = URL(string: "https://sound-hotpink-sheep-71.hostingersite.com")!,
         session: URLSession = .shared,
         decoder: JSONDecoder = JSONDecoder(),
+        accountIDProvider: (@MainActor @Sendable () -> String?)? = nil,
         authTokenProvider: @escaping AuthTokenProvider = { nil }
     ) {
         self.baseURL = baseURL
         self.session = session
         self.decoder = decoder
         self.authTokenProvider = authTokenProvider
+        self.accountIDProvider = accountIDProvider
+    }
+
+    /// A delayed Library request must never pick up the next user's credentials.
+    func forAccount(_ id: String?) -> APIClient {
+        guard let accountIDProvider else { return self }
+        return APIClient(baseURL: baseURL, session: session, decoder: decoder) {
+            guard let id, accountIDProvider() == id else { throw CancellationError() }
+            let token = try await authTokenProvider()
+            guard accountIDProvider() == id else { throw CancellationError() }
+            return token
+        }
     }
 
     func areas(in bounds: MapBounds) async throws -> [ClimbingArea] {

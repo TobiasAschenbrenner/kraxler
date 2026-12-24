@@ -41,15 +41,25 @@ final class SummitStampTests: XCTestCase {
         XCTAssertEqual(bookmark.value as? String, "Selected")
     }
 
-    func testFailedTickDoesNotCelebrateOrChangeExistingBookmark() {
+    func testConnectionLossKeepsTheTickAndShowsRetryWithoutCelebratingTwice() {
         let app = openSavedRoute(failing: true)
         let tick = app.buttons["route-tick-button"]
         tick.tap()
-        let error = app.descendants(matching: .any)["personal-route-error"].firstMatch
-        XCTAssertTrue(error.waitForExistence(timeout: 6))
-        XCTAssertFalse(app.buttons["stamp-done"].exists)
-        XCTAssertEqual(tick.value as? String, "Not selected")
+        let done = app.buttons["stamp-done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 6))
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(tick.value as? String, "Selected")
         XCTAssertEqual(app.buttons["route-save-button"].value as? String, "Selected")
+        XCTAssertTrue(app.images["route-pending-sync"].waitForExistence(timeout: 5))
+        app.buttons["area-route-close"].tap()
+        app.buttons["map-library-button"].tap()
+        let retry = app.buttons["library-retry-sync"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 5))
+        retry.tap()
+        XCTAssertTrue(retry.waitForExistence(timeout: 5))
+        XCTAssertFalse(done.exists)
+        XCTAssertTrue(app.buttons["library-route-scampi-fritti"].exists)
     }
 
     private func openSavedRoute(failing: Bool = false) -> XCUIApplication {

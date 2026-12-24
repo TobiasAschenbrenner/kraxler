@@ -17,7 +17,10 @@ struct AppServices {
         let session = AuthSession()
         return AppServices(
             authSession: session,
-            apiClient: APIClient { try await session.idTokenIfAvailable() },
+            apiClient: APIClient(
+                accountIDProvider: { session.account?.id },
+                authTokenProvider: { try await session.idTokenIfAvailable() }
+            ),
             modelContainer: makeContainer(inMemory: false),
             offlineTopoStore: OfflineTopoStore(),
             offlineMapStore: MapboxOfflineMapStore()

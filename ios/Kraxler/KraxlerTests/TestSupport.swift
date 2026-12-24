@@ -167,7 +167,7 @@ final class AuthenticationClientSpy {
                 signOutCallCount += 1
                 updateAccount(nil)
             },
-            idToken: { [self] in
+            idToken: { [self] _ in
                 if let tokenError { throw tokenError }
                 return account == nil ? nil : "test-token"
             }

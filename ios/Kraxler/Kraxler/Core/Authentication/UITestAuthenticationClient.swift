@@ -56,7 +56,7 @@ private final class UITestAuthenticationState {
             signOut: { [self] in
                 updateAccount(nil)
             },
-            idToken: { [self] in
+            idToken: { [self] _ in
                 account == nil ? nil : "ui-test-token"
             }
         )

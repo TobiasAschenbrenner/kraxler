@@ -25,6 +25,16 @@ struct RouteLogControls: View {
             onSave: { await change(.bookmark) },
             onTick: { await change(.tick) }
         )
+        .overlay(alignment: .topTrailing) {
+            if store.hasPendingEdit(for: route.id) {
+                Image(systemName: store.syncFailed ? "exclamationmark.icloud.fill" : "icloud.and.arrow.up.fill")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(store.syncFailed ? "Sync failed. Retry in Library." : "Waiting to sync")
+                    .accessibilityIdentifier("route-pending-sync")
+                    .allowsHitTesting(false)
+            }
+        }
         .task(id: authSession.account?.id) { await loadStatus() }
         .fullScreenCover(item: $stamp) { stamp in
             SummitStampView(stamp: stamp, undo: undoTick, done: { present(nil) })

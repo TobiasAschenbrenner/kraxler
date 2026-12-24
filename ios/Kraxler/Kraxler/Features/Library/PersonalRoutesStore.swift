@@ -26,6 +26,15 @@ final class PersonalRoutesStore {
     private var hasLoadedLibrary = false
     private var pendingUpdates = Set<String>()
     private var changedDuringLoad = Set<String>()
+    private var queue = LibrarySyncQueue()
+    private var editRevision = 0
+
+    var pendingCount: Int { queue.edits.count }
+    var syncFailed: Bool { queue.failed && !queue.isSyncing && connectivity?.isOffline != true }
+
+    func hasPendingEdit(for routeID: String) -> Bool {
+        queue.edits[routeID] != nil
+    }
 
     init(apiClient: APIClient, cache: LibraryCache? = nil, connectivity: ConnectivityMonitor? = nil) {
         self.apiClient = apiClient
@@ -47,7 +56,7 @@ final class PersonalRoutesStore {
         let requestID = UUID()
         // A tab switch or reconnect can start a refresh before the old task finishes.
         loadingRequestID = requestID
-        changedDuringLoad = pendingUpdates
+        changedDuringLoad = pendingUpdates.union(queue.edits.keys)
         if !hasExistingContent {
             loadState = .loading
         }
@@ -57,14 +66,14 @@ final class PersonalRoutesStore {
         }
 
         do {
-            let personalRoutes = try await apiClient.personalRoutes()
+            let personalRoutes = try await apiClient.forAccount(accountID).personalRoutes()
             try Task.checkCancellation()
             guard loadingRequestID == requestID else { return }
             // A refresh may finish after a tick. Keep edits made since this
             // request began, including removals and writes still in flight.
             routes = routes.filter { changedDuringLoad.contains($0.id) }
                 + personalRoutes.filter { !changedDuringLoad.contains($0.id) }
-            statesByRouteID = Dictionary(uniqueKeysWithValues: routes.map { ($0.routeId, $0.state) })
+            rebuildStates()
             hasLoadedLibrary = true
             hasCompleteSnapshot = true
             persist()
@@ -86,7 +95,7 @@ final class PersonalRoutesStore {
     }
 
     func state(for routeID: String, force: Bool = false) async throws -> PersonalRouteState {
-        if connectivity?.isOffline == true {
+        if connectivity?.isOffline == true || hasPendingEdit(for: routeID) {
             return statesByRouteID[routeID] ?? .empty(routeID: routeID)
         }
         if !force || pendingUpdates.contains(routeID) {
@@ -95,9 +104,11 @@ final class PersonalRoutesStore {
         }
 
         let currentSession = sessionID
-        let state = try await apiClient.personalRouteState(routeID: routeID)
+        let revision = editRevision
+        let state = try await apiClient.forAccount(accountID).personalRouteState(routeID: routeID)
         try Task.checkCancellation()
         guard sessionID == currentSession else { throw CancellationError() }
+        if revision != editRevision, let newer = statesByRouteID[routeID] { return newer }
         statesByRouteID[routeID] = state
         return state
     }
@@ -109,6 +120,7 @@ final class PersonalRoutesStore {
         isSaved: Bool,
         isTicked: Bool
     ) async throws -> PersonalRouteState {
+        if cache != nil && accountID == nil { throw APIClientError.authenticationRequired }
         let currentSession = sessionID
         guard pendingUpdates.insert(route.id).inserted else { throw CancellationError() }
         defer {
@@ -122,12 +134,30 @@ final class PersonalRoutesStore {
             routeId: route.id,
             isSaved: isSaved,
             isTicked: isTicked,
-            tickedAt: isTicked ? previousState.tickedAt : nil
+            tickedAt: isTicked ? (previousState.tickedAt ?? Date().ISO8601Format()) : nil
         )
         apply(optimisticState, to: route, areaName: resolvedAreaName, climbingAreaID: resolvedClimbingAreaID)
 
+        if cache != nil {
+            let priorEdit = queue.edits[route.id]
+            let edit = PendingRouteEdit(
+                route: route, areaName: resolvedAreaName, climbingAreaID: resolvedClimbingAreaID,
+                from: previousState, to: optimisticState, replacing: priorEdit
+            )
+            queue.replace(edit, for: route.id)
+            guard persist() else {
+                queue.replace(priorEdit, for: route.id)
+                apply(previousState, to: route, areaName: resolvedAreaName, climbingAreaID: resolvedClimbingAreaID)
+                throw LibraryWriteError.storageUnavailable
+            }
+            loadState = .loaded
+            if connectivity?.isOffline != true { Task { await syncPending() } }
+            return optimisticState
+        }
+
+        // Without durable storage the server must confirm the write before success.
         do {
-            let confirmedState = try await apiClient.updatePersonalRouteState(
+            let confirmedState = try await apiClient.forAccount(accountID).updatePersonalRouteState(
                 routeID: route.id,
                 isSaved: isSaved,
                 isTicked: isTicked
@@ -154,25 +184,41 @@ final class PersonalRoutesStore {
             guard let snapshot = try cache?.read(for: accountID) else { return }
             routes = snapshot.routes
             hasCompleteSnapshot = snapshot.hasCompleteList
-            statesByRouteID = Dictionary(routes.map { ($0.id, $0.state) }, uniquingKeysWith: { first, _ in first })
+            queue = LibrarySyncQueue(edits: snapshot.pending ?? [:])
+            rebuildStates()
             loadState = .loaded
         } catch {
             cacheFailed = true
         }
     }
 
-    private func persist() {
-        guard let accountID, let cache else { return }
+    func syncPending() async {
+        let session = sessionID
+        await queue.sync(using: apiClient.forAccount(accountID)) {
+            self.sessionID == session && self.connectivity?.isOffline != true
+        } confirm: { edit, result in
+            self.apply(result, to: edit.route, areaName: edit.areaName, climbingAreaID: edit.climbingAreaID)
+            return self.persist()
+        }
+    }
+
+    @discardableResult
+    private func persist() -> Bool {
+        guard let accountID, let cache else { return false }
         do {
-            try cache.write(LibrarySnapshot(routes: routes, hasCompleteList: hasCompleteSnapshot), for: accountID)
+            let snapshot = LibrarySnapshot(routes: routes, hasCompleteList: hasCompleteSnapshot, pending: queue.edits)
+            try cache.write(snapshot, for: accountID)
             cacheFailed = false
+            return true
         } catch {
             cacheFailed = true
+            return false
         }
     }
 
     func reset() {
         sessionID = UUID()
+        queue = LibrarySyncQueue()
         loadingRequestID = nil
         routes = []
         statesByRouteID = [:]
@@ -184,12 +230,20 @@ final class PersonalRoutesStore {
         loadState = .idle
     }
 
+    private func rebuildStates() {
+        statesByRouteID = Dictionary(routes.map { ($0.id, $0.state) }, uniquingKeysWith: { first, _ in first })
+        for id in queue.edits.keys where statesByRouteID[id] == nil {
+            statesByRouteID[id] = .empty(routeID: id)
+        }
+    }
+
     private func apply(
         _ state: PersonalRouteState,
         to route: ClimbingRoute,
         areaName: String?,
         climbingAreaID: String?
     ) {
+        editRevision &+= 1
         if loadingRequestID != nil { changedDuringLoad.insert(route.id) }
         statesByRouteID[route.id] = state
 
@@ -217,3 +271,5 @@ final class PersonalRoutesStore {
         }
     }
 }
+
+private enum LibraryWriteError: Error { case storageUnavailable }

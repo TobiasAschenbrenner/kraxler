@@ -15,6 +15,7 @@ struct ContentView: View {
     @State private var climbingRepository: ClimbingRepository
     @State private var personalRoutesStore: PersonalRoutesStore
     @State private var offlineDownloadsStore: OfflineDownloadsStore
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(AuthSession.self) private var authSession
 
     init(
@@ -46,10 +47,27 @@ struct ContentView: View {
         )
     }
 
+    private struct LibrarySession: Equatable {
+        let accountID: String?
+        let networkRevision: Int
+    }
+
     var body: some View {
+        let accountID = authSession.account?.id
         authenticatedContent
-            .onChange(of: authSession.account?.id, initial: true) { _, accountID in
+            .onChange(of: accountID, initial: true) { _, id in
+                personalRoutesStore.selectAccount(id)
+            }
+            .task(id: LibrarySession(accountID: accountID, networkRevision: climbingRepository.networkRevision)) {
+                guard !Task.isCancelled, let accountID, accountID == authSession.account?.id else { return }
                 personalRoutesStore.selectAccount(accountID)
+                guard !climbingRepository.isOffline else { return }
+                await personalRoutesStore.syncPending()
+                guard !Task.isCancelled else { return }
+                await personalRoutesStore.load(force: true)
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await personalRoutesStore.syncPending() } }
             }
     }
 

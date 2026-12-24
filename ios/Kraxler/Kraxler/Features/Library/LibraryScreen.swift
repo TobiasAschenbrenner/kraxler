@@ -45,11 +45,7 @@ struct LibraryScreen: View {
         VStack(spacing: 0) {
             CardTitleHeader(title: "Library", identifier: "library", closeCard: closeCard)
             sectionPicker
-            if personalRoutesStore.cacheFailed {
-                Text("Couldn’t save the Library on this device.")
-                    .font(.footnote)
-                    .foregroundStyle(KraxlerDesign.warning)
-            }
+            LibrarySyncStatus(store: personalRoutesStore)
             routeList
                 .id(selectedSection)
         }

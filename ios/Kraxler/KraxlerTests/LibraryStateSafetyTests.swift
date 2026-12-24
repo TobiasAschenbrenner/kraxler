@@ -153,11 +153,60 @@ struct LibraryStateSafetyTests {
             isSaved: true, isTicked: false, tickedAt: nil)
     }
 
-    private func makeStore() -> PersonalRoutesStore {
+    @Test
+    func switchingAccountsMidReplayPreventsTheWriteAndKeepsTheOriginalEdit() async throws {
+        let monitor = ConnectivityMonitor()
+        monitor.update(isConnected: false)
+        let store = makeStore(monitor: monitor)
+        store.selectAccount("alice")
+        _ = try await store.update(route: Self.route, isSaved: true, isTicked: false)
+        monitor.update(isConnected: true)
+        let replay = Task { await store.syncPending() }
+        await waitForRequests(1)
+        store.selectAccount("bob")
+        DeferredLibraryProtocol.complete(body: Self.emptyState)
+        await replay.value
+        #expect(store.pendingCount == 0)
+        #expect(store.routes.isEmpty)
+        #expect(DeferredLibraryProtocol.count == 0)
+        store.selectAccount("alice")
+        #expect(store.pendingCount == 1)
+        #expect(store.routes.first?.isSaved == true)
+    }
+
+    @Test
+    func aNewerEditWinsWhileTheEarlierUploadIsInFlight() async throws {
+        let monitor = ConnectivityMonitor()
+        monitor.update(isConnected: false)
+        let store = makeStore(monitor: monitor)
+        store.selectAccount("alice")
+        _ = try await store.update(route: Self.route, isSaved: true, isTicked: false)
+        monitor.update(isConnected: true)
+        let replay = Task { await store.syncPending() }
+        await waitForRequests(1)
+        DeferredLibraryProtocol.complete(body: Self.emptyState)
+        await waitForRequests(1)
+        _ = try await store.update(route: Self.route, isSaved: false, isTicked: false)
+        DeferredLibraryProtocol.complete(body: Self.savedState)
+        await waitForRequests(1)
+        #expect(store.routes.isEmpty)
+        DeferredLibraryProtocol.complete(body: Self.savedState)
+        await waitForRequests(1)
+        DeferredLibraryProtocol.complete(body: Self.emptyState)
+        await replay.value
+        #expect(store.pendingCount == 0)
+        #expect(store.routes.isEmpty)
+    }
+
+    private static let emptyState = #"{"data":{"routeId":"route-1","isSaved":false,"isTicked":false}}"#
+
+    private func makeStore(monitor: ConnectivityMonitor? = nil) -> PersonalRoutesStore {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [DeferredLibraryProtocol.self]
-        return PersonalRoutesStore(apiClient: APIClient(baseURL: URL(string: "https://library-test.invalid")!,
-            session: URLSession(configuration: config), authTokenProvider: { "fake-test-token" }))
+        let client = APIClient(baseURL: URL(string: "https://library-test.invalid")!,
+            session: URLSession(configuration: config), authTokenProvider: { "fake-test-token" })
+        let cache = monitor.map { _ in LibraryCache(container: AppServices.makeContainer(inMemory: true)) }
+        return PersonalRoutesStore(apiClient: client, cache: cache, connectivity: monitor)
     }
 
     private func waitForRequests(_ count: Int) async {

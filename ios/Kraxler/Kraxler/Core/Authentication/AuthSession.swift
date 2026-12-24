@@ -107,7 +107,7 @@ final class AuthSession {
             return nil
         }
 
-        return try await client.idToken()
+        return try await client.idToken(account?.id)
     }
 }
 

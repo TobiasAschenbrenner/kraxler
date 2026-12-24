@@ -27,7 +27,7 @@ struct AuthenticationClient {
     let signInWithGoogle: (_ presentingViewController: UIViewController) async throws -> Void
     let createAccount: (_ email: String, _ password: String) async throws -> Void
     let signOut: () throws -> Void
-    let idToken: () async throws -> String?
+    let idToken: (_ accountID: String?) async throws -> String?
 }
 
 extension AuthenticationClient {
@@ -114,8 +114,8 @@ extension AuthenticationClient {
             GIDSignIn.sharedInstance.signOut()
             try Auth.auth().signOut()
         },
-        idToken: {
-            guard let user = Auth.auth().currentUser else {
+        idToken: { accountID in
+            guard let user = Auth.auth().currentUser, user.uid == accountID else {
                 return nil
             }
 

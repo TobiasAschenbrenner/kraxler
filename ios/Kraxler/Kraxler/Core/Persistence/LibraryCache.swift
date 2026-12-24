@@ -16,6 +16,8 @@ final class LibraryRecord {
 struct LibrarySnapshot: Codable {
     var routes: [PersonalRoute]
     var hasCompleteList: Bool
+    // Older snapshots contain only the list. Both are saved in one transaction.
+    var pending: [String: PendingRouteEdit]? = nil
 }
 
 @MainActor

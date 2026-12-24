@@ -96,12 +96,18 @@ private struct PinShape: Shape {
     func path(in rect: CGRect) -> Path {
         let radius = rect.width / 2
         let center = CGPoint(x: rect.midX, y: rect.minY + radius)
-        let tipRadius = (radius * sqrt(2) - (rect.maxY - center.y)) / (sqrt(2) - 1)
+        // The straight edges meet both circles at 45 degrees.
+        let diagonal = CGFloat(2).squareRoot()
+        let tipRadius = max(0, (radius * diagonal - (rect.maxY - center.y)) / (diagonal - 1))
         var path = Path()
-        path.addArc(center: center, radius: radius,
-                    startAngle: .degrees(135), endAngle: .degrees(405), clockwise: false)
-        path.addArc(center: CGPoint(x: rect.midX, y: rect.maxY - tipRadius), radius: tipRadius,
-                    startAngle: .degrees(45), endAngle: .degrees(135), clockwise: false)
+        path.addArc(
+            center: center, radius: radius,
+            startAngle: .degrees(135), endAngle: .degrees(405), clockwise: false
+        )
+        path.addArc(
+            center: CGPoint(x: rect.midX, y: rect.maxY - tipRadius), radius: tipRadius,
+            startAngle: .degrees(45), endAngle: .degrees(135), clockwise: false
+        )
         path.closeSubpath()
         return path
     }

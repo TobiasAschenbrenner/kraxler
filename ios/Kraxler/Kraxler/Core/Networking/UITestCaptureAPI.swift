@@ -79,10 +79,15 @@
 
         private var mapAreas: [[String: Any]] {
             guard markerTest else { return areas }
-            return areas + [[
-                "id": "neighbor", "name": "Neighbor", "type": "climbingArea",
-                "location": ["type": "Point", "coordinates": [2.63957, 48.44704]],
-            ]]
+            func group(_ name: String, longitude: Double, count: Int) -> [[String: Any]] {
+                (0..<count).map { index in
+                    ["id": count == 1 ? name : "\(name)-\(index)", "name": name, "type": "climbingArea",
+                     "location": ["type": "Point", "coordinates": [longitude, 48.44704]]]
+                }
+            }
+            return areas + group("neighbor", longitude: 2.63957, count: 1)
+                + group("west", longitude: 2.63173, count: 5)
+                + group("east", longitude: 2.64473, count: 12)
         }
 
         private var mapRoutes: [[String: Any]] {

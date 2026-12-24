@@ -13,6 +13,12 @@ final class MapMarkerTests: XCTestCase {
         let fanSize = fan.frame.width
         XCTAssertTrue(fan.label.contains("2 climbing areas"))
         XCTAssertEqual(fan.frame.width, 48, accuracy: 1)
+        for (side, count) in [("west", 5), ("east", 12)] {
+            let group = pin("map-area-group-\(side)-0")
+            XCTAssertTrue(group.waitForExistence(timeout: 5))
+            XCTAssertEqual(group.label, "\(count) climbing areas")
+            XCTAssertEqual(group.frame.width, fanSize, accuracy: 1)
+        }
         capture("Area fan")
         fan.tap()
         let area = pin("map-area-cuvier")

@@ -51,11 +51,12 @@ final class SummitStampTests: XCTestCase {
         XCTAssertTrue(done.waitForNonExistence(timeout: 5))
         XCTAssertEqual(tick.value as? String, "Selected")
         XCTAssertEqual(app.buttons["route-save-button"].value as? String, "Selected")
-        XCTAssertTrue(app.images["route-pending-sync"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.images["route-pending-sync"].exists)
         app.buttons["area-route-close"].tap()
         app.buttons["map-library-button"].tap()
         let retry = app.buttons["library-retry-sync"]
         XCTAssertTrue(retry.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts.matching(identifier: "Couldn’t sync changes.").count, 1)
         retry.tap()
         XCTAssertTrue(retry.waitForExistence(timeout: 5))
         XCTAssertFalse(done.exists)

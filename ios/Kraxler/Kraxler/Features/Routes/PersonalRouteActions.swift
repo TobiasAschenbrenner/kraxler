@@ -8,7 +8,7 @@ struct PersonalRouteActions: View {
     let onTick: () async -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
+        VStack(alignment: .trailing, spacing: 4) {
             GlassEffectContainer(spacing: KraxlerDesign.controlSpacing) {
                 HStack(spacing: KraxlerDesign.controlSpacing) {
                     routeButton(
@@ -26,9 +26,10 @@ struct PersonalRouteActions: View {
                 }
             }
             if let errorMessage {
-                Image(systemName: "exclamationmark.circle.fill")
+                Text(errorMessage)
+                    .font(.caption)
                     .foregroundStyle(KraxlerDesign.warning)
-                    .accessibilityLabel(errorMessage)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("personal-route-error")
             }
         }

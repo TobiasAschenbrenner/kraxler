@@ -21,7 +21,7 @@ struct RouteSummaryRow: View {
                 Text(detailText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Spacer()
@@ -49,7 +49,7 @@ struct RouteSummaryRow: View {
         if let pitches = route.pitches, pitches > 1 {
             details.append("\(pitches) pitches")
         }
-        if missingDownload { details.insert("Not downloaded", at: 0) }
+        if missingDownload { details.append("Not downloaded") }
         return details.joined(separator: " · ")
     }
 }

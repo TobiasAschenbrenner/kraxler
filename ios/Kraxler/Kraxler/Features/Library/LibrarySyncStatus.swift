@@ -8,22 +8,17 @@ struct LibrarySyncStatus: View {
             if store.cacheFailed {
                 Text("Couldn’t save the Library on this device.")
                     .foregroundStyle(KraxlerDesign.warning)
-            } else if store.pendingCount > 0 {
+            } else if store.syncFailed && store.pendingCount > 0 {
                 HStack {
-                    Label("\(store.pendingCount) waiting to sync", systemImage: "icloud.and.arrow.up")
-                        .foregroundStyle(.secondary)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("library-pending")
-                    if store.syncFailed {
-                        Button {
-                            Task { await store.syncPending() }
-                        } label: {
-                            Text("Retry")
-                                .frame(minWidth: 48, minHeight: 48)
-                                .contentShape(Rectangle())
-                        }
-                        .accessibilityIdentifier("library-retry-sync")
+                    Text("Couldn’t sync changes.")
+                    Button {
+                        Task { await store.syncPending() }
+                    } label: {
+                        Text("Retry")
+                            .frame(minWidth: 48, minHeight: 48)
+                            .contentShape(Rectangle())
                     }
+                    .accessibilityIdentifier("library-retry-sync")
                 }
             }
         }

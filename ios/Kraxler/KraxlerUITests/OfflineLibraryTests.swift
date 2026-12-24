@@ -13,7 +13,9 @@ final class OfflineLibraryTests: XCTestCase {
         app.buttons["library-grabber"].tap()
         let row = app.buttons["library-route-fight-gravity"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
-        XCTAssertTrue(row.label.contains("Not downloaded"))
+        XCTAssertTrue(row.label.contains("Sport climbing · 24 m · Not downloaded"))
+        XCTAssertFalse(app.buttons["library-retry-sync"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["library-pending"].exists)
         XCTAssertFalse(app.buttons["library-route-marie-rose"].label.contains("Not downloaded"))
         row.tap()
         let unavailable = app.descendants(matching: .any)["route-download-required"].firstMatch
@@ -24,10 +26,9 @@ final class OfflineLibraryTests: XCTestCase {
         let done = app.buttons["stamp-done"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         done.tap()
-        let pending = app.images["route-pending-sync"]
-        XCTAssertTrue(pending.waitForExistence(timeout: 5))
-        XCTAssertTrue(pending.waitForNonExistence(timeout: 45))
-        XCTAssertTrue(unavailable.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.images["route-pending-sync"].exists)
+        XCTAssertEqual(tick.value as? String, "Selected")
+        XCTAssertTrue(unavailable.waitForNonExistence(timeout: 45))
         XCTAssertFalse(done.exists)
         XCTAssertEqual(tick.value as? String, "Selected")
         XCTAssertEqual(app.buttons["route-save-button"].value as? String, "Selected")

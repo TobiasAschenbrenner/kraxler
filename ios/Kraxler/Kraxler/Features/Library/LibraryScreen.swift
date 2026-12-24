@@ -45,7 +45,9 @@ struct LibraryScreen: View {
         VStack(spacing: 0) {
             CardTitleHeader(title: "Library", identifier: "library", closeCard: closeCard)
             sectionPicker
-            LibrarySyncStatus(store: personalRoutesStore)
+            if case .loaded = personalRoutesStore.loadState {
+                LibrarySyncStatus(store: personalRoutesStore)
+            }
             routeList
                 .id(selectedSection)
         }

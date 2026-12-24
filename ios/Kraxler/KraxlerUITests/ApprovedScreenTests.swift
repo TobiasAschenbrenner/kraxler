@@ -86,6 +86,7 @@ final class ApprovedScreenTests: XCTestCase {
             app.buttons["library-route-close"].tap()
             XCTAssertTrue(app.buttons["map-profile-button"].waitForExistence(timeout: 5))
             app.buttons["map-profile-button"].tap()
+            app.buttons["profile-grabber"].tap()
             XCTAssertTrue(app.staticTexts["profile-name"].waitForExistence(timeout: 5))
             capture("\(appearance)-profile")
             app.buttons["profile-edit"].tap()

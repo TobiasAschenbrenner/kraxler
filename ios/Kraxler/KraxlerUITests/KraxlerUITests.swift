@@ -138,6 +138,7 @@ final class KraxlerUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["map-profile-button"].waitForExistence(timeout: 5))
         app.buttons["map-profile-button"].tap()
+        app.buttons["profile-grabber"].tap()
 
         XCTAssertTrue(app.buttons["profile-sign-out"].waitForExistence(timeout: 5))
         app.buttons["profile-sign-out"].tap()
@@ -157,6 +158,7 @@ final class KraxlerUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["map-profile-button"].waitForExistence(timeout: 5))
         app.buttons["map-profile-button"].tap()
+        app.buttons["profile-grabber"].tap()
         XCTAssertTrue(app.buttons["profile-downloads"].waitForExistence(timeout: 5))
         app.buttons["profile-downloads"].tap()
 

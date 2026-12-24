@@ -16,11 +16,6 @@ struct ProfileIdentityHeader: View {
                 .font(.title2.bold())
                 .accessibilityIdentifier("profile-name")
 
-            Text(account?.email ?? "Not available")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier("profile-email")
-
             if loadFailed {
                 Button("Retry loading profile", systemImage: "arrow.clockwise") {
                     Task { await retry() }
@@ -34,19 +29,13 @@ struct ProfileIdentityHeader: View {
     }
 
     private var portrait: some View {
-        ProfileAvatar(data: profile?.avatarData, photoURL: photoURL, size: 84)
-            // Reserve room inside the row for the edit button and its glass edge.
-            .padding(.horizontal, 12)
-            .padding(.bottom, 8)
-            .overlay(alignment: .bottomTrailing) {
-                Button(action: edit) {
-                    Image(systemName: "pencil")
-                }
-                .buttonStyle(KraxlerIconButtonStyle())
+        ProfilePortrait(data: profile?.avatarData, photoURL: photoURL) {
+            Button(action: edit) { PortraitIcon(symbol: "pencil") }
+                .buttonStyle(.plain)
                 .accessibilityLabel("Edit profile")
                 .accessibilityIdentifier("profile-edit")
                 .disabled(profile == nil)
-            }
+        }
     }
 
     private var photoURL: URL? {

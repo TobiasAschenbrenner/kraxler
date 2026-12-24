@@ -32,40 +32,28 @@ struct EditProfileScreen: View {
         _usesDefaultAvatar = State(initialValue: profile?.usesDefaultAvatar ?? false)
     }
 
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    VStack(spacing: 14) {
-                        ProfileAvatar(
-                            data: avatarData,
-                            photoURL: usesDefaultAvatar ? nil : avatarURL ?? account?.photoURL,
-                            size: 88
-                        )
-                        PhotosPicker(selection: $selectedPhoto, matching: .images) {
-                            Text("Change photo")
-                        }
-                        .disabled(isSaving || isLoadingPhoto)
-                        .accessibilityIdentifier("profile-change-photo")
+    @State private var choosingPhoto = false
+    @FocusState private var editingName: Bool
+    @Environment(\.expandMapCard) private var expandCard
 
-                        if avatarData != nil || (!usesDefaultAvatar && (avatarURL != nil || account?.photoURL != nil)) {
-                            Button("Remove photo", role: .destructive) {
-                                avatarData = nil
-                                avatarURL = nil
-                                usesDefaultAvatar = true
-                                selectedPhoto = nil
-                            }
-                            .font(.caption)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
+    var body: some View {
+        VStack(spacing: 0) {
+            CardFormHeader(title: "Edit Profile") {
+                Button("Save") { Task { await save() } }
+                    .disabled(isSaving || isLoadingPhoto || trimmedName.isEmpty || trimmedName.count > 80)
+                    .accessibilityIdentifier("profile-save")
+            }
+            Form {
+                ProfilePortrait(data: avatarData, photoURL: usesDefaultAvatar ? nil : avatarURL ?? account?.photoURL) {
+                    photoMenu
                 }
-                .listRowBackground(KraxlerDesign.sectionBackground)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
 
                 Section("Name") {
                     TextField("Name", text: $displayName)
                         .textContentType(.name)
+                        .focused($editingName)
                         .accessibilityIdentifier("profile-name-field")
                 }
                 .listRowBackground(KraxlerDesign.sectionBackground)
@@ -73,32 +61,44 @@ struct EditProfileScreen: View {
                 Section("Email") {
                     Text(account?.email ?? "Not available")
                         .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("profile-email")
                 }
                 .listRowBackground(KraxlerDesign.sectionBackground)
 
                 if let errorMessage {
-                    Text(errorMessage)
-                        .foregroundStyle(.red)
-                        .font(.subheadline)
+                    Text(errorMessage).foregroundStyle(.red).font(.subheadline)
                 }
             }
+            .cardScrolling()
+            .listSectionSpacing(.compact)
+            .contentMargins(.top, 0, for: .scrollContent)
             .scrollContentBackground(.hidden)
-            .background(KraxlerScreenBackground())
-            .toolbar(.hidden, for: .navigationBar)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                CardFormHeader(title: "Edit Profile") {
-                    Button("Save") { Task { await save() } }
-                        .disabled(isSaving || isLoadingPhoto || trimmedName.isEmpty || trimmedName.count > 80)
-                        .accessibilityIdentifier("profile-save")
-                }
-                .background(KraxlerDesign.cardBackground)
-            }
-            .task(id: selectedPhoto) {
-                await loadPhoto()
-            }
         }
-        .tint(KraxlerDesign.accent)
-        .presentationDragIndicator(.visible)
+        .containerBackground(.clear, for: .navigation)
+        .toolbar(.hidden, for: .navigationBar)
+        .photosPicker(isPresented: $choosingPhoto, selection: $selectedPhoto, matching: .images)
+        .task(id: selectedPhoto) { await loadPhoto() }
+        .onChange(of: editingName) { if editingName { expandCard() } }
+    }
+
+    private var photoMenu: some View {
+        Menu {
+            Button("Choose photo", systemImage: "photo") { choosingPhoto = true }
+            if avatarData != nil || (!usesDefaultAvatar && (avatarURL != nil || account?.photoURL != nil)) {
+                Button("Remove photo", systemImage: "trash", role: .destructive) {
+                    avatarData = nil
+                    avatarURL = nil
+                    usesDefaultAvatar = true
+                    selectedPhoto = nil
+                }
+            }
+        } label: {
+            PortraitIcon(symbol: "camera.fill")
+        }
+        .buttonStyle(.plain)
+        .disabled(isSaving || isLoadingPhoto)
+        .accessibilityLabel("Change photo")
+        .accessibilityIdentifier("profile-change-photo")
     }
 
     private var trimmedName: String {

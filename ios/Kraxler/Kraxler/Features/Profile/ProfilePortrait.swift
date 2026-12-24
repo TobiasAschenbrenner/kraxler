@@ -1,0 +1,30 @@
+import SwiftUI
+
+struct ProfilePortrait<Control: View>: View {
+    let data: Data?
+    let photoURL: URL?
+    @ViewBuilder let control: Control
+
+    var body: some View {
+        ProfileAvatar(data: data, photoURL: photoURL, size: 84)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .overlay(alignment: .bottomTrailing) { control }
+            .frame(maxWidth: .infinity)
+    }
+}
+
+/// Keep the glass small and the tap target as large as other card actions.
+struct PortraitIcon: View {
+    let symbol: String
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(KraxlerDesign.actionColor)
+            .frame(width: 32, height: 32)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)
+            .contentShape(Circle())
+    }
+}

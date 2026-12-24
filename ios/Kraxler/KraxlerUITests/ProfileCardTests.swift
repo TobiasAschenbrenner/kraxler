@@ -12,6 +12,8 @@ final class ProfileCardTests: XCTestCase {
         profile.tap()
         app.buttons["profile-grabber"].tap()
         let version = app.descendants(matching: .any)["profile-version"].firstMatch
+        let list = app.collectionViews.firstMatch
+        list.swipeUp()
         XCTAssertTrue(version.waitForExistence(timeout: 5))
         XCTAssertTrue(version.isHittable)
 
@@ -25,6 +27,28 @@ final class ProfileCardTests: XCTestCase {
         }
     }
 
+    func testPreferencesKeepCardHeightAndAllowMultipleStyles() {
+        let app = launchApp(appearance: "light")
+        app.buttons["map-profile-button"].tap()
+        let grabber = app.buttons["profile-grabber"]
+        XCTAssertTrue(grabber.waitForExistence(timeout: 5))
+        XCTAssertEqual(grabber.value as? String, "Collapsed")
+        app.buttons["profile-preferences"].tap()
+        XCTAssertTrue(app.buttons["preferences-save"].waitForExistence(timeout: 5))
+        XCTAssertEqual(grabber.value as? String, "Collapsed")
+        grabber.swipeUp()
+        for id in ["preference-bouldering", "preference-sport"] {
+            let tile = app.buttons[id]
+            if !tile.isSelected { tile.tap() }
+            XCTAssertTrue(tile.isSelected)
+        }
+        app.buttons["preferences-save"].tap()
+        XCTAssertTrue(app.buttons["profile-preferences"].waitForExistence(timeout: 5))
+        XCTAssertEqual(grabber.value as? String, "Expanded")
+        app.buttons["profile-preferences"].tap()
+        XCTAssertTrue(app.buttons["preference-sport"].isSelected)
+    }
+
     func testManagingAnAreaFromProfileUpdatesBothCards() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark")
@@ -33,6 +57,7 @@ final class ProfileCardTests: XCTestCase {
         XCTAssertTrue(app.buttons["offline-download-menu"].waitForExistence(timeout: 10))
         app.buttons["area-detail-close"].tap()
         app.buttons["map-profile-button"].tap()
+        app.buttons["profile-grabber"].tap()
 
         let downloads = app.buttons["profile-downloads"]
         XCTAssertTrue(downloads.waitForExistence(timeout: 5))
@@ -57,6 +82,12 @@ final class ProfileCardTests: XCTestCase {
         let progress = app.descendants(matching: .any)["download-progress-cuvier"].firstMatch
         XCTAssertTrue(progress.waitForExistence(timeout: 4))
         XCTAssertTrue(menu.waitForExistence(timeout: 8))
+        app.staticTexts["Cuvier"].firstMatch.swipeLeft()
+        let trash = app.buttons["remove-download-cuvier"]
+        XCTAssertTrue(trash.waitForExistence(timeout: 5))
+        trash.tap()
+        app.buttons["undo-download-removal"].tap()
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
         menu.tap()
         app.buttons["Remove"].tap()
         XCTAssertTrue(app.staticTexts["No downloads"].waitForExistence(timeout: 5))

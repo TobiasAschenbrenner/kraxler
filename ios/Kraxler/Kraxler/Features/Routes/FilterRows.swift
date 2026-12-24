@@ -50,11 +50,12 @@ struct RouteFilterRows: View {
     }
 }
 
-private struct FilterRangeRow<Value: Hashable>: View {
+struct FilterRangeRow<Value: Hashable>: View {
     let title: String
     let values: [Value]
     @Binding var minimum: Value?
     @Binding var maximum: Value?
+    var emptyLabel: String? = nil
     let label: (Value) -> String
 
     var body: some View {
@@ -71,7 +72,7 @@ private struct FilterRangeRow<Value: Hashable>: View {
     private func picker(isMinimum: Bool, selection: Binding<Value?>) -> some View {
         let name = (isMinimum ? "Minimum " : "Maximum ") + title.lowercased()
         return Picker(name, selection: selection) {
-            Text(isMinimum ? "Min" : "Max").tag(nil as Value?)
+            Text(emptyLabel ?? (isMinimum ? "Min" : "Max")).tag(nil as Value?)
             ForEach(values, id: \.self) { Text(label($0)).tag($0) }
         }
         .accessibilityLabel(name)

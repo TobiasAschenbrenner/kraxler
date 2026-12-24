@@ -34,6 +34,7 @@ struct KraxlerCard<Content: View>: View {
         return content
             .padding(.bottom, max(0, bottomInset - margin))
             .environment(\.isMapCardExpanded, isExpanded)
+            .environment(\.expandMapCard, { isExpanded = true })
             .overlay(alignment: .top) { grabber }
             .geometryGroup()
             .frame(maxWidth: .infinity)
@@ -100,6 +101,7 @@ struct KraxlerCard<Content: View>: View {
 
 extension EnvironmentValues {
     @Entry var isMapCardExpanded = true
+    @Entry var expandMapCard: () -> Void = {}
 }
 
 private struct CardScrolling: ViewModifier {

@@ -17,6 +17,7 @@ extension XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         let searchTop = app.buttons["Sheet Grabber"].firstMatch.frame.minY
         search.tap()
+        if app.buttons["map-search-clear"].exists { app.buttons["map-search-clear"].tap() }
         search.typeText("cuvier\n")
         XCTAssertTrue(app.buttons["search-area-cuvier"].waitForExistence(timeout: 8))
         app.buttons["search-area-cuvier"].tap()

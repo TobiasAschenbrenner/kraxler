@@ -3,6 +3,7 @@ import SwiftUI
 struct DownloadedAreaRow: View {
     let manifest: OfflineAreaManifest
     let store: OfflineDownloadsStore
+    let remove: () -> Void
 
     private var area: ClimbingArea { manifest.area }
     private var ready: Bool { store.isAvailableOffline(areaID: area.id) }
@@ -10,10 +11,12 @@ struct DownloadedAreaRow: View {
     var body: some View {
         let operation = store.operation(for: area.id)
         HStack(spacing: KraxlerDesign.controlSpacing) {
-            Image(systemName: ready ? "checkmark.icloud" : "exclamationmark.icloud")
-                .font(.title2)
-                .foregroundStyle(ready ? KraxlerDesign.actionColor : KraxlerDesign.warning)
-                .accessibilityLabel(ready ? "Available offline" : "Download incomplete")
+            if !ready {
+                Image(systemName: "exclamationmark.icloud")
+                    .font(.title2)
+                    .foregroundStyle(KraxlerDesign.warning)
+                    .accessibilityLabel("Download incomplete")
+            }
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(area.name)
@@ -61,7 +64,7 @@ struct DownloadedAreaRow: View {
                     Task { await store.download(area) }
                 }
                 Button("Remove", systemImage: "trash", role: .destructive) {
-                    Task { await store.remove(areaID: area.id) }
+                    remove()
                 }
             } label: {
                 Image(systemName: "ellipsis.circle")

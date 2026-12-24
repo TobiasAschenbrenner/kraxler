@@ -1,11 +1,6 @@
 import SwiftUI
 
 struct ProfileScreen: View {
-    private enum Destination: String, Identifiable {
-        case editProfile
-        var id: String { rawValue }
-    }
-
     let offlineDownloadsStore: OfflineDownloadsStore
     let apiClient: APIClient
     let store: ProfileStore
@@ -14,7 +9,8 @@ struct ProfileScreen: View {
     @Environment(AuthSession.self) private var authSession
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     @State private var signOutErrorMessage: String?
-    @State private var destination: Destination?
+    @State private var editing = false
+    @State private var preferences = ClimbingPreferences()
 
     var body: some View {
         NavigationStack {
@@ -23,15 +19,18 @@ struct ProfileScreen: View {
                     profile: store.value,
                     account: authSession.account,
                     loadFailed: store.loadFailed,
-                    edit: { destination = .editProfile },
+                    edit: { editing = true },
                     retry: { await store.load(using: apiClient) }
                 )
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
-                accountSection
+                if let accountID = authSession.account?.id {
+                    preferencesSection(accountID: accountID)
+                }
                 downloadsSection
                 appearanceSection
                 MapHandSection()
+                accountSection
                 aboutSection
             }
             .cardScrolling()
@@ -44,6 +43,13 @@ struct ProfileScreen: View {
                 CardTitleHeader(title: "Profile", identifier: "profile", closeCard: closeCard)
             }
             .tint(KraxlerDesign.accent)
+            .navigationDestination(isPresented: $editing) {
+                EditProfileScreen(
+                    profile: store.value,
+                    account: authSession.account,
+                    apiClient: apiClient
+                ) { store.value = $0 }
+            }
             .alert(
                 "Sign out failed",
                 isPresented: Binding(
@@ -56,14 +62,31 @@ struct ProfileScreen: View {
                 Text(signOutErrorMessage ?? "Please try again.")
             }
         }
-        .sheet(item: $destination) { _ in
-            EditProfileScreen(
-                profile: store.value,
-                account: authSession.account,
-                apiClient: apiClient
-            ) { store.value = $0 }
+        .onChange(of: authSession.account?.id, initial: true) { _, accountID in
+            preferences = accountID.map { ClimbingPreferences.load(for: $0) } ?? ClimbingPreferences()
         }
         .accessibilityIdentifier("profile-screen")
+    }
+
+    private func preferencesSection(accountID: String) -> some View {
+        Section("Climbing") {
+            NavigationLink {
+                ClimbingPreferencesScreen(accountID: accountID, saved: $preferences)
+            } label: {
+                Label {
+                    VStack(alignment: .leading) {
+                        Text("Climbing preferences")
+                        Text(preferences.summary)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    Image(systemName: "mountain.2").foregroundStyle(KraxlerDesign.accent)
+                }
+            }
+            .accessibilityIdentifier("profile-preferences")
+        }
+        .listRowBackground(KraxlerDesign.sectionBackground)
     }
 
     private var downloadsSection: some View {

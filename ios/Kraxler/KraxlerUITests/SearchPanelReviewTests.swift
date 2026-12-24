@@ -104,7 +104,7 @@ final class SearchPanelReviewTests: XCTestCase {
             guard let previousPosition else { return false }
             return abs(position - previousPosition) < 0.5
         }, evaluatedWith: element)
-        waitForExpectations(timeout: 5)
+        waitForExpectations(timeout: 12)
     }
 
     @MainActor

@@ -93,7 +93,8 @@ struct EditProfileScreen: View {
                 }
             }
         } label: {
-            PortraitIcon(symbol: "camera", size: 14)
+            // The camera is wider than the pencil at the same symbol point size.
+            PortraitIcon(symbol: "camera", size: 10)
         }
         .buttonStyle(.plain)
         .disabled(isSaving || isLoadingPhoto)

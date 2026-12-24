@@ -2,6 +2,38 @@ import XCTest
 
 @MainActor
 final class ProfileCardTests: XCTestCase {
+    func testPortraitControlsKeepTheirTapAreaAndOpenThePhotoMenu() {
+        continueAfterFailure = false
+        for appearance in ["light", "dark"] {
+            let app = launchApp(appearance: appearance)
+            app.buttons["map-profile-button"].tap()
+            app.buttons["profile-grabber"].tap()
+            let pencil = app.buttons["profile-edit"]
+            XCTAssertTrue(pencil.waitForExistence(timeout: 5))
+            assertCardButton(pencil)
+            let pencilCenter = pencil.frame.midX
+            capturePortrait(appearance + "-pencil")
+
+            pencil.tap()
+            let camera = app.buttons["profile-change-photo"]
+            XCTAssertTrue(camera.waitForExistence(timeout: 5))
+            capturePortrait(appearance + "-camera")
+            assertCardButton(camera)
+            XCTAssertEqual(camera.frame.midX, pencilCenter, accuracy: 1)
+
+            camera.tap()
+            XCTAssertTrue(app.buttons["Choose photo"].waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
+    private func capturePortrait(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     func testAppearanceAndVersionRemainAccessibleInExpandedProfile() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

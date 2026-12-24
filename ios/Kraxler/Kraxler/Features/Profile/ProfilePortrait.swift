@@ -9,7 +9,10 @@ struct ProfilePortrait<Control: View>: View {
         ProfileAvatar(data: data, photoURL: photoURL, size: 84)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(data == nil && photoURL == nil ? "Default profile photo" : "Profile photo")
             .overlay(alignment: .bottomTrailing) { control }
+            .accessibilityElement(children: .contain)
             .frame(maxWidth: .infinity)
     }
 }

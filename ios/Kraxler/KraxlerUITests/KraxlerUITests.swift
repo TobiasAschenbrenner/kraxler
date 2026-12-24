@@ -69,9 +69,18 @@ final class KraxlerUITests: XCTestCase {
             app.staticTexts["route-detail-discipline"].label,
             "Bouldering"
         )
+        let grabber = app.buttons["library-grabber"]
+        grabber.tap()
         XCTAssertTrue(app.staticTexts["route-detail-description"].exists)
         XCTAssertFalse(app.staticTexts["route-detail-location"].exists)
         XCTAssertEqual(app.staticTexts.matching(identifier: "Overhang").count, 1)
+        let showArea = app.buttons["route-show-area"]
+        XCTAssertTrue(showArea.waitForExistence(timeout: 6))
+        showArea.tap()
+        XCTAssertEqual(grabber.value as? String, "Collapsed")
+        XCTAssertEqual(app.staticTexts["route-detail-name"].label, "La Marie-Rose")
+        app.buttons["library-route-back"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
     }
 
     @MainActor

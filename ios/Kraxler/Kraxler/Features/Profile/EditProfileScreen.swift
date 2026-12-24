@@ -34,7 +34,7 @@ struct EditProfileScreen: View {
 
     @State private var choosingPhoto = false
     @FocusState private var editingName: Bool
-    @Environment(\.expandMapCard) private var expandCard
+    @Environment(\.mapCardActions) private var cardActions
 
     var body: some View {
         VStack(spacing: 0) {
@@ -78,7 +78,7 @@ struct EditProfileScreen: View {
         .toolbar(.hidden, for: .navigationBar)
         .photosPicker(isPresented: $choosingPhoto, selection: $selectedPhoto, matching: .images)
         .task(id: selectedPhoto) { await loadPhoto() }
-        .onChange(of: editingName) { if editingName { expandCard() } }
+        .onChange(of: editingName) { if editingName { cardActions?.expand() } }
     }
 
     private var photoMenu: some View {

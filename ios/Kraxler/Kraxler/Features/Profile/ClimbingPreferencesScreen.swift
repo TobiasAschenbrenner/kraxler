@@ -78,7 +78,7 @@ struct ClimbingPreferencesScreen: View {
         switch style {
         case .bouldering: "mountain.2.fill"
         case .sport: "figure.climbing"
-        case .trad: "carabiner"
+        case .trad: UIImage(systemName: "carabiner") == nil ? "link" : "carabiner"
         }
     }
 

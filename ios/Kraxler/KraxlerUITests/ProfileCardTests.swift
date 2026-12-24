@@ -82,9 +82,14 @@ final class ProfileCardTests: XCTestCase {
         let progress = app.descendants(matching: .any)["download-progress-cuvier"].firstMatch
         XCTAssertTrue(progress.waitForExistence(timeout: 4))
         XCTAssertTrue(menu.waitForExistence(timeout: 8))
-        app.staticTexts["Cuvier"].firstMatch.swipeLeft()
+        let handle = app.buttons["profile-grabber"]
+        handle.tap()
+        XCTAssertEqual(handle.value as? String, "Collapsed")
+        let row = app.otherElements["downloaded-area-cuvier"].firstMatch
+        row.swipeLeft()
         let trash = app.buttons["remove-download-cuvier"]
         XCTAssertTrue(trash.waitForExistence(timeout: 5))
+        XCTAssertEqual(handle.value as? String, "Collapsed")
         trash.tap()
         app.buttons["undo-download-removal"].tap()
         XCTAssertTrue(menu.waitForExistence(timeout: 5))

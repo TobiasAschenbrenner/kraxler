@@ -91,11 +91,14 @@ struct MapScreen: View {
                 ) {
                     cardContent(card)
                 }
-                .environment(\.showClimbingArea) { area in
-                    highlightedAreaID = area.id
-                    isExpanded = false
-                    camera.showArea(area, coveredHeight: mapHeight * card.heightFraction)
-                }
+                .environment(\.mapCardActions, MapCardActions(
+                    expand: { isExpanded = true },
+                    showArea: { area in
+                        highlightedAreaID = area.id
+                        isExpanded = false
+                        camera.showArea(area, coveredHeight: mapHeight * card.heightFraction)
+                    }
+                ))
                 .id(card)
                 .transition(reduceMotion ? .identity : .move(edge: .bottom))
             }

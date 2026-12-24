@@ -1,16 +1,12 @@
 import SwiftUI
 
-extension EnvironmentValues {
-    @Entry var showClimbingArea: ((ClimbingArea) -> Void)? = nil
-}
-
 struct ShowAreaButton: View {
     let area: ClimbingArea
-    @Environment(\.showClimbingArea) private var showArea
+    @Environment(\.mapCardActions) private var cardActions
 
     var body: some View {
-        if let showArea {
-            Button { showArea(area) } label: {
+        if let cardActions {
+            Button { cardActions.showArea(area) } label: {
                 Label("Show area", systemImage: "map")
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 12)

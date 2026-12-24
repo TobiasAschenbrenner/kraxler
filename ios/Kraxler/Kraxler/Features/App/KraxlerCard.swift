@@ -34,8 +34,6 @@ struct KraxlerCard<Content: View>: View {
         return content
             .padding(.bottom, max(0, bottomInset - margin))
             .environment(\.isMapCardExpanded, isExpanded)
-            .environment(\.expandMapCard, { isExpanded = true })
-            .overlay(alignment: .top) { grabber }
             .geometryGroup()
             .frame(maxWidth: .infinity)
             .frame(height: min(height, max(half, travel)) - margin, alignment: .top)
@@ -46,6 +44,7 @@ struct KraxlerCard<Content: View>: View {
             }
             .contentShape(shape)
             .gesture(CardPan(isExpanded: isExpanded, onMove: { translation = $0 }, onEnd: settle))
+            .overlay(alignment: .top) { grabber }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(identifier + "-panel")
             .padding([.horizontal, .bottom], margin)
@@ -76,7 +75,23 @@ struct KraxlerCard<Content: View>: View {
             .frame(maxWidth: .infinity)
             .frame(height: KraxlerDesign.grabberHeight)
             .contentShape(Rectangle())
-            .onTapGesture { isExpanded.toggle() }
+            // The grabber is outside the scrolling content's pan recognizer.
+            // A short swipe across its 32-point height should still work.
+            .gesture(
+                DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                    .onChanged { translation = $0.translation.height }
+                    .onEnded { value in
+                        let delta = value.translation
+                        withAnimation(motion) {
+                            translation = 0
+                            guard abs(delta.width) < max(8, abs(delta.height)) else { return }
+                            if delta.height > 12 { collapseOrDismiss() }
+                            else if delta.height < -12 { isExpanded = true }
+                            else { isExpanded.toggle() }
+                        }
+                    }
+            )
+            .accessibilityAction { isExpanded.toggle() }
             .accessibilityLabel("Sheet Grabber")
             .accessibilityIdentifier(identifier + "-grabber")
             .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
@@ -99,9 +114,14 @@ struct KraxlerCard<Content: View>: View {
     }
 }
 
+struct MapCardActions {
+    let expand: () -> Void
+    let showArea: (ClimbingArea) -> Void
+}
+
 extension EnvironmentValues {
     @Entry var isMapCardExpanded = true
-    @Entry var expandMapCard: () -> Void = {}
+    @Entry var mapCardActions: MapCardActions?
 }
 
 private struct CardScrolling: ViewModifier {

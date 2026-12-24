@@ -24,13 +24,15 @@ struct CardPan: UIGestureRecognizerRepresentable {
     }
 
     func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
-        let distance = pan.translation(in: nil).y
+        let distance = pan.location(in: nil).y - context.coordinator.startY
         switch pan.state {
         case .began, .changed:
             onMove(distance)
         case .ended:
-            let momentum = pan.velocity(in: nil).y * 0.12
-            onEnd(abs(distance) < 48 ? distance + momentum : distance)
+            // The final velocity can already be zero after a short, fast swipe.
+            let elapsed = max(0.01, CACurrentMediaTime() - context.coordinator.startTime)
+            let flick = abs(distance) >= 16 && elapsed < 0.25
+            onEnd(flick ? distance + distance / elapsed * 0.15 : distance)
         case .failed, .cancelled:
             onEnd(0)
         default:
@@ -41,8 +43,12 @@ struct CardPan: UIGestureRecognizerRepresentable {
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var expanded = false
         private var startedAtTop = true
+        private(set) var startY: CGFloat = 0
+        private(set) var startTime: TimeInterval = 0
 
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            startY = touch.location(in: nil).y
+            startTime = touch.timestamp
             startedAtTop = true
             var ancestor = touch.view
             while let view = ancestor, view !== recognizer.view {

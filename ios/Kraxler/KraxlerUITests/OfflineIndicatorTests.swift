@@ -15,6 +15,7 @@ final class OfflineIndicatorTests: XCTestCase {
             let indicator = app.descendants(matching: .any)["map-offline-indicator"].firstMatch
             XCTAssertFalse(app.staticTexts["Areas unavailable"].exists)
             XCTAssertTrue(indicator.waitForExistence(timeout: 5))
+            XCTAssertFalse(app.staticTexts["Loading areas"].exists)
             let scale = app.descendants(matching: .any)["map-scale"].firstMatch
             XCTAssertTrue(scale.exists)
             // Existence can precede the end of the glass presentation animation.

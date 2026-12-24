@@ -6,14 +6,8 @@ struct MapLoadStatusView: View {
 
     var body: some View {
         switch status {
-        case .idle, .loaded:
+        case .idle, .loading, .loaded:
             EmptyView()
-
-        case .loading:
-            statusPill {
-                ProgressView()
-                Text("Loading areas")
-            }
 
         case .failed(let message):
             statusPill {

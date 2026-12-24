@@ -55,31 +55,30 @@ private struct AreaPin: View {
     let hasNearbyRoutes: Bool
     let isSelected: Bool
 
+    private let width: CGFloat = 22.6
+    private var isFan: Bool { count > 1 || hasNearbyRoutes }
+
     var body: some View {
         ZStack {
-            if count > 1 || hasNearbyRoutes {
-                pin(.cyan).rotationEffect(.degrees(-26), anchor: .bottom)
-                pin(ice).rotationEffect(.degrees(26), anchor: .bottom)
+            if isFan {
+                pin(.cyan).offset(x: -6, y: 1)
+                pin(ice).offset(x: 6, y: 1)
             }
             pin(isSelected ? KraxlerDesign.accent : ink)
                 .overlay {
-                    if count > 1 || hasNearbyRoutes {
-                        Text("×\(count)")
-                            .font(.system(size: 12, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.65)
-                            .padding(.horizontal, 3)
-                            .offset(y: -2)
-                    } else {
-                        Image("KraxlerMark")
-                            .renderingMode(.template)
-                            .resizable()
-                            .scaledToFit()
-                            .foregroundStyle(.white)
-                            .frame(width: 16)
-                            .offset(y: -2)
+                    Group {
+                        if isFan {
+                            MarkerCount(count: count)
+                        } else {
+                            Image("KraxlerMark")
+                                .renderingMode(.template)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 14)
+                        }
                     }
+                    .foregroundStyle(.white)
+                    .offset(y: (width - symbolSize) / 2)
                 }
         }
         .animation(.snappy(duration: 0.18), value: isSelected)
@@ -87,20 +86,37 @@ private struct AreaPin: View {
 
     private func pin(_ color: Color) -> some View {
         PinShape().fill(color)
-            .overlay { PinShape().stroke(.white, lineWidth: 1.6) }
-            .frame(width: symbolSize, height: symbolSize)
+            .overlay { PinShape().stroke(.white, lineWidth: 1.4) }
+            .frame(width: width, height: symbolSize)
     }
 }
 
+/// A circular head with two tangent sides and a small rounded tip.
 private struct PinShape: Shape {
     func path(in rect: CGRect) -> Path {
-        let center = CGPoint(x: rect.midX, y: rect.midY)
+        let radius = rect.width / 2
+        let center = CGPoint(x: rect.midX, y: rect.minY + radius)
+        let tipRadius = (radius * sqrt(2) - (rect.maxY - center.y)) / (sqrt(2) - 1)
         var path = Path()
-        path.addArc(center: center, radius: rect.midX, startAngle: .degrees(180), endAngle: .zero, clockwise: false)
-        path.addQuadCurve(to: CGPoint(x: rect.midX, y: rect.maxY), control: CGPoint(x: rect.maxX, y: rect.maxY * 0.67))
-        path.addQuadCurve(to: CGPoint(x: 0, y: center.y), control: CGPoint(x: 0, y: rect.maxY * 0.67))
+        path.addArc(center: center, radius: radius,
+                    startAngle: .degrees(135), endAngle: .degrees(405), clockwise: false)
+        path.addArc(center: CGPoint(x: rect.midX, y: rect.maxY - tipRadius), radius: tipRadius,
+                    startAngle: .degrees(45), endAngle: .degrees(135), clockwise: false)
         path.closeSubpath()
         return path
+    }
+}
+
+private struct MarkerCount: View {
+    let count: Int
+
+    var body: some View {
+        Text(count > 99 ? "×99+" : "×\(count)")
+            .font(.system(size: 12, weight: .bold, design: .rounded))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.55)
+            .padding(.horizontal, 2)
     }
 }
 
@@ -117,12 +133,16 @@ private struct RouteDot: View {
             }
             Circle().fill(isSelected ? KraxlerDesign.accent : (stacked ? ink : ice))
                 .overlay { Circle().stroke(stacked ? .white : ink, lineWidth: 1.6) }
-            Text(stacked ? "×\(routes.count)" : routes[0].route.grade.value)
-                .font(.system(size: 12, weight: .bold, design: .rounded))
-                .foregroundStyle(stacked ? .white : ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.65)
-                .padding(.horizontal, 3)
+            if stacked {
+                MarkerCount(count: routes.count)
+            } else {
+                Text(routes[0].route.grade.value)
+                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .foregroundStyle(ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+                    .padding(.horizontal, 3)
+            }
         }
         .frame(width: symbolSize, height: symbolSize)
     }

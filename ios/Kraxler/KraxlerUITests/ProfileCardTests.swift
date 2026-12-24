@@ -13,7 +13,13 @@ final class ProfileCardTests: XCTestCase {
         app.buttons["profile-grabber"].tap()
         let version = app.descendants(matching: .any)["profile-version"].firstMatch
         let list = app.collectionViews.firstMatch
+        let close = app.buttons["profile-close"]
+        let originalHeader = close.frame
         list.swipeUp()
+        // The glass settles between physical pixels on a 3x display.
+        XCTAssertEqual(close.frame.midY, originalHeader.midY, accuracy: 0.5)
+        XCTAssertEqual(close.frame.midX, originalHeader.midX, accuracy: 0.5)
+        XCTAssertLessThanOrEqual(close.frame.maxY, list.frame.minY)
         XCTAssertTrue(version.waitForExistence(timeout: 5))
         XCTAssertTrue(version.isHittable)
 
@@ -42,6 +48,16 @@ final class ProfileCardTests: XCTestCase {
             if !tile.isSelected { tile.tap() }
             XCTAssertTrue(tile.isSelected)
         }
+        let trad = app.buttons["preference-trad"]
+        let selected = trad.isSelected
+        trad.tap()
+        XCTAssertNotEqual(trad.isSelected, selected)
+        trad.tap()
+        XCTAssertEqual(trad.isSelected, selected)
+        let preview = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        preview.name = "Climbing preferences"
+        preview.lifetime = .keepAlways
+        add(preview)
         app.buttons["preferences-save"].tap()
         XCTAssertTrue(app.buttons["profile-preferences"].waitForExistence(timeout: 5))
         XCTAssertEqual(grabber.value as? String, "Expanded")
@@ -90,6 +106,11 @@ final class ProfileCardTests: XCTestCase {
         let trash = app.buttons["remove-download-cuvier"]
         XCTAssertTrue(trash.waitForExistence(timeout: 5))
         XCTAssertEqual(handle.value as? String, "Collapsed")
+        XCTAssertEqual(trash.label, "Remove download")
+        let swipe = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        swipe.name = "Swipe to remove download"
+        swipe.lifetime = .keepAlways
+        add(swipe)
         trash.tap()
         app.buttons["undo-download-removal"].tap()
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
@@ -97,6 +118,10 @@ final class ProfileCardTests: XCTestCase {
         app.buttons["Remove"].tap()
         XCTAssertTrue(app.staticTexts["No downloads"].waitForExistence(timeout: 5))
         app.buttons["downloads-back"].tap()
+        XCTAssertTrue(app.buttons["profile-close"].waitForExistence(timeout: 5))
+        XCTAssertEqual(handle.value as? String, "Collapsed")
+        // The Downloads row is below the fold on a mini at half height.
+        handle.tap()
         XCTAssertTrue(downloads.waitForExistence(timeout: 5))
         XCTAssertTrue(downloads.label.contains("0"))
         app.buttons["profile-close"].tap()

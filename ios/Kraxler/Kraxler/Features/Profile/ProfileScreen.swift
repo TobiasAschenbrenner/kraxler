@@ -14,34 +14,12 @@ struct ProfileScreen: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                ProfileIdentityHeader(
-                    profile: store.value,
-                    account: authSession.account,
-                    loadFailed: store.loadFailed,
-                    edit: { editing = true },
-                    retry: { await store.load(using: apiClient) }
-                )
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-                if let accountID = authSession.account?.id {
-                    preferencesSection(accountID: accountID)
-                }
-                downloadsSection
-                appearanceSection
-                MapHandSection()
-                accountSection
-                aboutSection
+            VStack(spacing: 0) {
+                CardTitleHeader(title: "Profile", identifier: "profile", closeCard: closeCard)
+                settings.clipped()
             }
-            .cardScrolling()
-            .listSectionSpacing(.compact)
-            .contentMargins(.top, KraxlerDesign.controlSpacing, for: .scrollContent)
-            .scrollContentBackground(.hidden)
             .containerBackground(.clear, for: .navigation)
             .toolbar(.hidden, for: .navigationBar)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                CardTitleHeader(title: "Profile", identifier: "profile", closeCard: closeCard)
-            }
             .tint(KraxlerDesign.accent)
             .navigationDestination(isPresented: $editing) {
                 EditProfileScreen(
@@ -66,6 +44,32 @@ struct ProfileScreen: View {
             preferences = accountID.map { ClimbingPreferences.load(for: $0) } ?? ClimbingPreferences()
         }
         .accessibilityIdentifier("profile-screen")
+    }
+
+    private var settings: some View {
+        Form {
+            ProfileIdentityHeader(
+                profile: store.value,
+                account: authSession.account,
+                loadFailed: store.loadFailed,
+                edit: { editing = true },
+                retry: { await store.load(using: apiClient) }
+            )
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+            if let accountID = authSession.account?.id {
+                preferencesSection(accountID: accountID)
+            }
+            downloadsSection
+            appearanceSection
+            MapHandSection()
+            accountSection
+            aboutSection
+        }
+        .cardScrolling()
+        .listSectionSpacing(.compact)
+        .contentMargins(.top, KraxlerDesign.controlSpacing, for: .scrollContent)
+        .scrollContentBackground(.hidden)
     }
 
     private func preferencesSection(accountID: String) -> some View {

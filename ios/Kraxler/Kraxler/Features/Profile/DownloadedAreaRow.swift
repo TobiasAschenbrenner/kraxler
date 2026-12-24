@@ -69,11 +69,12 @@ struct DownloadedAreaRow: View {
             } label: {
                 Image(systemName: "ellipsis.circle")
                     .font(KraxlerDesign.controlIcon)
-                    .foregroundStyle(KraxlerDesign.actionColor)
+                    .foregroundStyle(.secondary)
                     .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
+            .tint(.secondary)
             .accessibilityLabel("Manage \(area.name)")
             .accessibilityIdentifier("download-actions-\(area.id)")
         }

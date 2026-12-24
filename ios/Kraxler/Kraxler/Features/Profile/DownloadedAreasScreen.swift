@@ -5,55 +5,13 @@ struct DownloadedAreasScreen: View {
     @State private var pendingRemoval: OfflineAreaManifest?
 
     var body: some View {
-        let downloads = offlineDownloadsStore.downloadedManifests.filter { $0.id != pendingRemoval?.id }
-        Group {
-            if downloads.isEmpty {
-                ContentUnavailableView(
-                    "No downloads",
-                    systemImage: "icloud.and.arrow.down",
-                    description: nil
-                )
-            } else {
-                List(downloads) { manifest in
-                    DownloadedAreaRow(manifest: manifest, store: offlineDownloadsStore) {
-                        scheduleRemoval(manifest)
-                    }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        if !offlineDownloadsStore.operation(for: manifest.id).isInProgress {
-                            Button(role: .destructive) {
-                                scheduleRemoval(manifest)
-                            } label: {
-                                Label("Remove download", systemImage: "trash")
-                            }
-                            .labelStyle(.iconOnly)
-                            .accessibilityIdentifier("remove-download-" + manifest.id)
-                        }
-                    }
-                }
-                .cardScrolling()
-                .listStyle(.plain)
-                .contentMargins(.top, 0, for: .scrollContent)
-                .scrollContentBackground(.hidden)
-            }
+        VStack(spacing: 0) {
+            header
+            downloadList.clipped()
         }
         .containerBackground(.clear, for: .navigation)
         .tint(KraxlerDesign.accent)
         .toolbar(.hidden, for: .navigationBar)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            CardHeader {
-                CardBackButton()
-                    .accessibilityIdentifier("downloads-back")
-                Spacer()
-            }
-            .overlay {
-                Text("Downloads")
-                    .font(KraxlerDesign.navigationTitle)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("downloaded-areas-screen")
-            }
-            .padding(.top, KraxlerDesign.grabberHeight)
-            .padding(.bottom, KraxlerDesign.controlSpacing)
-        }
         .safeAreaInset(edge: .bottom) {
             if let pendingRemoval {
                 HStack {
@@ -75,6 +33,58 @@ struct DownloadedAreasScreen: View {
             finishRemoval()
         }
         .onDisappear { finishRemoval() }
+    }
+
+    private var header: some View {
+        CardHeader {
+            CardBackButton()
+                .accessibilityIdentifier("downloads-back")
+            Spacer()
+        }
+        .overlay {
+            Text("Downloads")
+                .font(KraxlerDesign.navigationTitle)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("downloaded-areas-screen")
+        }
+        .padding(.top, KraxlerDesign.grabberHeight)
+        .padding(.bottom, KraxlerDesign.controlSpacing)
+    }
+
+    private var downloadList: some View {
+        let downloads = offlineDownloadsStore.downloadedManifests.filter { $0.id != pendingRemoval?.id }
+        return Group {
+            if downloads.isEmpty {
+                ContentUnavailableView(
+                    "No downloads",
+                    systemImage: "icloud.and.arrow.down",
+                    description: nil
+                )
+            } else {
+                List(downloads) { manifest in
+                    DownloadedAreaRow(manifest: manifest, store: offlineDownloadsStore) {
+                        scheduleRemoval(manifest)
+                    }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        if !offlineDownloadsStore.operation(for: manifest.id).isInProgress {
+                            Button(role: .destructive) {
+                                scheduleRemoval(manifest)
+                            } label: {
+                                Label("Remove download", systemImage: "trash")
+                            }
+                            .labelStyle(.iconOnly)
+                            .tint(.red)
+                            .accessibilityLabel("Remove download")
+                            .accessibilityIdentifier("remove-download-" + manifest.id)
+                        }
+                    }
+                }
+                .cardScrolling()
+                .listStyle(.plain)
+                .contentMargins(.top, 0, for: .scrollContent)
+                .scrollContentBackground(.hidden)
+            }
+        }
     }
 
     private func scheduleRemoval(_ manifest: OfflineAreaManifest) {

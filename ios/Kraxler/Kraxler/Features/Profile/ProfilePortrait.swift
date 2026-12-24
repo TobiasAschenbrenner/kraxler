@@ -17,10 +17,11 @@ struct ProfilePortrait<Control: View>: View {
 /// Keep the glass small and the tap target as large as other card actions.
 struct PortraitIcon: View {
     let symbol: String
+    var size: CGFloat = 16
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: 16, weight: .semibold))
+            .font(.system(size: size, weight: .semibold))
             .foregroundStyle(KraxlerDesign.actionColor)
             .frame(width: 32, height: 32)
             .glassEffect(.regular.interactive(), in: .circle)

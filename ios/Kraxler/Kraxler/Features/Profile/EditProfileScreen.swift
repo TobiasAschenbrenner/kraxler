@@ -93,7 +93,7 @@ struct EditProfileScreen: View {
                 }
             }
         } label: {
-            PortraitIcon(symbol: "camera.fill")
+            PortraitIcon(symbol: "camera", size: 14)
         }
         .buttonStyle(.plain)
         .disabled(isSaving || isLoadingPhoto)

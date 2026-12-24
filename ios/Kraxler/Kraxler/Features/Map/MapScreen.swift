@@ -219,7 +219,10 @@ struct MapScreen: View {
     private func locate() {
         switch locationAuthorization.accessAction {
         case .requestAuthorization, .requestLocation:
-            locationAuthorization.requestCurrentLocation { [camera] in camera.showLocation($0) }
+            locationAuthorization.requestCurrentLocation(mapLocation: camera.latestLocation) { location in
+                let height = isExpanded ? 0 : mapHeight * (card?.heightFraction ?? 0)
+                camera.showLocation(location, coveredHeight: height)
+            }
         case .openSettings:
             showsLocationSettingsAlert = true
         }

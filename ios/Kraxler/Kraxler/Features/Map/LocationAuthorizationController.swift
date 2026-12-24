@@ -14,6 +14,8 @@ final class LocationAuthorizationController: NSObject, CLLocationManagerDelegate
 
     private(set) var authorizationStatus: CLAuthorizationStatus
     private static let maximumLocationAge: TimeInterval = 15
+    private static let maximumMapAge: TimeInterval = 3
+    private static let maximumMapUncertainty: CLLocationAccuracy = 25
     @ObservationIgnored private var pendingFocus: ((CLLocation) -> Void)?
     @ObservationIgnored private var hasRetried = false
 
@@ -62,12 +64,22 @@ final class LocationAuthorizationController: NSObject, CLLocationManagerDelegate
         locationManager.requestWhenInUseAuthorization()
     }
 
-    func requestCurrentLocation(onLocation: @escaping (CLLocation) -> Void) {
+    func requestCurrentLocation(mapLocation: CLLocation? = nil, onLocation: @escaping (CLLocation) -> Void) {
         guard isAuthorized else {
             requestAuthorization()
             return
         }
         guard pendingFocus == nil else { return }
+
+        // A recent, precise puck fix completes the tap. Never request a second
+        // camera move, or use a precise fix after the user chose approximate.
+        if locationManager.accuracyAuthorization == .fullAccuracy,
+           let fix = mapLocation, CLLocationCoordinate2DIsValid(fix.coordinate),
+           (0...Self.maximumMapAge).contains(-fix.timestamp.timeIntervalSinceNow),
+           (0...Self.maximumMapUncertainty).contains(fix.horizontalAccuracy) {
+            onLocation(fix)
+            return
+        }
 
         pendingFocus = onLocation
         hasRetried = false

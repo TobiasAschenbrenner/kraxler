@@ -12,7 +12,17 @@ final class MapCamera {
     var scale = CompactMapScale(latitude: start.latitude, zoom: initialZoom)
     private(set) var bearing = 0
 
-    // Only the compass observes this property. Panning shouldn't redraw the pins.
+    // Read the puck provider on demand without subscribing to another stream.
+    @ObservationIgnored weak var locationProvider: MapboxMaps.LocationManager?
+
+    var latestLocation: CLLocation? {
+        guard let fix = locationProvider?.latestLocation, let accuracy = fix.horizontalAccuracy else { return nil }
+        return CLLocation(
+            coordinate: fix.coordinate, altitude: 0, horizontalAccuracy: accuracy,
+            verticalAccuracy: -1, timestamp: fix.timestamp
+        )
+    }
+
     func updateBearing(_ angle: CLLocationDirection) {
         guard angle.isFinite else { return }
         let rounded = Int(angle.truncatingRemainder(dividingBy: 360).rounded())
@@ -50,7 +60,8 @@ final class MapCamera {
             .padding(.bottom, coveredHeight)
     }
 
-    func showLocation(_ location: CLLocation) {
+    func showLocation(_ location: CLLocation, coveredHeight: CGFloat) {
         viewport = .camera(center: location.coordinate, zoom: 14)
+            .padding(.bottom, coveredHeight)
     }
 }

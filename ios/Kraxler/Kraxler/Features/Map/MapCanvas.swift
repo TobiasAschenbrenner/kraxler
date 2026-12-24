@@ -66,6 +66,7 @@ struct MapCanvas: View {
                     updateWindow(using: proxy, mapSize: geometry.size)
                     camera.scale = CompactMapScale(latitude: state.center.latitude, zoom: state.zoom)
                 }
+                .onAppear { camera.locationProvider = proxy.location }
                 .onChange(of: filters, initial: true) { _, value in
                     store.updateFilters(value)
                     updateWindow(using: proxy, mapSize: geometry.size)

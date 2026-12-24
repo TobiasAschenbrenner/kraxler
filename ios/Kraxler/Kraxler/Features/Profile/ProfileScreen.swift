@@ -31,6 +31,7 @@ struct ProfileScreen: View {
                 accountSection
                 downloadsSection
                 appearanceSection
+                MapHandSection()
                 aboutSection
             }
             .cardScrolling()

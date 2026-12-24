@@ -12,6 +12,11 @@ enum MapCard: Hashable {
         return nil
     }
 
+    var routeID: String? {
+        if case .markers(.routes(let routes)) = self, routes.count == 1 { return routes[0].id }
+        return nil
+    }
+
     var identifier: String {
         switch self {
         case .search: "map-search"

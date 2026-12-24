@@ -11,6 +11,7 @@ struct MapScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @AppStorage(MapHand.storageKey) private var hand = MapHand.right
     @State private var model: MapScreenModel
     @State private var camera = MapCamera()
     @State private var locationAuthorization = LocationAuthorizationController()
@@ -45,6 +46,7 @@ struct MapScreen: View {
                     loadsRemoteAreas: true,
                     showsLocation: locationAuthorization.isAuthorized,
                     selectedAreaID: card?.areaID,
+                    selectedRouteID: card?.routeID,
                     coveredHeight: isExpanded ? 0 : geometry.size.height * (card?.heightFraction ?? 0),
                     filters: filters,
                     selectMarker: selectMarker,
@@ -52,6 +54,7 @@ struct MapScreen: View {
                 )
 
                 MapHeader(
+                    hand: hand,
                     scale: camera.scale,
                     isOffline: climbingRepository.showsOfflineIndicator,
                     profile: profile.value,
@@ -60,7 +63,7 @@ struct MapScreen: View {
                     onProfile: { present(.profile) }
                 )
             }
-            .overlay(alignment: .bottomTrailing) {
+            .overlay(alignment: hand.alignment) {
                 if card == nil {
                     MapActions(
                         camera: camera,

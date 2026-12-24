@@ -8,6 +8,7 @@ struct MapCanvas: View {
     let loadsRemoteAreas: Bool
     let showsLocation: Bool
     let selectedAreaID: String?
+    var selectedRouteID: String? = nil
     let coveredHeight: CGFloat
     let filters: RouteFilters
     let selectMarker: (ClimbingMarker) -> Void
@@ -31,7 +32,10 @@ struct MapCanvas: View {
                 MapboxMaps.Map(viewport: $camera.viewport) {
                     ForEvery(store.markers) { marker in
                         MapViewAnnotation(coordinate: marker.coordinate) {
-                            MapMarkerButton(marker: marker, selectedAreaID: selectedAreaID, select: selectMarker)
+                            MapMarkerButton(
+                                marker: marker, selectedAreaID: selectedAreaID,
+                                selectedRouteID: selectedRouteID, select: selectMarker
+                            )
                         }
                         // We resolve collisions as groups. Mapbox must not discard
                         // interactive pins near padding, other pins or the puck.

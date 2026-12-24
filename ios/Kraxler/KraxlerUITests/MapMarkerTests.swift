@@ -10,6 +10,9 @@ final class MapMarkerTests: XCTestCase {
 
         let fan = pin("map-area-group-cuvier")
         XCTAssertTrue(fan.waitForExistence(timeout: 8))
+        let fanSize = fan.frame.width
+        XCTAssertTrue(fan.label.contains("2 climbing areas"))
+        XCTAssertEqual(fan.frame.width, 48, accuracy: 1)
         capture("Area fan")
         fan.tap()
         let area = pin("map-area-cuvier")
@@ -22,6 +25,7 @@ final class MapMarkerTests: XCTestCase {
         let stack = pin("map-route-group-dalle-marbre")
         XCTAssertTrue(stack.waitForExistence(timeout: 8))
         XCTAssertTrue(single.waitForExistence(timeout: 5))
+        XCTAssertEqual(single.frame.width, fanSize, accuracy: 1)
         XCTAssertEqual(stack.label, "3 routes")
         XCTAssertTrue(single.label.contains("6A"))
         capture("Single and stacked route dots")

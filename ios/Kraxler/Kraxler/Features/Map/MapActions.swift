@@ -47,7 +47,7 @@ struct MapActions: View {
             }
             .buttonStyle(KraxlerIconButtonStyle(foregroundStyle: .primary))
         }
-        .padding(.trailing, KraxlerDesign.pagePadding)
+        .padding(.horizontal, KraxlerDesign.pagePadding)
         .padding(.bottom, 28)
     }
 

@@ -40,6 +40,18 @@ final class MapNavigationTests: XCTestCase {
         XCTAssertTrue(compass.waitForNonExistence(timeout: 5))
     }
 
+    func testLeftHandMovesAllMapControlsTogether() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-test-authenticated", "-mapHand", "left"]
+        app.launch()
+        let profile = app.buttons["map-profile-button"]
+        XCTAssertTrue(profile.waitForExistence(timeout: 10))
+        XCTAssertLessThan(profile.frame.midX, app.frame.midX)
+        for id in ["map-search-button", "map-filter-button", "map-library-button"] {
+            XCTAssertEqual(app.buttons[id].frame.midX, profile.frame.midX, accuracy: 1)
+        }
+    }
+
     func testMapGesturesAndCardDismissal() {
         let app = launchMap()
         openCuvier(in: app)

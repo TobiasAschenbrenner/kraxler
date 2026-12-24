@@ -7,6 +7,7 @@ struct ClimbingPreferencesScreen: View {
     @State private var draft: ClimbingPreferences
     @State private var expanded: Discipline?
     @State private var saveFailed = false
+    @Environment(\.cardSections) private var sections
     @Environment(\.dismiss) private var dismiss
 
     init(accountID: String, saved: Binding<ClimbingPreferences>) {
@@ -72,7 +73,7 @@ struct ClimbingPreferencesScreen: View {
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .foregroundStyle(selected ? KraxlerDesign.selectedTileLabel : Color.primary)
-            .background(selected ? KraxlerDesign.selectedTileFill : KraxlerDesign.sectionBackground.opacity(0.66),
+            .background(selected ? KraxlerDesign.selectedTileFill : sections.control,
                         in: .rect(cornerRadius: KraxlerDesign.compactRadius))
         }
         .buttonStyle(PreferenceTileStyle())
@@ -123,7 +124,7 @@ struct ClimbingPreferencesScreen: View {
         }
         .padding(.horizontal)
         .padding(.vertical, 8)
-        .background(KraxlerDesign.sectionBackground.opacity(0.66), in: .rect(cornerRadius: KraxlerDesign.cardRadius))
+        .background(sections.control, in: .rect(cornerRadius: KraxlerDesign.cardRadius))
     }
 
     private func save() {

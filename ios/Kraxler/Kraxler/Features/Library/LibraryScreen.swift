@@ -17,6 +17,7 @@ struct LibraryScreen: View {
     let climbingRepository: ClimbingRepository
     let closeCard: () -> Void
 
+    @Environment(\.cardSections) private var sections
     @Environment(AuthSession.self) private var authSession
     @State private var selectedSection: LibrarySection = .saved
 
@@ -124,7 +125,7 @@ struct LibraryScreen: View {
                         .foregroundStyle(.primary)
                         .textCase(nil)
                 }
-                .listRowBackground(KraxlerDesign.sectionBackground)
+                .listRowBackground(sections.group)
             }
         }
         .cardScrolling()

@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ClimbingStyleChips: View {
+    @Environment(\.cardSections) private var sections
     @Binding var selection: Set<ClimbingRoute.Style>
 
     var body: some View {
@@ -22,7 +23,7 @@ struct ClimbingStyleChips: View {
                         .padding(.horizontal, 18)
                         .frame(minHeight: 46)
                         .background(
-                            selected ? KraxlerDesign.selectedChipFill : KraxlerDesign.sectionBackground.opacity(0.66),
+                            selected ? KraxlerDesign.selectedChipFill : sections.control,
                             in: Capsule()
                         )
                         .contentShape(Capsule())

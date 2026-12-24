@@ -7,6 +7,7 @@ struct EditProfileScreen: View {
     let apiClient: APIClient
     let onSave: (UserProfile) -> Void
 
+    @Environment(\.cardSections) private var sections
     @Environment(\.dismiss) private var dismiss
     @State private var displayName: String
     @State private var avatarData: Data?
@@ -56,14 +57,14 @@ struct EditProfileScreen: View {
                         .focused($editingName)
                         .accessibilityIdentifier("profile-name-field")
                 }
-                .listRowBackground(KraxlerDesign.sectionBackground)
+                .listRowBackground(sections.group)
 
                 Section("Email") {
                     Text(account?.email ?? "Not available")
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("profile-email")
                 }
-                .listRowBackground(KraxlerDesign.sectionBackground)
+                .listRowBackground(sections.group)
 
                 if let errorMessage {
                     Text(errorMessage).foregroundStyle(.red).font(.subheadline)

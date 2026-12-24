@@ -21,6 +21,7 @@ struct MapSearchSheet: View {
     let closeCard: () -> Void
     let onSelectArea: (ClimbingArea) -> Void
 
+    @Environment(\.cardSections) private var sections
     @State private var retry = 0
     @State private var selectedRoute: ClimbingRoute?
     @State private var searchState: SearchState = .idle
@@ -50,6 +51,7 @@ struct MapSearchSheet: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(.top, KraxlerDesign.grabberHeight)
+        .opacity(selectedRoute == nil ? 1 : 0)
         .accessibilityHidden(selectedRoute != nil)
         .allowsHitTesting(selectedRoute == nil)
         .overlay {
@@ -61,7 +63,7 @@ struct MapSearchSheet: View {
                     header: RouteCardHeader(origin: "search", closeCard: closeCard, onBack: { selectedRoute = nil }),
                     personalRoutesStore: personalRoutesStore
                 )
-                .background(Color(.systemBackground))
+                .background(isExpanded ? Color(.systemBackground) : .clear)
             }
         }
     }
@@ -138,6 +140,7 @@ struct MapSearchSheet: View {
                     Label("Searching downloaded areas", systemImage: "arrow.down.circle.fill")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                        .listRowBackground(sections.tint)
                         .accessibilityIdentifier("offline-search-indicator")
                 }
 
@@ -154,7 +157,7 @@ struct MapSearchSheet: View {
                             .accessibilityIdentifier("search-area-\(area.id)")
                         }
                     }
-                    .listRowBackground(Color.primary.opacity(0.05))
+                    .listRowBackground(sections.result)
                 }
 
                 if !results.routes.isEmpty {
@@ -171,7 +174,7 @@ struct MapSearchSheet: View {
                             .accessibilityIdentifier("search-route-\(route.id)")
                         }
                     }
-                    .listRowBackground(Color.primary.opacity(0.05))
+                    .listRowBackground(sections.result)
                 }
             }
             .cardScrolling()

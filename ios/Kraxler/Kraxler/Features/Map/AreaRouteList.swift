@@ -6,6 +6,7 @@ struct AreaRouteList: View {
     @Binding var filters: RouteFilters
     @Binding var compactHeader: Bool
 
+    @Environment(\.cardSections) private var sections
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -19,7 +20,7 @@ struct AreaRouteList: View {
                     }
                     .accessibilityIdentifier("route-link-\(route.id)")
                 }
-                .listRowBackground(KraxlerDesign.sectionBackground)
+                .listRowBackground(sections.group)
             }
             .cardScrolling()
             .listStyle(.insetGrouped)

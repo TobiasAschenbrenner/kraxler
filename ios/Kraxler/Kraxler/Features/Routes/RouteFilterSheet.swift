@@ -6,6 +6,7 @@ struct RouteFilterSheet: View {
     let onBack: () -> Void
     let onApply: (RouteFilters) -> Void
 
+    @Environment(\.cardSections) private var sections
     @State private var draft: RouteFilters
     @State private var retries = 0
     private let hadFilters: Bool
@@ -75,7 +76,7 @@ struct RouteFilterSheet: View {
     private func rows(@ViewBuilder content: () -> some View) -> some View {
         VStack(spacing: 0) { content() }
             .padding(.horizontal, KraxlerDesign.sectionSpacing)
-            .background(KraxlerDesign.sectionBackground.opacity(0.66), in: .rect(cornerRadius: KraxlerDesign.cardRadius))
+            .background(sections.control, in: .rect(cornerRadius: KraxlerDesign.cardRadius))
     }
 
     private var applyButton: some View {

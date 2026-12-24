@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct RouteListPlaceholder: View {
+    @Environment(\.cardSections) private var sections
     let label: LocalizedStringKey
 
     var body: some View {
@@ -21,7 +22,7 @@ struct RouteListPlaceholder: View {
             }
         }
         .padding(.horizontal, KraxlerDesign.sectionSpacing)
-        .background(.primary.opacity(0.05), in: .rect(cornerRadius: KraxlerDesign.cardRadius))
+        .background(sections.result, in: .rect(cornerRadius: KraxlerDesign.cardRadius))
         .padding(.horizontal, KraxlerDesign.pagePadding)
         .modifier(LoadingPlaceholder(label: label))
     }

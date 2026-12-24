@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DownloadedAreasScreen: View {
     let offlineDownloadsStore: OfflineDownloadsStore
+    @Environment(\.cardSections) private var sections
     @State private var pendingRemoval: OfflineAreaManifest?
 
     var body: some View {
@@ -65,6 +66,7 @@ struct DownloadedAreasScreen: View {
                     DownloadedAreaRow(manifest: manifest, store: offlineDownloadsStore) {
                         scheduleRemoval(manifest)
                     }
+                    .listRowBackground(sections.tint)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         if !offlineDownloadsStore.operation(for: manifest.id).isInProgress {
                             Button(role: .destructive) {

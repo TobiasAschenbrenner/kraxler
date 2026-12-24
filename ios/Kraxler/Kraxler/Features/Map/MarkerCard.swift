@@ -8,6 +8,8 @@ struct MarkerCard: View {
     let openArea: (ClimbingArea) -> Void
     let closeCard: () -> Void
 
+    @Environment(\.cardSections) private var sections
+
     var body: some View {
         NavigationStack {
             switch marker {
@@ -37,6 +39,7 @@ struct MarkerCard: View {
                     }
                     .accessibilityIdentifier("open-area-\(area.id)")
                 }
+                .listRowBackground(sections.tint)
                 ForEach(routes.sorted { $0.route.name.localizedStandardCompare($1.route.name) == .orderedAscending }) { entry in
                     NavigationLink(value: entry) {
                         RouteSummaryRow(
@@ -45,13 +48,16 @@ struct MarkerCard: View {
                     }
                     .accessibilityIdentifier("open-route-\(entry.id)")
                 }
+                .listRowBackground(sections.tint)
             }
             .cardScrolling()
             .listStyle(.plain)
+            .scrollContentBackground(sections.tint == nil ? .automatic : .hidden)
             .task(id: climbingRepository.connectionRevision) {
                 if !routes.isEmpty && !climbingRepository.isOffline { await personalRoutesStore.load() }
             }
         }
+        .containerBackground(sections.tint == nil ? Color(.systemBackground) : .clear, for: .navigation)
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: MapRoute.self) { detail($0, showsBack: true) }
     }

@@ -6,6 +6,7 @@ struct ProfileScreen: View {
     let store: ProfileStore
     let closeCard: () -> Void
 
+    @Environment(\.cardSections) private var sections
     @Environment(AuthSession.self) private var authSession
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     @State private var signOutErrorMessage: String?
@@ -90,7 +91,7 @@ struct ProfileScreen: View {
             }
             .accessibilityIdentifier("profile-preferences")
         }
-        .listRowBackground(KraxlerDesign.sectionBackground)
+        .listRowBackground(sections.group)
     }
 
     private var downloadsSection: some View {
@@ -114,7 +115,7 @@ struct ProfileScreen: View {
             }
             .accessibilityIdentifier("profile-downloads")
         }
-        .listRowBackground(KraxlerDesign.sectionBackground)
+        .listRowBackground(sections.group)
     }
 
     private var accountSection: some View {
@@ -134,7 +135,7 @@ struct ProfileScreen: View {
             }
             .accessibilityIdentifier("profile-sign-out")
         }
-        .listRowBackground(KraxlerDesign.sectionBackground)
+        .listRowBackground(sections.group)
     }
 
     private var appearanceSection: some View {
@@ -156,7 +157,7 @@ struct ProfileScreen: View {
             }
             .padding(.vertical, 8)
         }
-        .listRowBackground(KraxlerDesign.sectionBackground)
+        .listRowBackground(sections.group)
     }
 
     private var aboutSection: some View {
@@ -171,7 +172,7 @@ struct ProfileScreen: View {
             }
             .accessibilityIdentifier("profile-version")
         }
-        .listRowBackground(KraxlerDesign.sectionBackground)
+        .listRowBackground(sections.group)
     }
 
     private var versionText: String {

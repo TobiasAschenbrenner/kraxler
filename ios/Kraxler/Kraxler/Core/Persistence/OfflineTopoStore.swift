@@ -53,17 +53,24 @@ final class OfflineTopoStore {
                 // A refresh gets a new ID, so it cannot change the working copy.
                 let destination = imageURL(for: url, in: folder)
                 if fileManager.fileExists(atPath: destination.path) {
-                    progress(Double(index + 1) / Double(imageURLs.count))
-                    continue
+                    do {
+                        try validateImage(at: destination)
+                        progress(Double(index + 1) / Double(imageURLs.count))
+                        continue
+                    } catch StorageError.invalidImage {
+                        try fileManager.removeItem(at: destination)
+                    }
                 }
                 var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
                 request.allowsCellularAccess = allowsCellular
                 let (temporaryFile, response) = try await session.download(for: request)
                 defer { try? fileManager.removeItem(at: temporaryFile) }
                 try Task.checkCancellation()
-                guard let response = response as? HTTPURLResponse,
-                      (200..<300).contains(response.statusCode),
-                      response.url?.scheme == "https",
+                guard let response = response as? HTTPURLResponse else { throw StorageError.invalidImage }
+                guard (200..<300).contains(response.statusCode) else {
+                    throw APIClientError.httpStatus(response.statusCode)
+                }
+                guard response.url?.scheme == "https",
                       response.mimeType?.hasPrefix("image/") == true else {
                     throw StorageError.invalidImage
                 }

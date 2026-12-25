@@ -76,6 +76,7 @@ extension KraxlerTests {
         #expect(restored.operation(for: area.id) == .paused)
         #expect(restored.operation(for: second.id) == .downloading)
         await restored.cancel(second.id)
+        #expect(maps.removedAreaIDs.isEmpty)
         paths.update(isConnected: true)
         restored.networkChanged()
         #expect(maps.mobilePolicies.isEmpty)
@@ -169,6 +170,66 @@ extension KraxlerTests {
         #expect(maps.downloadedAreaIDsValue.isEmpty)
         #expect(downloads.downloadedAreas.isEmpty)
         #expect(downloads.operation(for: area.id) == .idle)
+    }
+
+    @Test
+    func transientMapFailureRetriesWithoutASecondTap() async throws {
+        let maps = OfflineMapStoreSpy()
+        maps.onDownload = { [weak maps] in
+            maps?.onDownload = nil
+            throw URLError(.networkConnectionLost)
+        }
+        let downloads = OfflineDownloadsStore(
+            climbingRepository: ClimbingRepository(apiClient: localDownloadClient(), offlineStore: try makeOfflineStore()),
+            offlineMapStore: maps
+        )
+        await downloads.download(Self.offlineArea)
+        #expect(maps.mobilePolicies == [true, true])
+        #expect(maps.removedAreaIDs.isEmpty)
+        #expect(downloads.isAvailableOffline(areaID: Self.offlineArea.id))
+        #expect(downloads.notice == nil)
+        #expect(DownloadAttempt.issue(for: APIClientError.httpStatus(503)) == nil)
+        #expect(DownloadAttempt.issue(for: APIClientError.httpStatus(404)) == .failed)
+    }
+
+    @Test
+    func resumesCompletedMapAfterRelaunchWithoutPublishingStaleRoutes() async throws {
+        let area = Self.offlineArea
+        let paths = ConnectivityMonitor()
+        paths.update(isConnected: true)
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let database = try makeOfflineStore()
+        try database.save(area: area, routes: [Self.offlineRoute])
+        let maps = OfflineMapStoreSpy()
+        let downloads = OfflineDownloadsStore(
+            climbingRepository: ClimbingRepository(
+                apiClient: makeFailingClient(), offlineStore: database, connectivity: paths
+            ), offlineMapStore: maps, defaults: defaults
+        )
+        await downloads.load()
+        let first = Task { await downloads.download(area) }
+        try await waitForDownload { downloads.queue[area.id]?.mapComplete == true }
+        paths.update(isConnected: false)
+        downloads.networkChanged()
+        await first.value
+        #expect(!downloads.isAvailableOffline(areaID: area.id))
+
+        let reopened = OfflineDownloadsStore(
+            climbingRepository: ClimbingRepository(
+                apiClient: localDownloadClient(), offlineStore: database, connectivity: paths
+            ), offlineMapStore: maps, defaults: defaults
+        )
+        await reopened.load()
+        #expect(!reopened.isAvailableOffline(areaID: area.id))
+        #expect(reopened.downloadProgress(for: area.id) == 0.8)
+        paths.update(isConnected: true)
+        reopened.networkChanged()
+        try await waitForDownload { reopened.isAvailableOffline(areaID: area.id) }
+        #expect(reopened.queue.jobs.isEmpty)
+        #expect(maps.mobilePolicies == [true])
+        #expect(try database.routes(for: area.id).isEmpty)
     }
 
     @Test

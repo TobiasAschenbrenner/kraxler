@@ -7,6 +7,7 @@ import MapboxMaps
 final class DownloadAttempt {
     let areaID: String
     private let stallLimit: Duration
+    private var lastProgress = ContinuousClock.now
     private var watchdog: Task<Void, Never>?
     private var highWater: Double
     private(set) var timedOut = false
@@ -24,8 +25,23 @@ final class DownloadAttempt {
             watchdog?.cancel()
             task = nil
         }
-        resetTimer()
+        lastProgress = .now
+        watchdog = Task { [weak self] in
+            // A style or tile pack can send thousands of progress callbacks.
+            // Move the deadline without allocating a new task for every tile.
+            while let deadline = self?.deadline {
+                do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+                guard let self, !Task.isCancelled else { return }
+                if self.deadline <= .now {
+                    self.timedOut = true
+                    self.task?.cancel()
+                    return
+                }
+            }
+        }
     }
+
+    private var deadline: ContinuousClock.Instant { lastProgress + stallLimit }
 
     func cancel() {
         watchdog?.cancel()
@@ -35,19 +51,8 @@ final class DownloadAttempt {
     func advanced(to fraction: Double) -> Bool {
         guard task?.isCancelled == false, fraction.isFinite, fraction > highWater else { return false }
         highWater = fraction
-        resetTimer()
+        lastProgress = .now
         return true
-    }
-
-    private func resetTimer() {
-        watchdog?.cancel()
-        let limit = stallLimit
-        watchdog = Task { [weak self] in
-            do { try await Task.sleep(for: limit) } catch { return }
-            guard let self, !Task.isCancelled else { return }
-            self.timedOut = true
-            self.task?.cancel()
-        }
     }
 
     static func issue(for error: Error) -> DownloadIssue? {

@@ -21,7 +21,7 @@ struct AreaTransfer: Codable, Identifiable {
 
     let area: ClimbingArea
     let stagingID: UUID
-    let started: Date
+    var started: Date?
     let keepsMap: Bool
     var status: Status = .pending
     var progress = 0.0
@@ -51,8 +51,17 @@ final class DownloadQueue {
 
     func enqueue(_ area: ClimbingArea, keepsMap: Bool) {
         jobs.removeAll { $0.id == area.id }
-        jobs.append(AreaTransfer(area: area, stagingID: UUID(), started: .now, keepsMap: keepsMap))
+        jobs.append(AreaTransfer(area: area, stagingID: UUID(), keepsMap: keepsMap))
         save()
+    }
+
+    func beginNext() -> AreaTransfer? {
+        guard let index = jobs.firstIndex(where: { $0.status == .pending }) else { return nil }
+        if jobs[index].started == nil {
+            jobs[index].started = .now
+            save()
+        }
+        return jobs[index]
     }
 
     func remove(_ id: String) {

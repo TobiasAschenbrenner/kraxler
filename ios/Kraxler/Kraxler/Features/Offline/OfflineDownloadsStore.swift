@@ -74,8 +74,8 @@ final class OfflineDownloadsStore {
     }
 
     private func publishInventory() {
-        let ready = downloadedMapAreaIDs.intersection(downloadedTopoAreaIDs).intersection(manifestsByAreaID.keys)
-        climbingRepository.updateOfflineInventory(ready)
+        let ready = manifestsByAreaID.keys.filter { isAvailableOffline(areaID: $0) }
+        climbingRepository.updateOfflineInventory(Set(ready))
     }
 
     func load() async {
@@ -101,9 +101,9 @@ final class OfflineDownloadsStore {
         guard inventoryRequest == request, !Task.isCancelled else { return }
         if let areaIDs {
             downloadedMapAreaIDs = areaIDs
-            for job in queue.jobs where isAvailableOffline(areaID: job.id) {
-                // Recover a commit that finished just before app termination.
-                if let manifest = manifest(for: job.id), manifest.refreshedAt >= job.started {
+            // Recover a commit that finished just before app termination.
+            for job in queue.jobs where areaIDs.contains(job.id) && downloadedTopoAreaIDs.contains(job.id) {
+                if let started = job.started, let manifest = manifest(for: job.id), manifest.refreshedAt >= started {
                     queue.remove(job.id)
                 }
             }
@@ -135,7 +135,10 @@ final class OfflineDownloadsStore {
     }
 
     func isAvailableOffline(areaID: String) -> Bool {
-        manifestsByAreaID[areaID] != nil
+        // An existing data-only record must not become available just
+        // because its new map finished ahead of the routes and photos.
+        queue[areaID]?.keepsMap != false
+            && manifestsByAreaID[areaID] != nil
             && downloadedMapAreaIDs.contains(areaID)
             && downloadedTopoAreaIDs.contains(areaID)
     }
@@ -186,8 +189,11 @@ final class OfflineDownloadsStore {
             active.cancel()
             await active.task?.value
         }
+        defer { removing.remove(id) }
+        // Never clear map caches for a queued request that hasn't run.
+        guard job.started != nil else { return }
+        if case .failed = job.status { return }
         await discard(job)
-        removing.remove(id)
     }
 
     private func show(_ issue: DownloadIssue, for id: String) {
@@ -227,8 +233,7 @@ final class OfflineDownloadsStore {
 // Serialize map loads. Mapbox shares a style pack across all areas.
 private extension OfflineDownloadsStore {
     func startNext() {
-        guard restoredInventory, active == nil, canTransfer,
-              let job = queue.jobs.first(where: { $0.status == .pending }) else { return }
+        guard restoredInventory, active == nil, canTransfer, let job = queue.beginNext() else { return }
         let attempt = DownloadAttempt(job: job, stallLimit: stallLimit)
         active = attempt
         attempt.start {
@@ -280,6 +285,7 @@ private extension OfflineDownloadsStore {
             inventoryRequest = nil
             downloadedMapAreaIDs.insert(job.id)
             queue.markMapComplete(job.id)
+            progress(0.8)
         }
         try Task.checkCancellation()
         return try await climbingRepository.download(

@@ -108,6 +108,19 @@ struct OfflineTopoStoreTests {
         #expect(reopened.containsImages(for: [Self.route], downloadID: saved))
     }
 
+    @Test
+    func corruptedStagedImageIsReplacedBeforeFinishing() async throws {
+        let fixture = try makeFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.directory) }
+        let id = UUID()
+        _ = try await fixture.images.prepareDownload(routes: [Self.route], stagingID: id)
+        let file = try #require(fixture.images.localURL(for: Self.imageURL, downloadID: id.uuidString))
+        try Data().write(to: file)
+        _ = try await fixture.images.prepareDownload(routes: [Self.route], stagingID: id)
+        #expect(TopoProtocol.responses.imageRequestCount == 2)
+        #expect(try !Data(contentsOf: file).isEmpty)
+    }
+
     private func makeFixture() throws -> Fixture {
         let directory = FileManager.default.temporaryDirectory.appending(path: "topo-test-\(UUID().uuidString)")
         let config = URLSessionConfiguration.ephemeral

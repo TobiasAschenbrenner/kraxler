@@ -6,6 +6,7 @@ struct MapHeader: View {
     let isOffline: Bool
     let profile: UserProfile?
     let showsProfile: Bool
+    var profileOpacity: Double = 1
     let onProfile: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
@@ -50,6 +51,9 @@ struct MapHeader: View {
             )
         }
         .buttonStyle(KraxlerIconButtonStyle(foregroundStyle: .primary))
+        .opacity(profileOpacity)
+        .allowsHitTesting(profileOpacity > 0)
+        .accessibilityHidden(profileOpacity == 0)
         .accessibilityLabel("Profile")
         .accessibilityIdentifier("map-profile-button")
     }

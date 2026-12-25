@@ -65,30 +65,28 @@ struct MapScreen: View {
                     scale: camera.scale,
                     isOffline: climbingRepository.showsOfflineIndicator,
                     profile: profile.value,
-                    showsProfile: layout.interactive && card != .profile,
+                    showsProfile: card != .profile,
+                    profileOpacity: layout.buttonOpacity,
                     onProfile: { present(.profile) }
                 )
             }
             .overlay(alignment: hand.alignment) {
-                if layout.interactive {
-                    MapActions(
-                        camera: camera,
-                        card: card,
-                        hand: hand,
-                        availableHeight: layout.availableHeight,
-                        locationAccess: locationAuthorization.accessAction,
-                        hasFilters: !filters.isEmpty,
-                        onSearch: { present(.search) },
-                        onFilters: { present(.filters) },
-                        onLibrary: { present(.library) },
-                        onLocate: { locate(animated: !reduceMotion) }
-                    )
-                    .offset(y: -layout.bottom)
-                    .opacity(layout.buttonOpacity)
-                    .allowsHitTesting(layout.buttonOpacity > 0)
-                    .accessibilityHidden(layout.buttonOpacity == 0)
-                    .transition(.opacity)
-                }
+                MapActions(
+                    camera: camera,
+                    card: card,
+                    hand: hand,
+                    availableHeight: layout.availableHeight,
+                    locationAccess: locationAuthorization.accessAction,
+                    hasFilters: !filters.isEmpty,
+                    onSearch: { present(.search) },
+                    onFilters: { present(.filters) },
+                    onLibrary: { present(.library) },
+                    onLocate: { locate(animated: !reduceMotion) }
+                )
+                .offset(y: -layout.bottom)
+                .opacity(layout.buttonOpacity)
+                .allowsHitTesting(layout.buttonOpacity > 0)
+                .accessibilityHidden(layout.buttonOpacity == 0)
             }
             .allowsHitTesting(layout.interactive)
             .accessibilityHidden(!layout.interactive)

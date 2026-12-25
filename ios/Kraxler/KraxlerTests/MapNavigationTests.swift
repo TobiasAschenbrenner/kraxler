@@ -40,6 +40,14 @@ struct MapNavigationTests {
             #expect(layout(card, drag: 40).bottom == resting.bottom - 40)
             #expect(layout(card, drag: -100).buttonOpacity == 0)
             #expect(!layout(card, expanded: true).interactive)
+            #expect(layout(card, expanded: true).buttonOpacity == 0)
+            for distance: CGFloat in [0, 25, 50, 75, 100] {
+                let up = layout(card, drag: -distance)
+                let down = layout(card, expanded: true, drag: resting.mapHeight - resting.halfHeight - distance)
+                #expect(down.buttonOpacity == up.buttonOpacity)
+                #expect(down.bottom == up.bottom)
+                #expect(!down.interactive)
+            }
         }
         let closed = layout(nil, expanded: true)
         #expect(closed.interactive && closed.bottom == 28 && closed.buttonOpacity == 1)

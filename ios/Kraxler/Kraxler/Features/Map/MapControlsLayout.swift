@@ -15,10 +15,14 @@ struct MapControlsLayout {
         halfHeight = mapHeight * (card?.heightFraction ?? 0)
         interactive = card == nil || !expanded
 
-        let overlap = card == nil ? 0 : max(0, halfHeight - drag)
-        bottom = max(28, overlap - bottomInset + 14)
+        // Match the panel's live top edge in either direction. Stop moving
+        // the stack once it's invisible so a short swipe can ease it back in.
+        let restingHeight = expanded ? mapHeight : halfHeight
+        let overlap = card == nil ? 0 : max(0, restingHeight - drag)
+        let fadeDistance: CGFloat = 100
+        let covered = min(overlap, halfHeight + fadeDistance)
+        bottom = max(28, covered - bottomInset + 14)
         availableHeight = height - bottom
-        // Fade the buttons during the first 100 points of an upward drag.
-        buttonOpacity = max(0, 1 - max(0, overlap - halfHeight) / 100)
+        buttonOpacity = max(0, 1 - max(0, overlap - halfHeight) / fadeDistance)
     }
 }

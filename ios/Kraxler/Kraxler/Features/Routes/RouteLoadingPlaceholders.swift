@@ -21,6 +21,7 @@ struct RouteListPlaceholder: View {
                 .padding(.vertical, KraxlerDesign.sectionSpacing)
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, KraxlerDesign.sectionSpacing)
         .background(sections.result, in: .rect(cornerRadius: KraxlerDesign.cardRadius))
         .padding(.horizontal, KraxlerDesign.pagePadding)
@@ -51,11 +52,12 @@ private struct LoadingPlaceholder: ViewModifier {
             .foregroundStyle(.secondary)
             .redacted(reason: .placeholder)
             .phaseAnimator(reduceMotion ? [1.0] : [1.0, 0.65]) { view, opacity in
-                view.opacity(opacity)
+                // Pulse the tint without animating the initial list layout.
+                view.transaction { $0.animation = nil }.opacity(opacity)
             } animation: { _ in
                 .easeInOut(duration: 0.9)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
             .clipped()
             .allowsHitTesting(false)
             .accessibilityElement(children: .ignore)

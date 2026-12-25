@@ -109,7 +109,7 @@ struct MapScreen: View {
                     translation: $cardDrag,
                     onDismiss: closeCard
                 ) {
-                    cardContent(card).id(card)
+                    cardContent(card).id(card).transition(.identity)
                 }
                 .environment(\.mapCardActions, MapCardActions(
                     expand: { isExpanded = true },
@@ -221,7 +221,10 @@ struct MapScreen: View {
 
     private func present(_ destination: MapCard) {
         guard destination != card else { return }
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) {
+        // Animate the sheet entering the map. A pin switch replaces only its
+        // contents, so the two navigation stacks never animate over each other.
+        let opening = card == nil
+        withAnimation(opening && !reduceMotion ? .easeOut(duration: 0.28) : nil) {
             isExpanded = false
             cardDrag = 0
             highlightedAreaID = nil

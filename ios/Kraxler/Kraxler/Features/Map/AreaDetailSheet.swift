@@ -1,13 +1,6 @@
 import SwiftUI
 
 struct AreaDetailSheet: View {
-    private enum RouteState {
-        case loading
-        case loaded([ClimbingRoute])
-        case failed(String)
-        case notAvailableOffline
-    }
-
     let area: ClimbingArea
     let climbingRepository: ClimbingRepository
     let personalRoutesStore: PersonalRoutesStore?
@@ -16,7 +9,7 @@ struct AreaDetailSheet: View {
     @Binding var filters: RouteFilters
     let closeCard: () -> Void
 
-    @State private var routeState: RouteState = .loading
+    @State private var routeLoader = AreaRouteLoader()
     @State private var showsFilters = false
     @State private var compactHeader = false
 
@@ -33,11 +26,11 @@ struct AreaDetailSheet: View {
                 if !climbingRepository.isOffline { await personalRoutesStore?.load() }
             }
             .onChange(of: filters) { compactHeader = false }
-            .onChange(of: loadedRoutes?.count) { compactHeader = false }
+            .onChange(of: routeLoader.routes?.count) { compactHeader = false }
     }
 
     private var navigationContent: some View {
-        let matches = loadedRoutes.map { routes in
+        let matches = routeLoader.routes.map { routes in
             filters.isEmpty ? routes : routes.filter { $0.matches(filters) }
         }
         return NavigationStack {
@@ -85,7 +78,7 @@ struct AreaDetailSheet: View {
     @ViewBuilder
     private func header(routes: [ClimbingRoute]?) -> some View {
         AreaSummaryHeader(
-            area: area, routes: routes, totalCount: filters.isEmpty ? nil : loadedRoutes?.count,
+            area: area, routes: routes, totalCount: filters.isEmpty ? nil : routeLoader.routes?.count,
             compact: compactHeader, closeCard: closeCard
         )
 
@@ -109,23 +102,16 @@ struct AreaDetailSheet: View {
     }
 
     private var filterPreview: RouteFilterPreview {
-        switch routeState {
+        switch routeLoader.state {
         case .loading: .loading
         case .loaded(let routes): .routes(routes)
         case .failed, .notAvailableOffline: .unavailable
         }
     }
 
-    private var loadedRoutes: [ClimbingRoute]? {
-        guard case .loaded(let routes) = routeState else {
-            return nil
-        }
-        return routes
-    }
-
     @ViewBuilder
     private func routeContent(routes: [ClimbingRoute]) -> some View {
-        switch routeState {
+        switch routeLoader.state {
         case .loading:
             RouteListPlaceholder(label: "Loading routes…")
 
@@ -139,12 +125,12 @@ struct AreaDetailSheet: View {
         case .notAvailableOffline:
             ContentUnavailableView("Not available offline", systemImage: "wifi.slash")
 
-        case .failed(let message):
+        case .failed:
             VStack(spacing: 18) {
                 ContentUnavailableView {
                     Label("Routes unavailable", systemImage: "wifi.exclamationmark")
                 } description: {
-                    Text(message)
+                    Text("The routes for \(area.name) could not be loaded.")
                 } actions: {
                     Button("Try again") { Task { await loadRoutes() } }
                 }
@@ -153,21 +139,9 @@ struct AreaDetailSheet: View {
     }
 
     private func loadRoutes() async {
-        routeState = .loading
-        do {
-            // Keep the full set so the preview, applied list and Clear use
-            // the same data, even if the connection drops while filtering.
-            let response = try await climbingRepository.routes(for: area.id)
-            guard !Task.isCancelled else { return }
-            routeState = .loaded(response.value)
-        } catch is CancellationError {
-            return
-        } catch ClimbingRepositoryError.notAvailableOffline {
-            guard !Task.isCancelled else { return }
-            routeState = .notAvailableOffline
-        } catch {
-            guard !Task.isCancelled else { return }
-            routeState = .failed("The routes for \(area.name) could not be loaded.")
+        // Filtering and its preview both need the full set, including offline.
+        await routeLoader.load(areaID: area.id, isOffline: climbingRepository.isOffline) {
+            try await climbingRepository.routes(for: area.id).value
         }
     }
 }

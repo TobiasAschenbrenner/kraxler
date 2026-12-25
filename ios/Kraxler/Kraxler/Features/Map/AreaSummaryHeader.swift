@@ -23,8 +23,8 @@ struct AreaSummaryHeader: View {
                     .accessibilityIdentifier("area-detail-close")
             }
 
-            if let routes {
-                HStack(spacing: 13) {
+            HStack(spacing: 13) {
+                if let routes {
                     metadataItem(countLabel(routes.count), systemImage: "square.stack.3d.up")
                         .layoutPriority(1)
                     if let gradeRange = gradeRange(for: routes) {
@@ -33,12 +33,15 @@ struct AreaSummaryHeader: View {
                     if let discipline = dominantDiscipline(in: routes) {
                         metadataItem(discipline, systemImage: "figure.climbing")
                     }
+                } else {
+                    // Reserve the same Dynamic Type line while the count loads.
+                    metadataItem(countLabel(0), systemImage: "square.stack.3d.up").hidden()
                 }
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.78)
             }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.78)
         }
         .padding(.horizontal, KraxlerDesign.pagePadding)
         .padding(.bottom, compact ? 10 : 16)

@@ -66,6 +66,7 @@ struct MarkerCard: View {
         RouteDetailScreen(
             routeID: entry.id,
             climbingRepository: climbingRepository,
+            initialRoute: entry.route,
             areaName: areas.first { $0.id == entry.climbingAreaId }?.name,
             climbingAreaID: entry.climbingAreaId,
             area: areas.first { $0.id == entry.climbingAreaId },

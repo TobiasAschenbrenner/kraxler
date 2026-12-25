@@ -58,6 +58,37 @@ final class MapMarkerTests: XCTestCase {
         capture("Single route card")
     }
 
+    func testSwitchingAreaPinsKeepsTheCardInPlaceAndReplacesRoutes() {
+        let app = focusOnCuvier(arguments: ["-ui-test-markers"])
+        let pins = app.descendants(matching: .any)
+        let fan = pins["map-area-group-cuvier"].firstMatch
+        XCTAssertTrue(fan.waitForExistence(timeout: 8))
+        fan.tap()
+        let cuvier = pins["map-area-cuvier"].firstMatch
+        let neighbor = pins["map-area-neighbor"].firstMatch
+        XCTAssertTrue(cuvier.waitForExistence(timeout: 5))
+        XCTAssertTrue(neighbor.waitForExistence(timeout: 5))
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.40))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -100)),
+                    withVelocity: .slow, thenHoldForDuration: 0.4)
+
+        let title = app.staticTexts["area-detail-name"]
+        let route = app.buttons["route-link-marie-rose"]
+        cuvier.tap()
+        XCTAssertTrue(route.waitForExistence(timeout: 5))
+        let top = title.frame.minY
+        neighbor.tap()
+        XCTAssertTrue(app.staticTexts["No routes yet"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(route.exists)
+        XCTAssertEqual(title.label, "neighbor")
+        XCTAssertEqual(title.frame.minY, top, accuracy: 1)
+        cuvier.tap()
+        XCTAssertTrue(route.waitForExistence(timeout: 5))
+        XCTAssertEqual(title.label, "Cuvier")
+        XCTAssertEqual(title.frame.minY, top, accuracy: 1)
+        XCTAssertFalse(app.staticTexts["No routes yet"].exists)
+    }
+
     func testPinRemainsVisibleNearTheLeftEdge() {
         let app = focusOnCuvier(arguments: [])
         let pin = app.descendants(matching: .any)["map-area-cuvier"].firstMatch

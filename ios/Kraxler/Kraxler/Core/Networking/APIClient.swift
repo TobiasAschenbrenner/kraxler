@@ -88,7 +88,8 @@ nonisolated struct APIClient: Sendable {
 
     func routes(
         for areaID: String,
-        filters: RouteFilters = RouteFilters()
+        filters: RouteFilters = RouteFilters(),
+        allowsCellular: Bool = true
     ) async throws -> [ClimbingRoute] {
         var components = URLComponents(
             url: baseURL.appending(path: "api/v1/areas/\(areaID)/routes"),
@@ -100,7 +101,7 @@ nonisolated struct APIClient: Sendable {
             throw APIClientError.invalidURL
         }
 
-        let response: ListResponse<ClimbingRoute> = try await get(url)
+        let response: ListResponse<ClimbingRoute> = try await get(url, allowsCellular: allowsCellular)
         return response.data
     }
 
@@ -176,8 +177,11 @@ nonisolated struct APIClient: Sendable {
         return response.data
     }
 
-    private func get<Response: Decodable & Sendable>(_ url: URL) async throws -> Response {
+    private func get<Response: Decodable & Sendable>(
+        _ url: URL, allowsCellular: Bool = true
+    ) async throws -> Response {
         var request = URLRequest(url: url)
+        request.allowsCellularAccess = allowsCellular
         request.httpMethod = "GET"
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 

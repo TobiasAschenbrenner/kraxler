@@ -7,6 +7,7 @@ protocol OfflineMapStore: AnyObject {
 
     func downloadMap(
         for area: ClimbingArea,
+        allowsCellular: Bool,
         progress: @escaping @MainActor @Sendable (Double) -> Void
     ) async throws
 
@@ -26,7 +27,6 @@ final class MapboxOfflineMapStore: OfflineMapStore {
 
     private let offlineManager: OfflineManager
     private let tileStore: TileStore
-    private var activeDownloads: [String: Cancelable] = [:]
 
     init(
         offlineManager: OfflineManager = OfflineManager(),
@@ -46,15 +46,16 @@ final class MapboxOfflineMapStore: OfflineMapStore {
 
     func downloadMap(
         for area: ClimbingArea,
+        allowsCellular: Bool,
         progress: @escaping @MainActor @Sendable (Double) -> Void
     ) async throws {
-        try await loadStylePack(for: area.id) { styleProgress in
+        try await loadStylePack() { styleProgress in
             progress(styleProgress * Self.styleProgressShare)
         }
 
         try Task.checkCancellation()
 
-        try await loadTileRegion(for: area) { tileProgress in
+        try await loadTileRegion(for: area, allowsCellular: allowsCellular) { tileProgress in
             progress(
                 Self.styleProgressShare
                     + tileProgress * (1 - Self.styleProgressShare)
@@ -85,7 +86,6 @@ final class MapboxOfflineMapStore: OfflineMapStore {
     }
 
     private func loadStylePack(
-        for areaID: String,
         progress: @escaping @MainActor @Sendable (Double) -> Void
     ) async throws {
         guard let options = StylePackLoadOptions(
@@ -95,11 +95,8 @@ final class MapboxOfflineMapStore: OfflineMapStore {
             throw MapboxOfflineMapStoreError.invalidStylePackOptions
         }
 
-        let downloadID = "style-\(areaID)"
-        defer { activeDownloads[downloadID] = nil }
-
-        try await withCheckedThrowingContinuation { continuation in
-            activeDownloads[downloadID] = offlineManager.loadStylePack(
+        try await MapLoad().run { completion in
+            offlineManager.loadStylePack(
                 for: .standard,
                 loadOptions: options
             ) { update in
@@ -111,13 +108,14 @@ final class MapboxOfflineMapStore: OfflineMapStore {
                     progress(fraction)
                 }
             } completion: { result in
-                continuation.resume(with: result.map { _ in () })
+                completion(result.map { _ in () })
             }
         }
     }
 
     private func loadTileRegion(
         for area: ClimbingArea,
+        allowsCellular: Bool,
         progress: @escaping @MainActor @Sendable (Double) -> Void
     ) async throws {
         let descriptor = offlineManager.createTilesetDescriptor(
@@ -139,16 +137,14 @@ final class MapboxOfflineMapStore: OfflineMapStore {
             geometry: geometry,
             descriptors: [descriptor],
             metadata: ["areaID": area.id],
-            acceptExpired: false
+            acceptExpired: false,
+            networkRestriction: allowsCellular ? .none : .disallowExpensive
         ) else {
             throw MapboxOfflineMapStoreError.invalidTileRegionOptions
         }
 
-        let downloadID = "tiles-\(area.id)"
-        defer { activeDownloads[downloadID] = nil }
-
-        try await withCheckedThrowingContinuation { continuation in
-            activeDownloads[downloadID] = tileStore.loadTileRegion(
+        try await MapLoad().run { completion in
+            tileStore.loadTileRegion(
                 forId: Self.tileRegionID(for: area.id),
                 loadOptions: options
             ) { update in
@@ -160,7 +156,13 @@ final class MapboxOfflineMapStore: OfflineMapStore {
                     progress(fraction)
                 }
             } completion: { result in
-                continuation.resume(with: result.map { _ in () })
+                completion(result.flatMap { region in
+                    guard region.requiredResourceCount > 0,
+                          region.completedResourceCount == region.requiredResourceCount else {
+                        return .failure(TileRegionError.partialLoad("Incomplete offline region"))
+                    }
+                    return .success(())
+                })
             }
         }
     }
@@ -192,5 +194,27 @@ final class MapboxOfflineMapStore: OfflineMapStore {
             return 0
         }
         return min(max(Double(completed) / Double(required), 0), 1)
+    }
+}
+
+/// A cancellation can arrive after a retry has started. Keep each SDK
+/// handle local to the task that owns it, even for the same area.
+@MainActor
+private final class MapLoad {
+    private var handle: Cancelable?
+
+    func run<Failure: Error>(
+        _ start: (@escaping @Sendable (Result<Void, Failure>) -> Void) -> Cancelable
+    ) async throws {
+        defer { handle = nil }
+        try await withTaskCancellationHandler {
+            try Task.checkCancellation()
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                handle = start { result in continuation.resume(with: result) }
+            }
+            try Task.checkCancellation()
+        } onCancel: {
+            Task { @MainActor in self.handle?.cancel() }
+        }
     }
 }

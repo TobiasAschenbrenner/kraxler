@@ -25,6 +25,8 @@ final class OfflineTopoStore {
 
     func prepareDownload(
         routes: [ClimbingRoute],
+        stagingID: UUID? = nil,
+        allowsCellular: Bool = true,
         progress: (Double) -> Void = { _ in }
     ) async throws -> String? {
         let imageURLs = Set(routes.flatMap { $0.topos ?? [] }.map(\.imageUrl))
@@ -36,7 +38,7 @@ final class OfflineTopoStore {
         values.isExcludedFromBackup = true
         var root = directory
         try root.setResourceValues(values)
-        let downloadID = UUID().uuidString
+        let downloadID = (stagingID ?? UUID()).uuidString
         let folder = try folder(for: downloadID)
         try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
         protectedDownloadIDs.insert(downloadID)
@@ -47,7 +49,15 @@ final class OfflineTopoStore {
                 guard url.scheme == "https", url.user == nil, url.password == nil else {
                     throw StorageError.invalidImage
                 }
-                let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+                // Only validated files are moved into this transfer's folder.
+                // A refresh gets a new ID, so it cannot change the working copy.
+                let destination = imageURL(for: url, in: folder)
+                if fileManager.fileExists(atPath: destination.path) {
+                    progress(Double(index + 1) / Double(imageURLs.count))
+                    continue
+                }
+                var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+                request.allowsCellularAccess = allowsCellular
                 let (temporaryFile, response) = try await session.download(for: request)
                 defer { try? fileManager.removeItem(at: temporaryFile) }
                 try Task.checkCancellation()
@@ -58,14 +68,18 @@ final class OfflineTopoStore {
                     throw StorageError.invalidImage
                 }
                 try validateImage(at: temporaryFile)
-                try fileManager.moveItem(at: temporaryFile, to: imageURL(for: url, in: folder))
+                try fileManager.moveItem(at: temporaryFile, to: destination)
                 progress(Double(index + 1) / Double(imageURLs.count))
             }
             return downloadID
         } catch {
-            try? remove(downloadID: downloadID)
+            if stagingID == nil { try? remove(downloadID: downloadID) }
             throw error
         }
+    }
+
+    func protectStagingFolders(_ ids: [UUID]) {
+        protectedDownloadIDs.formUnion(ids.map(\.uuidString))
     }
 
     func finishDownload(_ downloadID: String?) {

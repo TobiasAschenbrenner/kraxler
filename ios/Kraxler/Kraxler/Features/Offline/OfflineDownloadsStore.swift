@@ -109,7 +109,7 @@ final class OfflineDownloadsStore {
         let hadMapBeforeDownload = downloadedMapAreaIDs.contains(area.id)
 
         do {
-            try await offlineMapStore.downloadMap(for: area) { [weak self] progress in
+            try await offlineMapStore.downloadMap(for: area, allowsCellular: true) { [weak self] progress in
                 self?.downloadProgressByAreaID[area.id] = progress * 0.8
             }
 

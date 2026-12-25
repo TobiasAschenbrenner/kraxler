@@ -27,6 +27,7 @@ final class ClimbingRepository {
     private let topoStore: OfflineTopoStore
 
     var isOffline: Bool { connectivity?.isOffline ?? false }
+    var usesMobileData: Bool { connectivity?.usesMobileData ?? false }
     var networkRevision: Int { connectivity?.revision ?? 0 }
     var connectionRevision: Int { networkRevision &+ inventoryRevision }
     private var inventoryRevision = 0
@@ -192,28 +193,46 @@ final class ClimbingRepository {
     @discardableResult
     func download(
         _ area: ClimbingArea,
+        stagingID: UUID? = nil,
+        allowsCellular: Bool = true,
         imageProgress: (Double) -> Void = { _ in }
     ) async throws -> OfflineAreaManifest {
         guard let offlineStore else {
             throw ClimbingRepositoryError.offlineStoreUnavailable
         }
 
-        let routes = try await apiClient.routes(for: area.id)
-        let downloadID = try await topoStore.prepareDownload(routes: routes, progress: imageProgress)
+        let routes = try await apiClient.routes(for: area.id, allowsCellular: allowsCellular)
+        try Task.checkCancellation()
+        let downloadID = try await topoStore.prepareDownload(
+            routes: routes, stagingID: stagingID, allowsCellular: allowsCellular, progress: imageProgress
+        )
         do {
             try Task.checkCancellation()
             try offlineStore.save(area: area, routes: routes, topoDownloadID: downloadID)
         } catch {
-            if let downloadID { try? topoStore.remove(downloadID: downloadID) }
+            if stagingID == nil, let downloadID { try? topoStore.remove(downloadID: downloadID) }
             throw error
         }
-        topoStore.finishDownload(downloadID)
+        topoStore.finishDownload(downloadID ?? stagingID?.uuidString)
         topoStore.pruneDownloads(retaining: Set(try offlineStore.manifests().compactMap(\.topoDownloadID)))
 
         guard let manifest = try offlineStore.manifest(for: area.id) else {
             throw ClimbingRepositoryError.downloadedContentUnavailable
         }
         return manifest
+    }
+
+    func protectDownloads(_ ids: [UUID]) {
+        topoStore.protectStagingFolders(ids)
+    }
+
+    func discardStagingFolder(_ id: UUID) {
+        topoStore.finishDownload(id.uuidString)
+        // The app can quit between committing SwiftData and retiring a job.
+        // Never discard a folder that is now part of a published download.
+        guard let manifests = try? offlineStore?.manifests(),
+              !manifests.contains(where: { $0.topoDownloadID == id.uuidString }) else { return }
+        try? topoStore.remove(downloadID: id.uuidString)
     }
 
     func removeDownload(for areaID: String) throws {

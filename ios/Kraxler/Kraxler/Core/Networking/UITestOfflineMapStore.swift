@@ -11,6 +11,7 @@ final class UITestOfflineMapStore: OfflineMapStore {
 
     func downloadMap(
         for area: ClimbingArea,
+        allowsCellular: Bool,
         progress: @escaping @MainActor @Sendable (Double) -> Void
     ) async throws {
         progress(0.5)

@@ -8,6 +8,7 @@ final class ConnectivityMonitor {
     typealias Delay = @MainActor (Duration) async throws -> Void
 
     private(set) var isOffline = false
+    private(set) var usesMobileData = false
     private(set) var showsOfflineIndicator = false
     private(set) var revision = 0
 
@@ -25,15 +26,17 @@ final class ConnectivityMonitor {
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
             let isConnected = path.status == .satisfied
+            let mobile = path.usesInterfaceType(.cellular)
             Task { @MainActor [weak self] in
-                self?.update(isConnected: isConnected)
+                self?.update(isConnected: isConnected, usesMobileData: mobile)
             }
         }
         self.monitor = monitor
         monitor.start(queue: DispatchQueue(label: "kraxler.connectivity"))
     }
 
-    func update(isConnected: Bool) {
+    func update(isConnected: Bool, usesMobileData: Bool = false) {
+        self.usesMobileData = isConnected && usesMobileData
         // A new usable path also retries requests interrupted by a network handover.
         revision += 1
         guard isOffline == isConnected else { return }

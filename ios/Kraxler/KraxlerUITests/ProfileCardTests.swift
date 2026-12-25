@@ -26,8 +26,11 @@ final class ProfileCardTests: XCTestCase {
                 capturePortrait(appearance + "-" + height + "-camera")
             }
 
+            let cameraCenter = camera.frame.midY
             camera.tap()
             XCTAssertTrue(app.buttons["Choose photo"].waitForExistence(timeout: 5))
+            XCTAssertGreaterThan(app.buttons["Choose photo"].frame.minY, cameraCenter + 16)
+            capturePortrait(appearance + "-camera-menu")
             app.terminate()
         }
     }
@@ -51,6 +54,7 @@ final class ProfileCardTests: XCTestCase {
         let version = app.descendants(matching: .any)["profile-version"].firstMatch
         let list = app.collectionViews.firstMatch
         let close = app.buttons["profile-close"]
+        waitForStablePosition(of: close)
         let originalHeader = close.frame
         list.swipeUp()
         // The glass settles between physical pixels on a 3x display.
@@ -68,6 +72,54 @@ final class ProfileCardTests: XCTestCase {
             choice.tap()
             XCTAssertTrue(choice.isSelected)
         }
+    }
+
+    func testMenuPositionsAndReturnToScrolledDownloads() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark", extra: ["-ui-test-download-menu-list"])
+        app.buttons["map-profile-button"].tap()
+        app.buttons["profile-grabber"].tap()
+        app.buttons["profile-downloads"].tap()
+
+        var firstGap: CGFloat?
+        func inspect(_ index: Int, above: Bool) {
+            let trigger = app.buttons["download-actions-sample-\(index)"]
+            XCTAssertTrue(trigger.waitForExistence(timeout: 5))
+            waitForStablePosition(of: trigger)
+            let center = trigger.frame.midY
+            trigger.tap()
+            let update = app.buttons["Update"]
+            let remove = app.buttons["Remove"]
+            XCTAssertTrue(update.waitForExistence(timeout: 5))
+            capturePortrait("Menu at row \(index)")
+            XCTAssertLessThan(update.frame.midY, remove.frame.midY)
+            // The accessibility frame omits the native menu's padding.
+            // Compare the distances to the nearest actions on both sides.
+            let gap = above ? center - remove.frame.maxY : update.frame.minY - center
+            XCTAssertGreaterThan(gap, 12)
+            if let firstGap {
+                XCTAssertEqual(gap, firstGap, accuracy: 1)
+            } else {
+                firstGap = gap
+            }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+            XCTAssertTrue(update.waitForNonExistence(timeout: 4))
+        }
+
+        inspect(1, above: false)
+        inspect(4, above: false)
+        app.collectionViews.firstMatch.swipeUp()
+        inspect(14, above: true)
+        let last = app.buttons["open-download-sample-14"]
+        let original = last.frame.minY
+        last.tap()
+        let back = app.buttons["area-downloads-back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        capturePortrait("Long downloaded area title")
+        back.tap()
+        XCTAssertTrue(last.waitForExistence(timeout: 5))
+        waitForStablePosition(of: last)
+        XCTAssertEqual(last.frame.minY, original, accuracy: 1)
     }
 
     func testPreferencesKeepCardHeightAndAllowMultipleStyles() {
@@ -150,6 +202,8 @@ final class ProfileCardTests: XCTestCase {
         XCTAssertEqual(app.buttons["profile-grabber"].value as? String, "Expanded")
 
         menu.tap()
+        XCTAssertTrue(app.buttons["Update"].waitForExistence(timeout: 5))
+        capturePortrait("Downloads menu")
         app.buttons["Update"].tap()
         let progress = app.descendants(matching: .any)["download-progress-cuvier"].firstMatch
         XCTAssertTrue(progress.waitForExistence(timeout: 4))

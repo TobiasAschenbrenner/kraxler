@@ -2,6 +2,19 @@ import XCTest
 
 extension XCTestCase {
     @MainActor
+    func waitForStablePosition(of element: XCUIElement) {
+        var previousPosition: CGFloat?
+        expectation(for: NSPredicate { _, _ in
+            guard element.exists else { return false }
+            let position = element.frame.minY
+            defer { previousPosition = position }
+            guard let previousPosition else { return false }
+            return abs(position - previousPosition) < 0.5
+        }, evaluatedWith: element)
+        waitForExpectations(timeout: 12)
+    }
+
+    @MainActor
     func assertCardButton(
         _ button: XCUIElement,
         file: StaticString = #filePath,

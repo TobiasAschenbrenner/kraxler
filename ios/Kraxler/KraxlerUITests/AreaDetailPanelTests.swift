@@ -117,7 +117,11 @@ final class AreaDetailPanelTests: XCTestCase {
         XCTAssertEqual(menu.value as? String, "Available offline")
         XCTAssertFalse(app.staticTexts["Available offline"].exists)
         capture("Area downloaded")
+        let cloudCenter = menu.frame.midY
         menu.tap()
+        XCTAssertTrue(app.buttons["Update download"].waitForExistence(timeout: 5))
+        XCTAssertLessThan(app.buttons["Remove download"].frame.maxY, cloudCenter - 28)
+        capture("Area menu")
         app.buttons["Update download"].tap()
         XCTAssertTrue(ring.waitForExistence(timeout: 4))
         XCTAssertTrue(menu.waitForExistence(timeout: 8))
@@ -246,19 +250,6 @@ final class AreaDetailPanelTests: XCTestCase {
             XCTAssertTrue(app.buttons["map-search-button"].isHittable)
             app.terminate()
         }
-    }
-
-    @MainActor
-    private func waitForStablePosition(of element: XCUIElement) {
-        var previousPosition: CGFloat?
-        expectation(for: NSPredicate { _, _ in
-            guard element.exists else { return false }
-            let position = element.frame.minY
-            defer { previousPosition = position }
-            guard let previousPosition else { return false }
-            return abs(position - previousPosition) < 0.5
-        }, evaluatedWith: element)
-        waitForExpectations(timeout: 12)
     }
 
     @MainActor

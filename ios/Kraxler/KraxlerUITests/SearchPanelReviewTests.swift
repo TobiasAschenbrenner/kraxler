@@ -95,19 +95,6 @@ final class SearchPanelReviewTests: XCTestCase {
     }
 
     @MainActor
-    private func waitForStablePosition(of element: XCUIElement) {
-        var previousPosition: CGFloat?
-        expectation(for: NSPredicate { _, _ in
-            guard element.exists else { return false }
-            let position = element.frame.minY
-            defer { previousPosition = position }
-            guard let previousPosition else { return false }
-            return abs(position - previousPosition) < 0.5
-        }, evaluatedWith: element)
-        waitForExpectations(timeout: 12)
-    }
-
-    @MainActor
     private func drag(_ handle: XCUIElement, by distance: CGFloat) {
         let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)))

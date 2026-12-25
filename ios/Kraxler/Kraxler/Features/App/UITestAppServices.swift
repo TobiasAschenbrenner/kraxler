@@ -13,12 +13,13 @@ extension AppServices {
             : nil
         let session = AuthSession(client: .uiTest(account: account))
         let directory = FileManager.default.temporaryDirectory.appending(path: "ui-test-topos-\(UUID().uuidString)")
+        let container = makeContainer(inMemory: true)
         return AppServices(
             authSession: session,
             apiClient: .uiTestCapture { try await session.idTokenIfAvailable() },
-            modelContainer: makeContainer(inMemory: true),
+            modelContainer: container,
             offlineTopoStore: OfflineTopoStore(directory: directory, session: APIClient.uiTestCaptureSession()),
-            offlineMapStore: UITestOfflineMapStore()
+            offlineMapStore: UITestOfflineMapStore(database: OfflineClimbingStore(modelContainer: container))
         )
     }
 

@@ -7,6 +7,24 @@ import Foundation
 final class UITestOfflineMapStore: OfflineMapStore {
     private var ids: Set<String> = ProcessInfo.processInfo.arguments.contains("-ui-test-offline") ? ["cuvier"] : []
 
+    init(database: OfflineClimbingStore) {
+        guard ProcessInfo.processInfo.arguments.contains("-ui-test-download-menu-list") else { return }
+        do {
+            for number in 1...14 {
+                let area = ClimbingArea(
+                    id: "sample-\(number)",
+                    name: number == 14 ? "Schäferwand am südlichen Schlosshang" : "Area \(number)",
+                    type: .climbingArea,
+                    location: GeoJSONPoint(type: "Point", coordinates: [2.64, 48.45])
+                )
+                try database.save(area: area, routes: [])
+                ids.insert(area.id)
+            }
+        } catch {
+            assertionFailure("Cannot prepare the downloads list: \(error)")
+        }
+    }
+
     func downloadedAreaIDs() async throws -> Set<String> { ids }
 
     func downloadMap(

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DownloadedAreasScreen: View {
     let offlineDownloadsStore: OfflineDownloadsStore
+    @Binding var selectedArea: ClimbingArea?
     @Environment(\.cardSections) private var sections
     @State private var pendingRemoval: OfflineAreaManifest?
 
@@ -63,9 +64,12 @@ struct DownloadedAreasScreen: View {
                 )
             } else {
                 List(downloads) { manifest in
-                    DownloadedAreaRow(manifest: manifest, store: offlineDownloadsStore) {
-                        scheduleRemoval(manifest)
-                    }
+                    DownloadedAreaRow(
+                        manifest: manifest,
+                        store: offlineDownloadsStore,
+                        open: { selectedArea = manifest.area },
+                        remove: { scheduleRemoval(manifest) }
+                    )
                     .listRowBackground(sections.tint)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         if !offlineDownloadsStore.operation(for: manifest.id).isInProgress {

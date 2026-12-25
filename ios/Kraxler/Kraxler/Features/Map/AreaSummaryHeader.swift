@@ -7,15 +7,24 @@ struct AreaSummaryHeader: View {
 
     let compact: Bool
     let closeCard: () -> Void
+    let onBack: (() -> Void)?
+    @ScaledMetric(relativeTo: .title2) private var nestedTitleSize: CGFloat = 24
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 3 : 7) {
+        VStack(alignment: .leading, spacing: compact ? 6 : 14) {
             HStack(alignment: .top, spacing: KraxlerDesign.controlSpacing) {
+                if let onBack {
+                    CardBackButton(action: onBack)
+                        .accessibilityLabel("Back to Downloads")
+                        .accessibilityIdentifier("area-downloads-back")
+                }
                 Text(area.name)
-                    .font(compact ? .title2.bold() : KraxlerDesign.cardTitle)
+                    .font(compact ? .title2.bold() : titleFont)
+                    .multilineTextAlignment(onBack == nil ? .leading : .center)
                     .lineLimit(compact ? 1 : 2)
                     .minimumScaleFactor(0.82)
-                    .frame(maxWidth: .infinity, minHeight: KraxlerDesign.controlSize, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: KraxlerDesign.controlSize,
+                           alignment: onBack == nil ? .leading : .center)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("area-detail-name")
                 CardCloseButton(action: closeCard)
@@ -45,6 +54,10 @@ struct AreaSummaryHeader: View {
         }
         .padding(.horizontal, KraxlerDesign.pagePadding)
         .padding(.bottom, compact ? 10 : 16)
+    }
+
+    private var titleFont: Font {
+        onBack == nil ? KraxlerDesign.cardTitle : .system(size: nestedTitleSize, weight: .bold)
     }
 
     private func countLabel(_ count: Int) -> String {

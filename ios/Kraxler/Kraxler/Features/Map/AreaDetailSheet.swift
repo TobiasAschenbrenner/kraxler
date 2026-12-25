@@ -8,6 +8,7 @@ struct AreaDetailSheet: View {
 
     @Binding var filters: RouteFilters
     let closeCard: () -> Void
+    var onBack: (() -> Void)?
 
     @State private var routeLoader = AreaRouteLoader()
     @State private var showsFilters = false
@@ -33,53 +34,50 @@ struct AreaDetailSheet: View {
         let matches = routeLoader.routes.map { routes in
             filters.isEmpty ? routes : routes.filter { $0.matches(filters) }
         }
-        return NavigationStack {
-            VStack(spacing: 0) {
-                header(routes: matches)
-                if let offlineDownloadsStore {
-                    OfflineDownloadWarning(areaID: area.id, store: offlineDownloadsStore)
-                }
-                routeContent(routes: matches ?? [])
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+        return VStack(spacing: 0) {
+            header(routes: matches)
+            if let offlineDownloadsStore {
+                OfflineDownloadWarning(areaID: area.id, store: offlineDownloadsStore)
             }
-            .padding(.top, KraxlerDesign.grabberHeight)
-            .fadeBehindCardActions()
-            .overlay(alignment: .bottomTrailing) {
-                AreaActionPill(
-                    area: area, downloads: offlineDownloadsStore,
-                    filterCount: filters.activeTags.count, showFilters: { showsFilters = true }
-                )
-            }
-            .containerBackground(.clear, for: .navigation)
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(isPresented: $showsFilters) {
-                RouteFilterSheet(
-                    filters: filters, preview: filterPreview, retry: loadRoutes,
-                    onBack: { showsFilters = false }
-                ) { filters = $0 }
-            }
-            .navigationDestination(for: ClimbingRoute.self) { route in
-                RouteDetailScreen(
-                    routeID: route.id,
-                    climbingRepository: climbingRepository,
-                    initialRoute: route,
-                    areaName: area.name,
-                    climbingAreaID: area.type == .climbingArea ? area.id : nil,
-                    area: area,
-                    header: RouteCardHeader(origin: "area", closeCard: closeCard),
-                    personalRoutesStore: personalRoutesStore
-                )
-                .toolbar(.hidden, for: .navigationBar)
-            }
+            routeContent(routes: matches ?? [])
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .padding(.top, KraxlerDesign.grabberHeight)
+        .fadeBehindCardActions()
+        .overlay(alignment: .bottomTrailing) {
+            AreaActionPill(
+                area: area, downloads: offlineDownloadsStore,
+                filterCount: filters.activeTags.count, showFilters: { showsFilters = true }
+            )
         }
         .containerBackground(.clear, for: .navigation)
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationDestination(isPresented: $showsFilters) {
+            RouteFilterSheet(
+                filters: filters, preview: filterPreview, retry: loadRoutes,
+                onBack: { showsFilters = false }
+            ) { filters = $0 }
+        }
+        .navigationDestination(for: ClimbingRoute.self) { route in
+            RouteDetailScreen(
+                routeID: route.id,
+                climbingRepository: climbingRepository,
+                initialRoute: route,
+                areaName: area.name,
+                climbingAreaID: area.type == .climbingArea ? area.id : nil,
+                area: area,
+                header: RouteCardHeader(origin: "area", closeCard: closeCard),
+                personalRoutesStore: personalRoutesStore
+            )
+            .toolbar(.hidden, for: .navigationBar)
+        }
     }
 
     @ViewBuilder
     private func header(routes: [ClimbingRoute]?) -> some View {
         AreaSummaryHeader(
             area: area, routes: routes, totalCount: filters.isEmpty ? nil : routeLoader.routes?.count,
-            compact: compactHeader, closeCard: closeCard
+            compact: compactHeader, closeCard: closeCard, onBack: onBack
         )
 
         if !filters.isEmpty {

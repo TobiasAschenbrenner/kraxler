@@ -130,6 +130,17 @@ final class ProfileCardTests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
 
+        let open = app.buttons["open-download-cuvier"]
+        let back = app.buttons["area-downloads-back"]
+        open.tap()
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["profile-grabber"].value as? String, "Expanded")
+        XCTAssertTrue(app.buttons["route-link-marie-rose"].waitForExistence(timeout: 5))
+        assertCardButton(back)
+        back.tap()
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["profile-grabber"].value as? String, "Expanded")
+
         menu.tap()
         app.buttons["Update"].tap()
         let progress = app.descendants(matching: .any)["download-progress-cuvier"].firstMatch
@@ -137,6 +148,13 @@ final class ProfileCardTests: XCTestCase {
         XCTAssertTrue(menu.waitForExistence(timeout: 8))
         let handle = app.buttons["profile-grabber"]
         handle.tap()
+        XCTAssertEqual(handle.value as? String, "Collapsed")
+        open.tap()
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        XCTAssertEqual(handle.value as? String, "Collapsed")
+        handle.tap()
+        back.tap()
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
         XCTAssertEqual(handle.value as? String, "Collapsed")
         let row = app.otherElements["downloaded-area-cuvier"].firstMatch
         row.swipeLeft()
@@ -162,6 +180,7 @@ final class ProfileCardTests: XCTestCase {
         XCTAssertTrue(downloads.waitForExistence(timeout: 5))
         XCTAssertTrue(downloads.label.contains("0"))
         app.buttons["profile-close"].tap()
+        XCTAssertTrue(handle.waitForNonExistence(timeout: 5))
         _ = openCuvierFromSearch(in: app)
         XCTAssertTrue(app.buttons["offline-download-button"].waitForExistence(timeout: 5))
     }

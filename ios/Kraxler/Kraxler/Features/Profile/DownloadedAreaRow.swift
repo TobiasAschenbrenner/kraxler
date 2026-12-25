@@ -3,6 +3,7 @@ import SwiftUI
 struct DownloadedAreaRow: View {
     let manifest: OfflineAreaManifest
     let store: OfflineDownloadsStore
+    let open: () -> Void
     let remove: () -> Void
 
     private var area: ClimbingArea { manifest.area }
@@ -18,20 +19,26 @@ struct DownloadedAreaRow: View {
                     .accessibilityLabel("Download incomplete")
             }
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(area.name)
-                    .font(.headline)
-                Text(summary)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                if case .failed(let message) = operation {
-                    Text(message)
+            Button(action: open) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(area.name)
+                        .font(.headline)
+                    Text(summary)
                         .font(.caption)
-                        .foregroundStyle(KraxlerDesign.warning)
+                        .foregroundStyle(.secondary)
+
+                    if case .failed(let message) = operation {
+                        Text(message)
+                            .font(.caption)
+                            .foregroundStyle(KraxlerDesign.warning)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .buttonStyle(.plain)
+            .disabled(!ready || operation == .removing)
+            .accessibilityIdentifier("open-download-\(area.id)")
 
             controls(for: operation)
                 .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)

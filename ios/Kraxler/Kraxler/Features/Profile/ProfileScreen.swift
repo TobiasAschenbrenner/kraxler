@@ -1,10 +1,11 @@
 import SwiftUI
 
-struct ProfileScreen: View {
+struct ProfileScreen<Downloads: View>: View {
     let offlineDownloadsStore: OfflineDownloadsStore
     let apiClient: APIClient
     let store: ProfileStore
     let closeCard: () -> Void
+    @ViewBuilder let downloads: () -> Downloads
 
     @Environment(\.cardSections) private var sections
     @Environment(AuthSession.self) private var authSession
@@ -97,9 +98,7 @@ struct ProfileScreen: View {
     private var downloadsSection: some View {
         Section("Offline") {
             NavigationLink {
-                DownloadedAreasScreen(
-                    offlineDownloadsStore: offlineDownloadsStore
-                )
+                downloads()
             } label: {
                 HStack {
                     KraxlerSettingsLabel(

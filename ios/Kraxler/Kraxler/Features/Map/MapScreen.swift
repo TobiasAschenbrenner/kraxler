@@ -22,6 +22,8 @@ struct MapScreen: View {
     @State private var isExpanded = false
     @State private var cardDrag: CGFloat = 0
     @State private var highlightedAreaID: String?
+    @State private var downloadedArea: ClimbingArea?
+    @State private var downloadsWasExpanded = false
     @State private var mapHeight: CGFloat = 0
     @State private var searchQuery = ""
     @State private var filters = RouteFilters()
@@ -52,7 +54,7 @@ struct MapScreen: View {
                     connectionRevision: climbingRepository.connectionRevision,
                     loadsRemoteAreas: true,
                     showsLocation: locationAuthorization.isAuthorized,
-                    selectedAreaID: highlightedAreaID ?? card?.areaID,
+                    selectedAreaID: highlightedAreaID ?? downloadedArea?.id ?? card?.areaID,
                     selectedRouteID: card?.routeID,
                     hand: hand,
                     filters: filters,
@@ -71,22 +73,27 @@ struct MapScreen: View {
                 )
             }
             .overlay(alignment: hand.alignment) {
-                MapActions(
-                    camera: camera,
-                    card: card,
-                    hand: hand,
-                    availableHeight: layout.availableHeight,
-                    locationAccess: locationAuthorization.accessAction,
-                    hasFilters: !filters.isEmpty,
-                    onSearch: { present(.search) },
-                    onFilters: { present(.filters) },
-                    onLibrary: { present(.library) },
-                    onLocate: { locate(animated: !reduceMotion) }
-                )
-                .offset(y: -layout.bottom)
-                .opacity(layout.buttonOpacity)
-                .allowsHitTesting(layout.buttonOpacity > 0)
-                .accessibilityHidden(layout.buttonOpacity == 0)
+                // Recreate the controls as soon as the return drag begins.
+                // A fully covered glass stack must not capture map touches.
+                if layout.interactive || cardDrag > 0 {
+                    MapActions(
+                        camera: camera,
+                        card: downloadedArea.map(MapCard.area) ?? card,
+                        hand: hand,
+                        availableHeight: layout.availableHeight,
+                        locationAccess: locationAuthorization.accessAction,
+                        hasFilters: !filters.isEmpty,
+                        onSearch: { present(.search) },
+                        onFilters: { present(.filters) },
+                        onLibrary: { present(.library) },
+                        onLocate: { locate(animated: !reduceMotion) }
+                    )
+                    .offset(y: -layout.bottom)
+                    .opacity(layout.buttonOpacity)
+                    .allowsHitTesting(layout.buttonOpacity > 0)
+                    .accessibilityHidden(layout.buttonOpacity == 0)
+                    .transition(.opacity)
+                }
             }
             .allowsHitTesting(layout.interactive)
             .accessibilityHidden(!layout.interactive)
@@ -126,6 +133,19 @@ struct MapScreen: View {
         .tint(KraxlerDesign.accent)
         .task { await profile.load(using: apiClient) }
         .task(id: climbingRepository.networkRevision) { await offlineDownloadsStore.load() }
+        .onChange(of: downloadedArea) { _, area in
+            guard card == .profile else { return }
+            highlightedAreaID = nil
+            if let area {
+                downloadsWasExpanded = isExpanded
+                camera.recenter(
+                    on: area.location.coordinate, coveredHeight: mapHeight * MapCard.profile.heightFraction,
+                    animated: !reduceMotion
+                )
+            } else {
+                isExpanded = downloadsWasExpanded
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             locationAuthorization.refreshAuthorizationStatus()
@@ -169,14 +189,8 @@ struct MapScreen: View {
                 present(.area(area))
             }
         case .area(let area):
-            AreaDetailSheet(
-                area: area,
-                climbingRepository: climbingRepository,
-                personalRoutesStore: personalRoutesStore,
-                offlineDownloadsStore: offlineDownloadsStore,
-                filters: $filters,
-                closeCard: closeCard
-            )
+            NavigationStack { areaDetail(area) }
+                .containerBackground(.clear, for: .navigation)
         case .markers(let marker):
             MarkerCard(
                 marker: marker,
@@ -198,8 +212,21 @@ struct MapScreen: View {
                 apiClient: apiClient,
                 store: profile,
                 closeCard: closeCard
-            )
+            ) {
+                DownloadedAreasScreen(offlineDownloadsStore: offlineDownloadsStore, selectedArea: $downloadedArea)
+                    .navigationDestination(item: $downloadedArea) { area in
+                        areaDetail(area, onBack: { downloadedArea = nil })
+                    }
+            }
         }
+    }
+
+    private func areaDetail(_ area: ClimbingArea, onBack: (() -> Void)? = nil) -> some View {
+        AreaDetailSheet(
+            area: area, climbingRepository: climbingRepository,
+            personalRoutesStore: personalRoutesStore, offlineDownloadsStore: offlineDownloadsStore,
+            filters: $filters, closeCard: closeCard, onBack: onBack
+        )
     }
 
     private func selectMarker(_ marker: ClimbingMarker) {
@@ -225,6 +252,7 @@ struct MapScreen: View {
             isExpanded = false
             cardDrag = 0
             highlightedAreaID = nil
+            downloadedArea = nil
             model.markerStore.showsFilterPreview = destination == .filters
             card = destination
         }
@@ -235,6 +263,7 @@ struct MapScreen: View {
         let exit = current.dismissal(mapHeight: mapHeight, expanded: isExpanded, drag: cardDrag)
         withAnimation(reduceMotion ? nil : .easeOut(duration: exit.duration)) {
             highlightedAreaID = nil
+            downloadedArea = nil
             model.markerStore.showsFilterPreview = false
             // Keep the outgoing panel at its current height. present resets it.
             card = nil

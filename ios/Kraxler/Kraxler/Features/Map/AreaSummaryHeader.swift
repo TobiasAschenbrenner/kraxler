@@ -40,7 +40,15 @@ struct AreaSummaryHeader: View {
                 metadata
                     .opacity(useSummaryLine ? 0 : 1)
                     .accessibilityHidden(useSummaryLine)
-                if useSummaryLine, let issue { warning(issue) }
+                if compact || width < warningWidth {
+                    // Reserve the longest warning at this text size before it
+                    // appears. Wrapped text must not shift a scrolled route.
+                    Text(DownloadIssue.mobileDisabled.rawValue)
+                        .font(.footnote.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .hidden()
+                    if let issue { warning(issue) }
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, KraxlerDesign.pagePadding)

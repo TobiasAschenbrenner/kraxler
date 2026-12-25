@@ -17,6 +17,9 @@ final class UITestOfflineMapStore: OfflineMapStore {
         if ProcessInfo.processInfo.arguments.contains("-ui-test-storage-full") {
             throw CocoaError(.fileWriteOutOfSpace)
         }
+        if ProcessInfo.processInfo.arguments.contains("-ui-test-download-failed") {
+            throw URLError(.badServerResponse)
+        }
         progress(0.5)
         if ProcessInfo.processInfo.arguments.contains("-ui-test-slow-map") {
             try await Task.sleep(for: .seconds(90))

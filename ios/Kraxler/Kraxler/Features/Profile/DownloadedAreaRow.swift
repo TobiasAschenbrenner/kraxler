@@ -1,37 +1,23 @@
 import SwiftUI
 
 struct DownloadedAreaRow: View {
-    let manifest: OfflineAreaManifest
+    let area: ClimbingArea
     let store: OfflineDownloadsStore
     let open: () -> Void
     let remove: () -> Void
 
-    private var area: ClimbingArea { manifest.area }
     private var ready: Bool { store.isAvailableOffline(areaID: area.id) }
+    private var progress: Double { store.downloadProgress(for: area.id) ?? 0 }
 
     var body: some View {
         let operation = store.operation(for: area.id)
         HStack(spacing: KraxlerDesign.controlSpacing) {
-            if !ready {
-                Image(systemName: "exclamationmark.icloud")
-                    .font(.title2)
-                    .foregroundStyle(KraxlerDesign.warning)
-                    .accessibilityLabel("Download incomplete")
-            }
-
             Button(action: open) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(area.name)
-                        .font(.headline)
-                    Text(summary)
+                    Text(area.name).font(.headline)
+                    detail(for: operation)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-
-                    if case .failed(let message) = operation {
-                        Text(message)
-                            .font(.caption)
-                            .foregroundStyle(KraxlerDesign.warning)
-                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -41,40 +27,49 @@ struct DownloadedAreaRow: View {
             .accessibilityIdentifier("open-download-\(area.id)")
 
             controls(for: operation)
-                .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)
+                .frame(minWidth: KraxlerDesign.controlSize, minHeight: KraxlerDesign.controlSize)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("downloaded-area-\(area.id)")
     }
 
-    private var summary: String {
-        let count = manifest.routeCount
-        let routes = count == 1 ? "1 route" : "\(count) routes"
-        let date = manifest.refreshedAt.formatted(date: .abbreviated, time: .omitted)
-        return "\(routes) · Updated \(date)"
+    @ViewBuilder
+    private func detail(for operation: OfflineDownloadsStore.Operation) -> some View {
+        switch operation {
+        case .downloading, .paused:
+            let label = operation == .paused ? "Paused" : "Downloading"
+            Text("\(label) · \(progress.formatted(.percent.precision(.fractionLength(0))))")
+                .monospacedDigit()
+        case .failed(let reason):
+            Text(reason).foregroundStyle(KraxlerDesign.downloadError)
+        case .idle, .removing:
+            if let manifest = store.manifest(for: area.id), ready {
+                let count = manifest.routeCount
+                let routes = count == 1 ? "1 route" : "\(count) routes"
+                let date = manifest.refreshedAt.formatted(date: .abbreviated, time: .omitted)
+                Text("\(routes) · Updated \(date)")
+            } else {
+                Text("Download incomplete")
+            }
+        }
     }
 
     @ViewBuilder
     private func controls(for operation: OfflineDownloadsStore.Operation) -> some View {
         switch operation {
         case .downloading:
-            ProgressView(value: store.downloadProgress(for: area.id) ?? 0)
-                .progressViewStyle(DownloadRing())
-                .accessibilityLabel("Updating \(area.name)")
+            DownloadProgressButton(area: area, store: store)
                 .accessibilityIdentifier("download-progress-\(area.id)")
-        case .paused:
-            Button("Resume") { Task { await store.download(area) } }
         case .removing:
-            ProgressView()
-                .accessibilityLabel("Removing \(area.name)")
+            ProgressView().accessibilityLabel("Removing \(area.name)")
+        case .paused:
+            actionButton("Resume", id: "resume")
+        case .failed where store.hasTransfer(area.id):
+            actionButton("Retry", id: "retry")
         case .idle, .failed:
             Menu {
-                Button(ready ? "Update" : "Complete download", systemImage: "arrow.clockwise") {
-                    Task { await store.download(area) }
-                }
-                Button("Remove", systemImage: "trash", role: .destructive) {
-                    remove()
-                }
+                Button(ready ? "Update" : "Complete download", systemImage: "arrow.clockwise", action: request)
+                Button("Remove", systemImage: "trash", role: .destructive, action: remove)
             } label: {
                 Image(systemName: "ellipsis.circle")
                     .font(KraxlerDesign.controlIcon)
@@ -82,10 +77,26 @@ struct DownloadedAreaRow: View {
                     .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)
                     .contentShape(Rectangle())
             }
+            .menuOrder(.fixed)
             .buttonStyle(.borderless)
             .tint(.secondary)
             .accessibilityLabel("Manage \(area.name)")
             .accessibilityIdentifier("download-actions-\(area.id)")
         }
+    }
+
+    private func actionButton(_ title: String, id: String) -> some View {
+        Button(title, action: request)
+            .buttonStyle(.borderless)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(KraxlerDesign.actionColor)
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("download-\(id)-\(area.id)")
+    }
+
+    private func request() {
+        // Keep cellular policy feedback in the area header, even on Retry.
+        if store.mobileBlocked { open() }
+        Task { await store.download(area) }
     }
 }

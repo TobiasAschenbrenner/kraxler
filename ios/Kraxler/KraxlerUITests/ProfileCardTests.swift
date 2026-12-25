@@ -115,6 +115,9 @@ final class ProfileCardTests: XCTestCase {
         let downloads = app.buttons["profile-downloads"]
         XCTAssertTrue(downloads.waitForExistence(timeout: 5))
         XCTAssertTrue(downloads.label.contains("1"))
+        let mobile = app.switches["profile-mobile-downloads"]
+        XCTAssertTrue(mobile.exists)
+        XCTAssertGreaterThan(mobile.frame.midY, downloads.frame.midY)
         assertCardButton(app.buttons["profile-edit"])
         let name = app.staticTexts["profile-name"]
         XCTAssertEqual(name.frame.midX, app.frame.midX, accuracy: 2)
@@ -137,6 +140,11 @@ final class ProfileCardTests: XCTestCase {
         XCTAssertEqual(app.buttons["profile-grabber"].value as? String, "Expanded")
         XCTAssertTrue(app.buttons["route-link-marie-rose"].waitForExistence(timeout: 5))
         assertCardButton(back)
+        app.buttons["route-link-marie-rose"].tap()
+        let routeBack = app.buttons["area-route-back"]
+        XCTAssertTrue(routeBack.waitForExistence(timeout: 5))
+        routeBack.tap()
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
         back.tap()
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["profile-grabber"].value as? String, "Expanded")

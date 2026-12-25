@@ -3,6 +3,8 @@ import SwiftUI
 enum KraxlerDesign {
     static let accent = Color(red: 0.08, green: 0.68, blue: 0.94)
     static let warning = Color.red
+    static let downloadWarning = adaptive(light: 0x944303, dark: 0xFFC378)
+    static let downloadError = adaptive(light: 0xAB1E24, dark: 0xFF9E98)
     static let filterIcon = "slider.horizontal.3"
     static let filterFill = adaptive(light: 0x007AAA, dark: 0x65CDFB)
     static let filterLabel = adaptive(light: 0xFFFFFF, dark: 0x02263A)

@@ -24,8 +24,13 @@ extension AppServices {
 
     func startOfflineScenarioIfRequested() async -> Bool {
         let arguments = ProcessInfo.processInfo.arguments
-        guard arguments.contains("-ui-test-authenticated"),
-              arguments.contains("-ui-test-offline") else { return false }
+        guard arguments.contains("-ui-test-authenticated") else { return false }
+        if arguments.contains("-ui-test-cellular") {
+            connectivity.update(isConnected: true, usesMobileData: true)
+            authSession.start()
+            return true
+        }
+        guard arguments.contains("-ui-test-offline") else { return false }
 
         await UITestOfflineScenario.run(
             connectivity: connectivity, modelContainer: modelContainer, topoStore: offlineTopoStore,

@@ -14,7 +14,13 @@ final class UITestOfflineMapStore: OfflineMapStore {
         allowsCellular: Bool,
         progress: @escaping @MainActor @Sendable (Double) -> Void
     ) async throws {
+        if ProcessInfo.processInfo.arguments.contains("-ui-test-storage-full") {
+            throw CocoaError(.fileWriteOutOfSpace)
+        }
         progress(0.5)
+        if ProcessInfo.processInfo.arguments.contains("-ui-test-slow-map") {
+            try await Task.sleep(for: .seconds(90))
+        }
         // Let the system menu finish dismissing before the ring disappears.
         try await Task.sleep(for: .seconds(4))
         ids.insert(area.id)

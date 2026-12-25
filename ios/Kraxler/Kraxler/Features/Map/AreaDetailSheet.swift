@@ -26,6 +26,11 @@ struct AreaDetailSheet: View {
             .task(id: climbingRepository.connectionRevision) {
                 if !climbingRepository.isOffline { await personalRoutesStore?.load() }
             }
+            .task(id: downloadNotice?.id) {
+                if let downloadNotice {
+                    AccessibilityNotification.Announcement(downloadNotice.issue.rawValue).post()
+                }
+            }
             .onChange(of: filters) { compactHeader = false }
             .onChange(of: routeLoader.routes?.count) { compactHeader = false }
     }
@@ -36,9 +41,6 @@ struct AreaDetailSheet: View {
         }
         return VStack(spacing: 0) {
             header(routes: matches)
-            if let offlineDownloadsStore {
-                OfflineDownloadWarning(areaID: area.id, store: offlineDownloadsStore)
-            }
             routeContent(routes: matches ?? [])
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -58,45 +60,35 @@ struct AreaDetailSheet: View {
                 onBack: { showsFilters = false }
             ) { filters = $0 }
         }
-        .navigationDestination(for: ClimbingRoute.self) { route in
-            RouteDetailScreen(
-                routeID: route.id,
-                climbingRepository: climbingRepository,
-                initialRoute: route,
-                areaName: area.name,
-                climbingAreaID: area.type == .climbingArea ? area.id : nil,
-                area: area,
-                header: RouteCardHeader(origin: "area", closeCard: closeCard),
-                personalRoutesStore: personalRoutesStore
-            )
-            .toolbar(.hidden, for: .navigationBar)
-        }
     }
 
-    @ViewBuilder
+    // Downloads also pushes this area inside Profile. Keep the route on that
+    // same view-based stack so Back can retrace the entire path.
+    private func routeDetail(_ route: ClimbingRoute) -> some View {
+        RouteDetailScreen(
+            routeID: route.id,
+            climbingRepository: climbingRepository,
+            initialRoute: route,
+            areaName: area.name,
+            climbingAreaID: area.type == .climbingArea ? area.id : nil,
+            area: area,
+            header: RouteCardHeader(origin: "area", closeCard: closeCard),
+            personalRoutesStore: personalRoutesStore
+        )
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private var downloadNotice: DownloadNotice? {
+        guard let notice = offlineDownloadsStore?.notice, notice.areaID == area.id else { return nil }
+        return notice
+    }
+
     private func header(routes: [ClimbingRoute]?) -> some View {
         AreaSummaryHeader(
             area: area, routes: routes, totalCount: filters.isEmpty ? nil : routeLoader.routes?.count,
-            compact: compactHeader, closeCard: closeCard, onBack: onBack
+            compact: compactHeader, closeCard: closeCard, onBack: onBack,
+            filters: $filters, issue: downloadNotice?.issue
         )
-
-        if !filters.isEmpty {
-            AppliedRouteFilters(filters: $filters)
-                .padding(.horizontal, KraxlerDesign.pagePadding)
-                .padding(.bottom, 8)
-        }
-
-        if !compactHeader {
-            HStack {
-                Text("Routes")
-                    .font(.title3.bold())
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("area-routes-heading")
-                Spacer()
-            }
-            .padding(.bottom, 12)
-            .padding(.horizontal, KraxlerDesign.pagePadding)
-        }
     }
 
     private var filterPreview: RouteFilterPreview {
@@ -116,7 +108,7 @@ struct AreaDetailSheet: View {
         case .loaded:
             AreaRouteList(
                 routes: routes, personalRoutesStore: personalRoutesStore, filters: $filters,
-                compactHeader: $compactHeader
+                compactHeader: $compactHeader, destination: routeDetail
             )
             .id(filters)
 

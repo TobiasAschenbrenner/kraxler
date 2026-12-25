@@ -96,7 +96,8 @@ struct ProfileScreen<Downloads: View>: View {
     }
 
     private var downloadsSection: some View {
-        Section("Offline") {
+        @Bindable var downloadsStore = offlineDownloadsStore
+        return Section("Offline") {
             NavigationLink {
                 downloads()
             } label: {
@@ -113,6 +114,11 @@ struct ProfileScreen<Downloads: View>: View {
                 }
             }
             .accessibilityIdentifier("profile-downloads")
+
+            Toggle(isOn: $downloadsStore.allowsMobileDownloads) {
+                KraxlerSettingsLabel(title: "Mobile downloads", systemImage: "antenna.radiowaves.left.and.right")
+            }
+            .accessibilityIdentifier("profile-mobile-downloads")
         }
         .listRowBackground(sections.group)
     }

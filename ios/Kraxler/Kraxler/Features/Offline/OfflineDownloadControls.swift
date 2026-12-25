@@ -7,15 +7,19 @@ struct OfflineDownloadControl: View {
     var body: some View {
         switch store.operation(for: area.id) {
         case .downloading:
-            let progress = store.downloadProgress(for: area.id) ?? 0
-            ProgressView(value: progress, total: 1)
-                .progressViewStyle(DownloadRing())
+            DownloadProgressButton(area: area, store: store)
                 .areaActionTarget()
-                .accessibilityLabel("Downloading area")
-                .accessibilityValue(progress.formatted(.percent.precision(.fractionLength(0))))
                 .accessibilityIdentifier("offline-download-progress")
         case .paused:
-            Button("Resume") { Task { await store.download(area) } }
+            Button {
+                Task { await store.download(area) }
+            } label: {
+                Image(systemName: "play.circle")
+                    .foregroundStyle(KraxlerDesign.actionColor)
+                    .areaActionTarget()
+            }
+            .accessibilityLabel("Resume download")
+            .accessibilityIdentifier("offline-download-resume")
         case .removing:
             ProgressView()
                 .progressViewStyle(.circular)
@@ -23,7 +27,7 @@ struct OfflineDownloadControl: View {
                 .accessibilityLabel("Removing downloaded area")
                 .accessibilityIdentifier("offline-download-progress")
         case .idle, .failed:
-            if store.hasAnyDownload(areaID: area.id) {
+            if store.hasAnyDownload(areaID: area.id) && !store.hasTransfer(area.id) {
                 downloadMenu
             } else {
                 Button {
@@ -77,28 +81,24 @@ struct DownloadRing: ProgressViewStyle {
     }
 }
 
-struct OfflineDownloadWarning: View {
-    let areaID: String
+struct DownloadProgressButton: View {
+    let area: ClimbingArea
     let store: OfflineDownloadsStore
 
     var body: some View {
-        switch store.operation(for: areaID) {
-        case .failed(let message):
-            warning(message, id: "offline-download-error")
-        case .idle where store.hasIncompleteDownload(areaID: areaID):
-            warning("Download incomplete", id: "offline-download-incomplete")
-        default:
-            EmptyView()
+        let progress = store.downloadProgress(for: area.id) ?? 0
+        Button {
+            store.pause(area.id)
+        } label: {
+            ProgressView(value: progress, total: 1)
+                .progressViewStyle(DownloadRing())
+                .foregroundStyle(KraxlerDesign.actionColor)
+                .frame(width: 48, height: 48)
+                .contentShape(Rectangle())
+                .accessibilityHidden(true)
         }
-    }
-
-    private func warning(_ text: String, id: String) -> some View {
-        Label(text, systemImage: "exclamationmark.triangle.fill")
-            .font(.caption)
-            .foregroundStyle(KraxlerDesign.warning)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, KraxlerDesign.pagePadding)
-            .padding(.bottom, 8)
-            .accessibilityIdentifier(id)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Pause download")
+        .accessibilityValue(progress.formatted(.percent.precision(.fractionLength(0))))
     }
 }

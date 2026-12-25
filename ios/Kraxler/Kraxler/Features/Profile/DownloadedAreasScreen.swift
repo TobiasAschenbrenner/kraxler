@@ -54,7 +54,7 @@ struct DownloadedAreasScreen: View {
     }
 
     private var downloadList: some View {
-        let downloads = offlineDownloadsStore.downloadedManifests.filter { $0.id != pendingRemoval?.id }
+        let downloads = offlineDownloadsStore.downloadedAreas.filter { $0.id != pendingRemoval?.id }
         return Group {
             if downloads.isEmpty {
                 ContentUnavailableView(
@@ -63,25 +63,25 @@ struct DownloadedAreasScreen: View {
                     description: nil
                 )
             } else {
-                List(downloads) { manifest in
+                List(downloads) { area in
                     DownloadedAreaRow(
-                        manifest: manifest,
-                        store: offlineDownloadsStore,
-                        open: { selectedArea = manifest.area },
-                        remove: { scheduleRemoval(manifest) }
+                        area: area, store: offlineDownloadsStore,
+                        open: { selectedArea = area },
+                        remove: { remove(area) }
                     )
                     .listRowBackground(sections.tint)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        if offlineDownloadsStore.operation(for: manifest.id) != .removing {
+                        if offlineDownloadsStore.operation(for: area.id) != .removing {
+                            let label = offlineDownloadsStore.hasTransfer(area.id) ? "Cancel download" : "Remove download"
                             Button(role: .destructive) {
-                                scheduleRemoval(manifest)
+                                remove(area)
                             } label: {
-                                Label("Remove download", systemImage: "trash")
+                                Label(label, systemImage: "trash")
                             }
                             .labelStyle(.iconOnly)
                             .tint(.red)
-                            .accessibilityLabel("Remove download")
-                            .accessibilityIdentifier("remove-download-" + manifest.id)
+                            .accessibilityLabel(Text(label))
+                            .accessibilityIdentifier("remove-download-" + area.id)
                         }
                     }
                 }
@@ -93,9 +93,13 @@ struct DownloadedAreasScreen: View {
         }
     }
 
-    private func scheduleRemoval(_ manifest: OfflineAreaManifest) {
+    private func remove(_ area: ClimbingArea) {
+        if offlineDownloadsStore.hasTransfer(area.id) {
+            Task { await offlineDownloadsStore.cancel(area.id) }
+            return
+        }
         finishRemoval()
-        pendingRemoval = manifest
+        pendingRemoval = offlineDownloadsStore.manifest(for: area.id)
     }
 
     // Defer removing the map, records and photos until undo expires or the user leaves.

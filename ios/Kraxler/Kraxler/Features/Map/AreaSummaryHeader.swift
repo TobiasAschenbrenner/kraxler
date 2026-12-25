@@ -8,10 +8,12 @@ struct AreaSummaryHeader: View {
     let compact: Bool
     let closeCard: () -> Void
     let onBack: (() -> Void)?
+    @Binding var filters: RouteFilters
+    let issue: DownloadIssue?
     @ScaledMetric(relativeTo: .title2) private var nestedTitleSize: CGFloat = 24
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 6 : 14) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: KraxlerDesign.controlSpacing) {
                 if let onBack {
                     CardBackButton(action: onBack)
@@ -31,29 +33,80 @@ struct AreaSummaryHeader: View {
                     .accessibilityLabel("Close area")
                     .accessibilityIdentifier("area-detail-close")
             }
+            .padding(.horizontal, KraxlerDesign.pagePadding)
+            .padding(.bottom, compact ? 6 : 14)
 
-            HStack(spacing: 13) {
-                if let routes {
-                    metadataItem(countLabel(routes.count), systemImage: "square.stack.3d.up")
-                        .layoutPriority(1)
-                    if let gradeRange = gradeRange(for: routes) {
-                        metadataItem(gradeRange, systemImage: "chart.bar")
-                    }
-                    if let discipline = dominantDiscipline(in: routes) {
-                        metadataItem(discipline, systemImage: "figure.climbing")
-                    }
-                } else {
-                    // Reserve the same Dynamic Type line while the count loads.
-                    metadataItem(countLabel(0), systemImage: "square.stack.3d.up").hidden()
-                }
+            ZStack(alignment: .leading) {
+                metadata
+                    .opacity(useSummaryLine ? 0 : 1)
+                    .accessibilityHidden(useSummaryLine)
+                if useSummaryLine, let issue { warning(issue) }
             }
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.78)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, KraxlerDesign.pagePadding)
+            .padding(.bottom, compact ? 10 : 16)
+
+            if !filters.isEmpty {
+                AppliedRouteFilters(filters: $filters)
+                    .padding(.horizontal, KraxlerDesign.pagePadding)
+                    .padding(.bottom, 8)
+            }
+
+            if !compact {
+                HStack(spacing: 8) {
+                    Text("Routes")
+                        .font(.title3.bold())
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("area-routes-heading")
+                    Spacer(minLength: 0)
+                    if !useSummaryLine, let issue {
+                        warning(issue)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
+                    }
+                }
+                .padding(.bottom, 12)
+                .padding(.horizontal, KraxlerDesign.pagePadding)
+            }
         }
-        .padding(.horizontal, KraxlerDesign.pagePadding)
-        .padding(.bottom, compact ? 10 : 16)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    @State private var width: CGFloat = 0
+    @ScaledMetric(relativeTo: .footnote) private var warningWidth: CGFloat = 350
+
+    private var useSummaryLine: Bool {
+        issue != nil && (compact || width < warningWidth)
+    }
+
+    private func warning(_ issue: DownloadIssue) -> some View {
+        Text(issue.rawValue)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(issue == .mobileDisabled ? KraxlerDesign.downloadWarning : KraxlerDesign.downloadError)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("offline-download-error")
+    }
+
+    private var metadata: some View {
+        HStack(spacing: 13) {
+            if let routes {
+                metadataItem(countLabel(routes.count), systemImage: "square.stack.3d.up")
+                    .layoutPriority(1)
+                if let gradeRange = gradeRange(for: routes) {
+                    metadataItem(gradeRange, systemImage: "chart.bar")
+                }
+                if let discipline = dominantDiscipline(in: routes) {
+                    metadataItem(discipline, systemImage: "figure.climbing")
+                }
+            } else {
+                // Reserve the same Dynamic Type line while the count loads.
+                metadataItem(countLabel(0), systemImage: "square.stack.3d.up").hidden()
+            }
+        }
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.78)
     }
 
     private var titleFont: Font {

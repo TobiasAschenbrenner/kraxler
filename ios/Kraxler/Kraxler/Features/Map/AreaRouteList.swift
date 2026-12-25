@@ -1,10 +1,11 @@
 import SwiftUI
 
-struct AreaRouteList: View {
+struct AreaRouteList<Destination: View>: View {
     let routes: [ClimbingRoute]
     let personalRoutesStore: PersonalRoutesStore?
     @Binding var filters: RouteFilters
     @Binding var compactHeader: Bool
+    @ViewBuilder let destination: (ClimbingRoute) -> Destination
 
     @Environment(\.cardSections) private var sections
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -15,7 +16,9 @@ struct AreaRouteList: View {
         } else {
             List {
                 ForEach(routes) { route in
-                    NavigationLink(value: route) {
+                    NavigationLink {
+                        destination(route)
+                    } label: {
                         RouteSummaryRow(route: route, personalState: personalRoutesStore?.cachedState(for: route.id))
                     }
                     .accessibilityIdentifier("route-link-\(route.id)")

@@ -83,24 +83,27 @@ struct EditProfileScreen: View {
     }
 
     private var photoMenu: some View {
-        Menu {
-            Button("Choose photo", systemImage: "photo") { choosingPhoto = true }
-            if avatarData != nil || (!usesDefaultAvatar && (avatarURL != nil || account?.photoURL != nil)) {
-                Button("Remove photo", systemImage: "trash", role: .destructive) {
-                    avatarData = nil
-                    avatarURL = nil
-                    usesDefaultAvatar = true
-                    selectedPhoto = nil
-                }
-            }
-        } label: {
-            // The camera is wider than the pencil at the same symbol point size.
+        CardMenu(
+            anchor: .camera, name: "Change photo", identifier: "profile-change-photo", actions: photoActions
+        ) {
             PortraitIcon(symbol: "camera", size: 10)
         }
-        .menuStyle(.button)
         .disabled(isSaving || isLoadingPhoto)
-        .accessibilityLabel("Change photo")
-        .accessibilityIdentifier("profile-change-photo")
+    }
+
+    private var photoActions: [UIAction] {
+        let choose = UIAction(title: "Choose photo", image: UIImage(systemName: "photo")) { _ in
+            choosingPhoto = true
+        }
+        guard avatarData != nil || (!usesDefaultAvatar && (avatarURL != nil || account?.photoURL != nil))
+        else { return [choose] }
+        let remove = UIAction(title: "Remove photo", image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
+            avatarData = nil
+            avatarURL = nil
+            usesDefaultAvatar = true
+            selectedPhoto = nil
+        }
+        return [choose, remove]
     }
 
     private var trimmedName: String {

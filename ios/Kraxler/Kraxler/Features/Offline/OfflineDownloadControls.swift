@@ -45,21 +45,24 @@ struct OfflineDownloadControl: View {
 
     private var downloadMenu: some View {
         let ready = store.isAvailableOffline(areaID: area.id)
-        return Menu {
-            Button(ready ? "Update download" : "Complete download", systemImage: "arrow.clockwise") {
-                Task { await store.download(area) }
-            }
-            Button("Remove download", systemImage: "trash", role: .destructive) {
-                Task { await store.remove(areaID: area.id) }
-            }
-        } label: {
+        let update = UIAction(
+            title: ready ? "Update download" : "Complete download", image: UIImage(systemName: "arrow.clockwise")
+        ) { _ in
+            Task { await store.download(area) }
+        }
+        let remove = UIAction(
+            title: "Remove download", image: UIImage(systemName: "trash"), attributes: .destructive
+        ) { _ in
+            Task { await store.remove(areaID: area.id) }
+        }
+        return CardMenu(
+            anchor: .area, name: "Offline options", identifier: "offline-download-menu",
+            value: ready ? "Available offline" : "Download incomplete", actions: [update, remove]
+        ) {
             Image(systemName: ready ? "checkmark.icloud" : "exclamationmark.icloud")
                 .foregroundStyle(ready ? KraxlerDesign.actionColor : KraxlerDesign.warning)
                 .areaActionTarget()
         }
-        .accessibilityLabel("Offline options")
-        .accessibilityValue(ready ? "Available offline" : "Download incomplete")
-        .accessibilityIdentifier("offline-download-menu")
     }
 }
 

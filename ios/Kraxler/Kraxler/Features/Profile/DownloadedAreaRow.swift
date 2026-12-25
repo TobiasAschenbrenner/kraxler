@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DownloadedAreaRow: View {
     let area: ClimbingArea
+    let isLastRow: Bool
     let store: OfflineDownloadsStore
     let open: () -> Void
     let remove: () -> Void
@@ -67,21 +68,25 @@ struct DownloadedAreaRow: View {
         case .failed where store.hasTransfer(area.id):
             actionButton("Retry", id: "retry")
         case .idle, .failed:
-            Menu {
-                Button(ready ? "Update" : "Complete download", systemImage: "arrow.clockwise", action: request)
-                Button("Remove", systemImage: "trash", role: .destructive, action: remove)
-            } label: {
-                Image(systemName: "ellipsis.circle")
-                    .font(KraxlerDesign.controlIcon)
-                    .foregroundStyle(.secondary)
-                    .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)
-                    .contentShape(Rectangle())
-            }
-            .menuOrder(.fixed)
-            .buttonStyle(.borderless)
-            .tint(.secondary)
-            .accessibilityLabel("Manage \(area.name)")
-            .accessibilityIdentifier("download-actions-\(area.id)")
+            options
+        }
+    }
+
+    private var options: some View {
+        let update = UIAction(
+            title: ready ? "Update" : "Complete download", image: UIImage(systemName: "arrow.clockwise")
+        ) { _ in request() }
+        let delete = UIAction(
+            title: "Remove", image: UIImage(systemName: "trash"), attributes: .destructive
+        ) { _ in remove() }
+        return CardMenu(
+            anchor: isLastRow ? .lastRow : .row, name: "Manage \(area.name)",
+            identifier: "download-actions-\(area.id)", actions: [update, delete]
+        ) {
+            Image(systemName: "ellipsis.circle")
+                .font(KraxlerDesign.controlIcon)
+                .foregroundStyle(.secondary)
+                .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)
         }
     }
 

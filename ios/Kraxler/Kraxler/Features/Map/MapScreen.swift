@@ -54,7 +54,6 @@ struct MapScreen: View {
                     showsLocation: locationAuthorization.isAuthorized,
                     selectedAreaID: highlightedAreaID ?? card?.areaID,
                     selectedRouteID: card?.routeID,
-                    coveredHeight: layout.halfHeight,
                     hand: hand,
                     filters: filters,
                     selectMarker: selectMarker,

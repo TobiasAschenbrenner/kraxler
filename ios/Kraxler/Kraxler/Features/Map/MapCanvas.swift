@@ -10,7 +10,6 @@ struct MapCanvas: View {
     let showsLocation: Bool
     let selectedAreaID: String?
     var selectedRouteID: String? = nil
-    let coveredHeight: CGFloat
     var hand: MapHand = .right
     let filters: RouteFilters
     let selectMarker: (ClimbingMarker) -> Void
@@ -120,8 +119,8 @@ struct MapCanvas: View {
     }
 
     private var ornaments: OrnamentOptions {
-        // Move only the credits, never the camera, when a card covers the map.
-        let margin = coveredHeight + 12
+        // Cards overlay the map. Its ornaments keep their original anchors.
+        let margin: CGFloat = 12
         let side: OrnamentPosition = hand == .left ? .bottomTrailing : .bottomLeading
         return OrnamentOptions(
             scaleBar: ScaleBarViewOptions(visibility: .hidden),

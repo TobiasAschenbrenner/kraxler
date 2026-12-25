@@ -14,6 +14,8 @@ struct OfflineDownloadControl: View {
                 .accessibilityLabel("Downloading area")
                 .accessibilityValue(progress.formatted(.percent.precision(.fractionLength(0))))
                 .accessibilityIdentifier("offline-download-progress")
+        case .paused:
+            Button("Resume") { Task { await store.download(area) } }
         case .removing:
             ProgressView()
                 .progressViewStyle(.circular)

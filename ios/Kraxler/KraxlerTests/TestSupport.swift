@@ -189,6 +189,8 @@ final class OfflineMapStoreSpy: OfflineMapStore {
     private(set) var downloadedAreaIDsValue: Set<String>
     private(set) var removedAreaIDs: [String] = []
     var downloadError: Error?
+    var onDownload: (() async throws -> Void)?
+    private(set) var mobilePolicies: [Bool] = []
     var removalError: Error?
     var beforeReturningInventory: (() async -> Void)?
 
@@ -209,7 +211,9 @@ final class OfflineMapStoreSpy: OfflineMapStore {
         allowsCellular: Bool,
         progress: @escaping @MainActor @Sendable (Double) -> Void
     ) async throws {
+        mobilePolicies.append(allowsCellular)
         progress(0.5)
+        try await onDownload?()
         if let downloadError {
             throw downloadError
         }

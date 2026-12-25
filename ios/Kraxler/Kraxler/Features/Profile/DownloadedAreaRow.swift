@@ -62,6 +62,8 @@ struct DownloadedAreaRow: View {
                 .progressViewStyle(DownloadRing())
                 .accessibilityLabel("Updating \(area.name)")
                 .accessibilityIdentifier("download-progress-\(area.id)")
+        case .paused:
+            Button("Resume") { Task { await store.download(area) } }
         case .removing:
             ProgressView()
                 .accessibilityLabel("Removing \(area.name)")

@@ -110,7 +110,7 @@ extension KraxlerTests {
     func reportsFailedAreaDownloads() async throws {
         let store = try makeOfflineStore()
         let repository = ClimbingRepository(
-            apiClient: makeFailingClient(),
+            apiClient: makeClient { _ in throw URLError(.badServerResponse) },
             offlineStore: store
         )
         let mapStore = OfflineMapStoreSpy()
@@ -179,7 +179,7 @@ extension KraxlerTests {
         let store = try makeOfflineStore()
         try store.save(area: Self.offlineArea, routes: [Self.offlineRoute])
         let repository = ClimbingRepository(
-            apiClient: makeFailingClient(),
+            apiClient: makeClient { _ in throw URLError(.badServerResponse) },
             offlineStore: store
         )
         let mapStore = OfflineMapStoreSpy(

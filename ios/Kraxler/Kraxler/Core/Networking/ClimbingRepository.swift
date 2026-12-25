@@ -27,6 +27,7 @@ final class ClimbingRepository {
     private let topoStore: OfflineTopoStore
 
     var isOffline: Bool { connectivity?.isOffline ?? false }
+    var hasNetworkPath: Bool { connectivity == nil || networkRevision > 0 }
     var usesMobileData: Bool { connectivity?.usesMobileData ?? false }
     var networkRevision: Int { connectivity?.revision ?? 0 }
     var connectionRevision: Int { networkRevision &+ inventoryRevision }

@@ -5,27 +5,50 @@ import Observation
 @Observable
 final class OfflineDownloadsStore {
     enum Operation: Equatable {
-        case idle
-        case downloading
-        case removing
+        case idle, downloading, paused, removing
         case failed(String)
-
-        var isInProgress: Bool {
-            self == .downloading || self == .removing
-        }
     }
 
     private(set) var manifestsByAreaID: [String: OfflineAreaManifest] = [:]
-    private(set) var operationsByAreaID: [String: Operation] = [:]
     private(set) var downloadedMapAreaIDs: Set<String> = []
     private(set) var downloadedTopoAreaIDs: Set<String> = []
-    private(set) var downloadProgressByAreaID: [String: Double] = [:]
-
+    private(set) var notice: DownloadNotice?
+    private var removing: Set<String> = []
+    private var removalFailures: Set<String> = []
     private let climbingRepository: ClimbingRepository
     private let offlineMapStore: OfflineMapStore
-    @ObservationIgnored private var inventoryRequest: UUID?
+    private let defaults: UserDefaults?
+    private let stallLimit: Duration
+    let queue: DownloadQueue
+    @ObservationIgnored private var restoredInventory = false
 
-    var downloadedAreaCount: Int { manifestsByAreaID.count }
+    @ObservationIgnored private var inventoryRequest: UUID?
+    @ObservationIgnored private var active: DownloadAttempt?
+    @ObservationIgnored private var clearNotice: Task<Void, Never>?
+
+    private static let mobileKey = "offline.mobileDownloads"
+    var allowsMobileDownloads: Bool {
+        didSet {
+            defaults?.set(allowsMobileDownloads, forKey: Self.mobileKey)
+            if allowsMobileDownloads && notice?.issue == .mobileDisabled { notice = nil }
+            networkChanged()
+        }
+    }
+
+    var mobileBlocked: Bool { climbingRepository.usesMobileData && !allowsMobileDownloads }
+    private var canTransfer: Bool {
+        !climbingRepository.isOffline && !mobileBlocked
+            && (allowsMobileDownloads || climbingRepository.hasNetworkPath)
+    }
+
+    var downloadedAreaCount: Int { downloadedAreas.count }
+
+    var downloadedAreas: [ClimbingArea] {
+        let additions = queue.jobs.filter { manifestsByAreaID[$0.id] == nil }.map(\.area)
+        return (additions + manifestsByAreaID.values.map(\.area)).sorted {
+            $0.name.localizedStandardCompare($1.name) == .orderedAscending
+        }
+    }
 
     var downloadedManifests: [OfflineAreaManifest] {
         manifestsByAreaID.values.sorted {
@@ -35,10 +58,18 @@ final class OfflineDownloadsStore {
 
     init(
         climbingRepository: ClimbingRepository,
-        offlineMapStore: OfflineMapStore
+        offlineMapStore: OfflineMapStore,
+        defaults: UserDefaults? = nil,
+        stallLimit: Duration = .seconds(30 * 60)
     ) {
         self.climbingRepository = climbingRepository
         self.offlineMapStore = offlineMapStore
+        self.defaults = defaults
+        self.stallLimit = stallLimit
+        self.allowsMobileDownloads = defaults?.object(forKey: Self.mobileKey) as? Bool ?? true
+        queue = DownloadQueue(defaults: defaults)
+        restoredInventory = queue.jobs.isEmpty
+        climbingRepository.protectDownloads(queue.jobs.map(\.stagingID))
         climbingRepository.updateOfflineInventory([])
     }
 
@@ -68,20 +99,39 @@ final class OfflineDownloadsStore {
         inventoryRequest = request
         let areaIDs = try? await offlineMapStore.downloadedAreaIDs()
         guard inventoryRequest == request, !Task.isCancelled else { return }
-        if let areaIDs { downloadedMapAreaIDs = areaIDs }
+        if let areaIDs {
+            downloadedMapAreaIDs = areaIDs
+            for job in queue.jobs where isAvailableOffline(areaID: job.id) {
+                // Recover a commit that finished just before app termination.
+                if let manifest = manifest(for: job.id), manifest.refreshedAt >= job.started {
+                    queue.remove(job.id)
+                }
+            }
+        }
+        restoredInventory = true
+        startNext()
         publishInventory()
     }
+
+    func hasTransfer(_ id: String) -> Bool { queue[id] != nil }
 
     func manifest(for areaID: String) -> OfflineAreaManifest? {
         manifestsByAreaID[areaID]
     }
 
     func operation(for areaID: String) -> Operation {
-        operationsByAreaID[areaID] ?? .idle
+        if removing.contains(areaID) { return .removing }
+        if removalFailures.contains(areaID) { return .failed(DownloadIssue.removal.rawValue) }
+        switch queue[areaID]?.status {
+        case .pending: return .downloading
+        case .paused: return .paused
+        case .failed(let issue): return .failed(issue.rawValue)
+        case nil: return .idle
+        }
     }
 
     func downloadProgress(for areaID: String) -> Double? {
-        downloadProgressByAreaID[areaID]
+        queue[areaID]?.progress
     }
 
     func isAvailableOffline(areaID: String) -> Bool {
@@ -98,55 +148,65 @@ final class OfflineDownloadsStore {
         manifestsByAreaID[areaID] != nil || downloadedMapAreaIDs.contains(areaID)
     }
 
+    func networkChanged() {
+        if !canTransfer { active?.cancel() }
+        else { startNext() }
+    }
+
     func download(_ area: ClimbingArea) async {
-        guard !operation(for: area.id).isInProgress else {
+        guard !removing.contains(area.id), queue[area.id]?.status != .pending else { return }
+        guard !mobileBlocked else {
+            show(.mobileDisabled, for: area.id)
             return
         }
+        notice = nil
+        removalFailures.remove(area.id)
+        if queue[area.id]?.status == .paused {
+            queue.setStatus(.pending, for: area.id)
+        } else {
+            let keepsMap = queue[area.id]?.keepsMap ?? downloadedMapAreaIDs.contains(area.id)
+            queue.enqueue(area, keepsMap: keepsMap)
+        }
+        startNext()
+        if active?.areaID == area.id { await active?.task?.value }
+    }
 
-        operationsByAreaID[area.id] = .downloading
-        downloadProgressByAreaID[area.id] = 0
-        defer { downloadProgressByAreaID[area.id] = nil }
-        let hadMapBeforeDownload = downloadedMapAreaIDs.contains(area.id)
+    func pause(_ id: String) {
+        guard queue[id]?.status == .pending else { return }
+        queue.setStatus(.paused, for: id)
+        if active?.areaID == id { active?.cancel() }
+    }
 
-        do {
-            try await offlineMapStore.downloadMap(for: area, allowsCellular: true) { [weak self] progress in
-                self?.downloadProgressByAreaID[area.id] = progress * 0.8
-            }
+    func cancel(_ id: String) async {
+        guard let job = queue[id] else { return }
+        removing.insert(id)
+        queue.remove(id)
+        if notice?.areaID == id { notice = nil }
+        if let active, active.areaID == id {
+            active.cancel()
+            await active.task?.value
+        }
+        await discard(job)
+        removing.remove(id)
+    }
 
-            try Task.checkCancellation()
-            let manifest = try await climbingRepository.download(area) { [weak self] progress in
-                self?.downloadProgressByAreaID[area.id] = 0.8 + progress * 0.2
-            }
-            // The repository has committed this package. Publish it even if
-            // the calling view disappeared just as the save completed.
-            inventoryRequest = nil
-            downloadedMapAreaIDs.insert(area.id)
-            manifestsByAreaID[area.id] = manifest
-            downloadedTopoAreaIDs.insert(area.id)
-            publishInventory()
-            operationsByAreaID[area.id] = .idle
-        } catch {
-            if !hadMapBeforeDownload {
-                try? await offlineMapStore.removeMap(for: area.id)
-                inventoryRequest = nil
-                downloadedMapAreaIDs.remove(area.id)
-            }
-            if error is CancellationError || Task.isCancelled {
-                operationsByAreaID[area.id] = .idle
-            } else {
-                operationsByAreaID[area.id] = .failed(
-                    "The area could not be downloaded. Check your connection and try again."
-                )
-            }
+    private func show(_ issue: DownloadIssue, for id: String) {
+        clearNotice?.cancel()
+        notice = DownloadNotice(areaID: id, issue: issue)
+        clearNotice = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(4)) } catch { return }
+            self?.notice = nil
         }
     }
 
     func remove(areaID: String) async {
-        guard !operation(for: areaID).isInProgress else {
+        guard queue[areaID] == nil, !removing.contains(areaID) else {
             return
         }
 
-        operationsByAreaID[areaID] = .removing
+        removing.insert(areaID)
+        removalFailures.remove(areaID)
+        defer { removing.remove(areaID) }
 
         do {
             try await offlineMapStore.removeMap(for: areaID)
@@ -156,12 +216,89 @@ final class OfflineDownloadsStore {
             manifestsByAreaID[areaID] = nil
             downloadedTopoAreaIDs.remove(areaID)
             publishInventory()
-            operationsByAreaID[areaID] = .idle
         } catch {
             await load()
-            operationsByAreaID[areaID] = .failed(
-                "The downloaded area could not be removed. Please try again."
-            )
+            removalFailures.insert(areaID)
+            show(.removal, for: areaID)
         }
+    }
+}
+
+// Serialize map loads. Mapbox shares a style pack across all areas.
+private extension OfflineDownloadsStore {
+    func startNext() {
+        guard restoredInventory, active == nil, canTransfer,
+              let job = queue.jobs.first(where: { $0.status == .pending }) else { return }
+        let attempt = DownloadAttempt(job: job, stallLimit: stallLimit)
+        active = attempt
+        attempt.start {
+            await self.run(job, attempt: attempt)
+            self.active = nil
+            self.startNext()
+        }
+    }
+
+    func run(_ job: AreaTransfer, attempt: DownloadAttempt) async {
+        var backoff = 2
+        while !Task.isCancelled {
+            do {
+                let manifest = try await transfer(job, attempt: attempt)
+                inventoryRequest = nil
+                manifestsByAreaID[job.id] = manifest
+                downloadedMapAreaIDs.insert(job.id)
+                downloadedTopoAreaIDs.insert(job.id)
+                queue.remove(job.id)
+                publishInventory()
+                return
+            } catch {
+                if Task.isCancelled || !canTransfer { break }
+                if let issue = DownloadAttempt.issue(for: error) {
+                    await fail(job, issue: issue)
+                    return
+                }
+                // Connection loss, temporary server errors and partial map loads
+                // keep the same queue entry. The watchdog also covers this wait.
+                do { try await Task.sleep(for: .seconds(backoff)) } catch { break }
+                backoff = min(backoff * 2, 60)
+            }
+        }
+        if attempt.timedOut, queue[job.id]?.status == .pending {
+            await fail(job, issue: .failed)
+        }
+    }
+
+    func transfer(_ job: AreaTransfer, attempt: DownloadAttempt) async throws -> OfflineAreaManifest {
+        let progress: @MainActor @Sendable (Double) -> Void = { [weak self, weak attempt] fraction in
+            guard let self, let attempt, self.active === attempt, attempt.advanced(to: fraction) else { return }
+            self.queue.record(fraction, for: job.id)
+        }
+        if queue[job.id]?.mapComplete != true || !downloadedMapAreaIDs.contains(job.id) {
+            try await offlineMapStore.downloadMap(for: job.area, allowsCellular: allowsMobileDownloads) {
+                progress($0 * 0.8)
+            }
+            try Task.checkCancellation()
+            inventoryRequest = nil
+            downloadedMapAreaIDs.insert(job.id)
+            queue.markMapComplete(job.id)
+        }
+        try Task.checkCancellation()
+        return try await climbingRepository.download(
+            job.area, stagingID: job.stagingID, allowsCellular: allowsMobileDownloads
+        ) { progress(0.8 + $0 * 0.2) }
+    }
+
+    func fail(_ job: AreaTransfer, issue: DownloadIssue) async {
+        queue.setStatus(.failed(issue), for: job.id)
+        show(issue, for: job.id)
+        await discard(job)
+    }
+
+    func discard(_ job: AreaTransfer) async {
+        climbingRepository.discardStagingFolder(job.stagingID)
+        guard !job.keepsMap else { return }
+        try? await offlineMapStore.removeMap(for: job.id)
+        inventoryRequest = nil
+        downloadedMapAreaIDs.remove(job.id)
+        publishInventory()
     }
 }

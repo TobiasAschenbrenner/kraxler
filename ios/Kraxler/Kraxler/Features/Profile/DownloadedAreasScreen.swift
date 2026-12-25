@@ -72,7 +72,7 @@ struct DownloadedAreasScreen: View {
                     )
                     .listRowBackground(sections.tint)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        if !offlineDownloadsStore.operation(for: manifest.id).isInProgress {
+                        if offlineDownloadsStore.operation(for: manifest.id) != .removing {
                             Button(role: .destructive) {
                                 scheduleRemoval(manifest)
                             } label: {

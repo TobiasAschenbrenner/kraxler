@@ -37,7 +37,8 @@ struct ContentView: View {
         _offlineDownloadsStore = State(
             initialValue: OfflineDownloadsStore(
                 climbingRepository: repository,
-                offlineMapStore: offlineMapStore
+                offlineMapStore: offlineMapStore,
+                defaults: modelContainer.configurations.first?.isStoredInMemoryOnly == true ? nil : .standard
             )
         )
         _personalRoutesStore = State(
@@ -65,6 +66,9 @@ struct ContentView: View {
                 await personalRoutesStore.syncPending()
                 guard !Task.isCancelled else { return }
                 await personalRoutesStore.load(force: true)
+            }
+            .onChange(of: climbingRepository.networkRevision) {
+                offlineDownloadsStore.networkChanged()
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { Task { await personalRoutesStore.syncPending() } }

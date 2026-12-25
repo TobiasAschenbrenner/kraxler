@@ -46,6 +46,24 @@ struct MapNavigationTests {
     }
 
     @Test
+    func swipeDismissalOnlyTravelsTheDistanceLeftAtRelease() {
+        for card in [MapCard.search, .filters, .library, .profile] {
+            let tap = card.dismissal(mapHeight: 874, expanded: false, drag: 0)
+            #expect(tap.distance == 437)
+            #expect(tap.duration == 0.25)
+            for drag: CGFloat in [50, 200, 400] {
+                let swipe = card.dismissal(mapHeight: 874, expanded: false, drag: drag)
+                #expect(drag + swipe.distance == tap.distance)
+                #expect(swipe.duration > 0 && swipe.duration < tap.duration)
+            }
+            let pastBottom = card.dismissal(mapHeight: 874, expanded: false, drag: 450)
+            #expect(pastBottom.distance == 0 && pastBottom.duration == 0)
+            let full = card.dismissal(mapHeight: 874, expanded: true, drag: 0)
+            #expect(full.distance == 874 && full.duration == tap.duration)
+        }
+    }
+
+    @Test
     func onlyAnAreaCardSelectsAPin() {
         let area = ClimbingArea(
             id: "cuvier", name: "Cuvier", type: .climbingArea,

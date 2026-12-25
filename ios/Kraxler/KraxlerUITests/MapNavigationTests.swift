@@ -100,6 +100,29 @@ final class MapNavigationTests: XCTestCase {
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
     }
 
+    func testSwipeDismissesHalfCardsAndRestoresMapControls() {
+        let app = launchMap()
+        let controls = [("search", "map-search"), ("library", "library"), ("filter", "filters"), ("profile", "profile")]
+        for (index, item) in controls.enumerated() {
+            let (action, card) = item
+            let button = app.buttons["map-\(action)-button"]
+            let restingY = button.frame.midY
+            button.tap()
+            let handle = app.buttons[card + "-grabber"]
+            XCTAssertTrue(handle.waitForExistence(timeout: 5))
+            XCTAssertEqual(handle.value as? String, "Collapsed")
+
+            // Alternate between the grabber and the content below it.
+            let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .withOffset(CGVector(dx: 0, dy: index.isMultiple(of: 2) ? 0 : 52))
+            let end = start.withOffset(CGVector(dx: 0, dy: index.isMultiple(of: 2) ? 260 : 135))
+            start.press(forDuration: 0.12, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
+            XCTAssertTrue(handle.waitForNonExistence(timeout: 4))
+            XCTAssertTrue(button.waitForExistence(timeout: 4))
+            XCTAssertEqual(button.frame.midY, restingY, accuracy: 2)
+        }
+    }
+
     func testMapGesturesAndCardDismissal() {
         let app = launchMap()
         openCuvier(in: app)

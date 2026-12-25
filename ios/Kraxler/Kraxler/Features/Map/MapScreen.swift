@@ -99,9 +99,9 @@ struct MapScreen: View {
         .ignoresSafeArea(.keyboard)
         .overlay(alignment: .bottom) {
             if let card {
-                // Match the travel of the buttons at half height. At full
-                // height the card must clear the screen even with the keyboard up.
-                let distance = isExpanded ? mapHeight : mapHeight * card.heightFraction
+                let exit = card.dismissal(mapHeight: mapHeight, expanded: isExpanded, drag: cardDrag)
+                // Let a swipe clear the grabber before the glass finishes easing out.
+                let distance = exit.distance + (cardDrag > 0 ? KraxlerDesign.grabberHeight : 0)
                 KraxlerCard(
                     identifier: card.identifier,
                     heightFraction: card.heightFraction,
@@ -234,8 +234,9 @@ struct MapScreen: View {
     }
 
     private func closeCard() {
-        guard card != nil else { return }
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
+        guard let current = card else { return }
+        let exit = current.dismissal(mapHeight: mapHeight, expanded: isExpanded, drag: cardDrag)
+        withAnimation(reduceMotion ? nil : .easeOut(duration: exit.duration)) {
             highlightedAreaID = nil
             model.markerStore.showsFilterPreview = false
             // Keep the outgoing panel at its current height. present resets it.

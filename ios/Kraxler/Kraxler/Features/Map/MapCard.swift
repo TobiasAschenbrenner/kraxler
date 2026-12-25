@@ -31,6 +31,15 @@ enum MapCard: Hashable {
 
     var heightFraction: CGFloat { 0.5 }
 
+    // A swipe has already moved part of the panel offscreen. Finish just
+    // the remaining distance, using the full close time for a button tap.
+    func dismissal(mapHeight: CGFloat, expanded: Bool, drag: CGFloat) -> (distance: CGFloat, duration: TimeInterval) {
+        let height = expanded ? mapHeight : mapHeight * heightFraction
+        let remaining = max(0, height - drag)
+        let fraction = min(1, remaining / max(1, height))
+        return (remaining, 0.25 * fraction)
+    }
+
     var showsMapFilter: Bool {
         switch self {
         case .area, .markers, .filters: false

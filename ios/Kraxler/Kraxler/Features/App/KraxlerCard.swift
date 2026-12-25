@@ -59,13 +59,17 @@ struct KraxlerCard<Content: View>: View {
     }
 
     private func settle(_ travel: CGFloat) {
+        if travel > 48 {
+            collapseOrDismiss()
+        } else {
+            snap(expanded: isExpanded || travel < -48)
+        }
+    }
+
+    private func snap(expanded: Bool) {
         withAnimation(motion) {
             translation = 0
-            if travel < -48 {
-                isExpanded = true
-            } else if travel > 48 {
-                collapseOrDismiss()
-            }
+            isExpanded = expanded
         }
     }
 
@@ -83,12 +87,12 @@ struct KraxlerCard<Content: View>: View {
                     .onChanged { translation = $0.translation.height }
                     .onEnded { value in
                         let delta = value.translation
-                        withAnimation(motion) {
-                            translation = 0
-                            guard abs(delta.width) < max(8, abs(delta.height)) else { return }
-                            if delta.height > 12 { collapseOrDismiss() }
-                            else if delta.height < -12 { isExpanded = true }
-                            else { isExpanded.toggle() }
+                        if abs(delta.width) >= max(8, abs(delta.height)) {
+                            snap(expanded: isExpanded)
+                        } else if delta.height > 12 {
+                            collapseOrDismiss()
+                        } else {
+                            snap(expanded: delta.height < -12 || !isExpanded)
                         }
                     }
             )
@@ -108,8 +112,10 @@ struct KraxlerCard<Content: View>: View {
 
     private func collapseOrDismiss() {
         if isExpanded {
-            isExpanded = false
+            snap(expanded: false)
         } else {
+            // Keep the release position. Resetting it here springs the panel
+            // upward while its removal transition is moving it down.
             onDismiss()
         }
     }

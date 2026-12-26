@@ -9,6 +9,7 @@ struct DownloadedAreasScreen: View {
     var body: some View {
         downloadList
             .scrollingCardHeader { header }
+            .cardBackNavigation()
             .containerBackground(.clear, for: .navigation)
             .tint(KraxlerDesign.accent)
             .toolbar(.hidden, for: .navigationBar)

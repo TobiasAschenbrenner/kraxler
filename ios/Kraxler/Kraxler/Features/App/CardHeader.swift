@@ -15,12 +15,11 @@ struct CardHeader<Content: View>: View {
 
 struct CardFormHeader<Action: View>: View {
     let title: LocalizedStringKey
-    var onBack: (() -> Void)?
     @ViewBuilder let action: Action
 
     var body: some View {
         CardHeader {
-            CardBackButton(action: onBack)
+            CardBackButton()
                 .frame(minWidth: KraxlerDesign.pillWidth, alignment: .leading)
             Text(title)
                 .font(KraxlerDesign.navigationTitle)

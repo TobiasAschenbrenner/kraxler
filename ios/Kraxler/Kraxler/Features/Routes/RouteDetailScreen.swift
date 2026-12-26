@@ -53,6 +53,7 @@ struct RouteDetailScreen: View {
                     .overlay(alignment: .bottomTrailing) {
                         if let mapArea { ShowAreaButton(area: mapArea) }
                     }
+                    .cardBackNavigation(enabled: header.showsBack, action: header.onBack)
             } else {
                 content
             }

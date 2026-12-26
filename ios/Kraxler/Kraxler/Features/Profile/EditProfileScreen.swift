@@ -77,6 +77,7 @@ struct EditProfileScreen: View {
                     .accessibilityIdentifier("profile-save")
             }
         }
+        .cardBackNavigation()
         .containerBackground(.clear, for: .navigation)
         .toolbar(.hidden, for: .navigationBar)
         .photosPicker(isPresented: $choosingPhoto, selection: $selectedPhoto, matching: .images)

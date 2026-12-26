@@ -49,7 +49,7 @@ struct AreaDetailSheet: View {
             .scrollingCardHeader(reserving: compact ? expandedHeaderHeight : nil) {
                 AreaSummaryHeader(
                     area: area, routes: matches, totalCount: filters.isEmpty ? nil : routeLoader.routes?.count,
-                    compact: compact, closeCard: closeCard, onBack: onBack,
+                    compact: compact, closeCard: closeCard,
                     filters: $filters, issue: downloadNotice?.issue
                 )
                 .padding(.top, KraxlerDesign.grabberHeight)
@@ -64,6 +64,7 @@ struct AreaDetailSheet: View {
                     filterCount: filters.activeTags.count, showFilters: { showsFilters = true }
                 )
             }
+            .cardBackNavigation(enabled: onBack != nil, action: onBack)
             .containerBackground(.clear, for: .navigation)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $showsFilters) {

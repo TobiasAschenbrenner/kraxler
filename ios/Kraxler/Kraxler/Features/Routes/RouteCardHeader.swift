@@ -10,7 +10,7 @@ struct RouteCardHeader: View {
     var body: some View {
         CardHeader {
             if showsBack {
-                CardBackButton(action: onBack)
+                CardBackButton()
                     .accessibilityIdentifier(origin + "-route-back")
             } else {
                 Color.clear.frame(width: KraxlerDesign.controlSize, height: 1)

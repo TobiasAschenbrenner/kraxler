@@ -44,7 +44,7 @@ struct RouteFilterSheet: View {
         }
         .cardScrolling()
         .scrollingCardHeader {
-            CardFormHeader(title: "Map & area filters", onBack: onBack) {
+            CardFormHeader(title: "Map & area filters") {
                 Button("Clear") { draft = RouteFilters() }
                     .accessibilityIdentifier("filters-clear")
                     .disabled(draft.isEmpty)
@@ -52,6 +52,7 @@ struct RouteFilterSheet: View {
         }
         .safeAreaBar(edge: .bottom, spacing: 0) { applyButton }
         .scrollEdgeEffectStyle(.soft, for: .bottom)
+        .cardBackNavigation(action: onBack)
         .containerBackground(.clear, for: .navigation)
         .toolbar(.hidden, for: .navigationBar)
         .tint(KraxlerDesign.actionColor)

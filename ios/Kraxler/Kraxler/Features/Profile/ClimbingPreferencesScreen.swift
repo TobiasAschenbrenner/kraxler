@@ -45,6 +45,7 @@ struct ClimbingPreferencesScreen: View {
                     .accessibilityIdentifier("preferences-save")
             }
         }
+        .cardBackNavigation()
         .containerBackground(.clear, for: .navigation)
         .toolbar(.hidden, for: .navigationBar)
     }

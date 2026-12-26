@@ -10,7 +10,7 @@ struct AreaSummaryHeader: View {
 
     let compact: Bool
     let closeCard: () -> Void
-    let onBack: (() -> Void)?
+    @Environment(\.cardBackAction) private var onBack
     @Binding var filters: RouteFilters
     let issue: DownloadIssue?
     @ScaledMetric(relativeTo: .title2) private var nestedTitleSize: CGFloat = 24
@@ -18,8 +18,8 @@ struct AreaSummaryHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: KraxlerDesign.controlSpacing) {
-                if let onBack {
-                    CardBackButton(action: onBack)
+                if onBack != nil {
+                    CardBackButton()
                         .accessibilityLabel("Back to Downloads")
                         .accessibilityIdentifier("area-downloads-back")
                 }

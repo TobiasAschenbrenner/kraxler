@@ -28,13 +28,10 @@ struct KraxlerPillButtonStyle: ButtonStyle {
 }
 
 struct CardBackButton: View {
-    var action: (() -> Void)?
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.cardBackAction) private var back
 
     var body: some View {
-        Button {
-            if let action { action() } else { dismiss() }
-        } label: {
+        Button { back?() } label: {
             Image(systemName: "chevron.backward")
         }
         .buttonStyle(KraxlerIconButtonStyle())

@@ -27,7 +27,8 @@ struct KraxlerCard<Content: View>: View {
         let progress = min(1, max(0, (travel - half) / max(1, height - half)))
         let margin = 8 * (1 - progress)
         let shape = ConcentricRectangle(
-            uniformTopCorners: .fixed(32), uniformBottomCorners: CardCorners.bottom(progress: progress)
+            uniformTopCorners: .fixed(KraxlerDesign.cardTopRadius),
+            uniformBottomCorners: CardCorners.bottom(progress: progress)
         )
 
         return content
@@ -74,12 +75,11 @@ struct KraxlerCard<Content: View>: View {
     private var grabber: some View {
         Capsule()
             .fill(.secondary.opacity(0.45))
-            .frame(width: 44, height: 5)
-            .frame(maxWidth: .infinity)
-            .frame(height: KraxlerDesign.grabberHeight)
+            .frame(width: 60, height: 4)
+            .padding(.top, 6)
+            .frame(maxWidth: .infinity, minHeight: KraxlerDesign.grabberHeight, alignment: .top)
             .contentShape(Rectangle())
             // The grabber is outside the scrolling content's pan recognizer.
-            // A short swipe across its 32-point height should still work.
             .gesture(
                 DragGesture(minimumDistance: 0, coordinateSpace: .global)
                     .onChanged { translation = $0.translation.height }

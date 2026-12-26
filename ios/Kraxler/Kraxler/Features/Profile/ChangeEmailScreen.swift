@@ -9,20 +9,23 @@ struct ChangeEmailScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var address = ""
     @State private var password = ""
-    @State private var confirmPassword = false
     @State private var editing = false
     @FocusState private var focused: Field?
 
     private enum Field { case address, password }
 
     private var pending: String? {
-        editing || confirmPassword ? nil : session.verification.replacement
+        editing ? nil : session.verification.replacement
     }
 
     var body: some View {
         Form {
             if let pending {
-                EmailVerificationView(address: pending) { await send(to: pending) }
+                EmailVerificationView(address: pending) {
+                    address = pending
+                    editing = true
+                    focused = .password
+                }
                     .listRowBackground(Color.clear)
                     .id("email-top")
             } else {
@@ -49,6 +52,8 @@ struct ChangeEmailScreen: View {
         .onChange(of: focused) { if focused != nil { cardActions?.expand() } }
         .onChange(of: session.emailUpdated) { _, updated in if updated { dismiss() } }
         .onAppear { session.showChangeScreen(true) }
+        .onChange(of: address) { if !session.sendingLink { session.clearEmailFeedback() } }
+        .onChange(of: password) { if !password.isEmpty { session.clearEmailFeedback() } }
         .onDisappear {
             password = ""
             session.showChangeScreen(false)
@@ -68,20 +73,18 @@ struct ChangeEmailScreen: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .focused($focused, equals: .address)
-                .disabled(session.sendingLink || confirmPassword)
+                .disabled(session.sendingLink)
                 .accessibilityIdentifier("change-email-address")
         }
         .listRowBackground(sections.group)
-        if confirmPassword {
-            Section("Current password") {
-                SecureField("Password", text: $password)
-                    .textContentType(.password)
-                    .focused($focused, equals: .password)
-                    .disabled(session.sendingLink)
-                    .accessibilityIdentifier("change-email-password")
-            }
-            .listRowBackground(sections.group)
+        Section("Current password") {
+            SecureField("Password", text: $password)
+                .textContentType(.password)
+                .focused($focused, equals: .password)
+                .disabled(session.sendingLink)
+                .accessibilityIdentifier("change-email-password")
         }
+        .listRowBackground(sections.group)
         VStack(spacing: 12) {
             if let failure = session.verificationError {
                 Text(failure.localizedDescription)
@@ -103,7 +106,7 @@ struct ChangeEmailScreen: View {
                 }
                 .buttonStyle(KraxlerPrimaryButtonStyle(prominent: true))
                 .disabled(!EmailVerificationState.isNewAddress(address, current: current)
-                          || session.sendingLink || seconds > 0 || (confirmPassword && password.isEmpty))
+                          || session.sendingLink || seconds > 0 || password.isEmpty)
                 .accessibilityIdentifier("change-email-send")
             }
         }
@@ -112,16 +115,14 @@ struct ChangeEmailScreen: View {
     }
 
     private func send(to destination: String) async {
-        let credential = confirmPassword ? password : nil
+        let credential = password
         password = ""
         focused = nil
         await session.sendVerification(to: destination, password: credential)
         if session.verificationError == .recentLogin || session.verificationError == .wrongPassword {
             address = destination
-            confirmPassword = true
             focused = .password
         } else if session.verificationError == nil {
-            confirmPassword = false
             editing = false
         }
     }
@@ -130,9 +131,6 @@ struct ChangeEmailScreen: View {
         if let pending {
             address = pending
             editing = true
-        } else if confirmPassword {
-            password = ""
-            confirmPassword = false
         } else {
             dismiss()
         }

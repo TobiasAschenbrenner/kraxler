@@ -41,6 +41,20 @@ final class AuthSession {
     private(set) var verificationError: VerificationFailure?
     private(set) var emailUpdated = false
     private(set) var needsSignIn = false
+    // A one-use suggestion for the next sign-in, never proof of a completed change.
+    private var signInSuggestion: String?
+
+    func takeSignInSuggestion() -> String? {
+        defer { signInSuggestion = nil }
+        return signInSuggestion
+    }
+
+    func requestPasswordReset(email: String) async throws {
+        let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard EmailVerificationState.isValidAddress(address) else { throw CredentialFailure.invalidEmail }
+        guard client.isConfigured() else { throw CredentialFailure.unavailable }
+        try await client.verification.requestReset(address)
+    }
     private(set) var confirmingChange = false
     private var generation = 0
     private let defaults: UserDefaults?
@@ -76,7 +90,7 @@ final class AuthSession {
 
         stopObservingAccount = client.observeAccount { [weak self] account in
             // Firebase can revoke a session as part of applying a new address.
-            if account == nil, self?.verification.replacement != nil { self?.needsSignIn = true }
+            if account == nil, self?.verification.replacement != nil { self?.prepareForSignIn() }
             self?.receive(account)
             self?.configurationState = .ready
         }
@@ -130,7 +144,15 @@ final class AuthSession {
 
         try client.signOut()
         needsSignIn = false
+        signInSuggestion = nil
         receive(nil)
+    }
+
+    private func prepareForSignIn() {
+        needsSignIn = true
+        if let sent = verification.sentAt, (0..<3600).contains(now().timeIntervalSince(sent)) {
+            signInSuggestion = verification.replacement
+        }
     }
 
     private func receive(_ user: AuthenticatedAccount?) {
@@ -146,7 +168,10 @@ final class AuthSession {
             verificationError = nil
             emailUpdated = false
             confirmingChange = false
-            if user != nil { needsSignIn = false }
+            if user != nil {
+                needsSignIn = false
+                signInSuggestion = nil
+            }
         }
         if let user, let previous = identity, user.id == previous.id,
            user.email != previous.email || (previous.requiresVerification && !user.requiresVerification) {
@@ -178,6 +203,10 @@ final class AuthSession {
         } else {
             guard let replacement, EmailVerificationState.isNewAddress(replacement, current: user.email) else {
                 verificationError = .invalidEmail
+                return
+            }
+            guard let password, !password.isEmpty else {
+                verificationError = .recentLogin
                 return
             }
         }
@@ -214,7 +243,7 @@ final class AuthSession {
     private func handleVerificationError(_ error: Error) {
         let failure = error as? VerificationFailure ?? .unavailable
         if failure == .expiredSession {
-            needsSignIn = true
+            prepareForSignIn()
             try? client.signOut()
             receive(nil)
         } else {

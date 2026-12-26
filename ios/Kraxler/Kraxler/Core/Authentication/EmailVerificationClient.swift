@@ -28,13 +28,13 @@ enum VerificationFailure: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .recentLogin: "Confirm your password to change your email."
-        case .wrongPassword: "Check your password and try again."
+        case .wrongPassword: "Incorrect password."
         case .invalidEmail: "Enter a valid email address."
         case .duplicateEmail: "That email can’t be used. Try a different address."
-        case .throttled: "Too many requests. Please try again later."
-        case .offline: "Check your connection and try again."
+        case .throttled: "Too many attempts. Try again later."
+        case .offline: "Check your internet connection."
         case .expiredSession: "Please sign in again."
-        case .unavailable: "Something went wrong. Please try again."
+        case .unavailable: "Something went wrong. Try again."
         }
     }
 
@@ -57,6 +57,7 @@ enum VerificationFailure: LocalizedError, Equatable {
 @MainActor
 struct EmailVerificationClient {
     let send: (_ id: String, _ replacement: String?, _ password: String?) async throws -> Void
+    let requestReset: (_ email: String) async throws -> Void
     let refresh: (_ previous: AuthenticatedAccount) async throws -> AuthenticatedAccount
 
     static let firebase = forFirebase(branded: BrandedVerificationDelivery()) { Auth.auth().currentUser }
@@ -76,7 +77,10 @@ struct EmailVerificationClient {
             send: { id, replacement, password in
                 let user = try currentUser(id)
                 do {
-                    if replacement != nil, let password, let email = user.email {
+                    if replacement != nil {
+                        guard let password, !password.isEmpty, let email = user.email else {
+                            throw VerificationFailure.recentLogin
+                        }
                         let credential = EmailAuthProvider.credential(withEmail: email, password: password)
                         _ = try await user.reauthenticate(with: credential)
                     }
@@ -92,6 +96,10 @@ struct EmailVerificationClient {
                     }
                 } catch let error as VerificationFailure { throw error }
                 catch { throw VerificationFailure(error) }
+            },
+            requestReset: { email in
+                guard let branded else { throw VerificationFailure.unavailable }
+                try await branded.requestPasswordReset(email: email)
             },
             refresh: { previous in
                 let user = try currentUser(previous.id)

@@ -6,6 +6,8 @@ final class ApprovedScreenTests: XCTestCase {
     @MainActor
     func testAuthenticationButtonStatesInBothAppearances() throws {
         for appearance in ["light", "dark"] {
+            var creationTitle: CGRect?
+            var creationEmail: CGRect?
             for mode in ["create-account", "sign-in"] {
                 let app = XCUIApplication()
                 app.launchArguments = ["-ui-test-signed-out", "-appAppearance", appearance]
@@ -22,6 +24,15 @@ final class ApprovedScreenTests: XCTestCase {
 
                 let emailField = app.textFields["authentication-email"].firstMatch
                 XCTAssertTrue(emailField.waitForExistence(timeout: 5))
+                let title = app.staticTexts["authentication-form-title"].frame
+                if mode == "create-account" {
+                    creationTitle = title
+                    creationEmail = emailField.frame
+                } else {
+                    XCTAssertEqual(title.origin, creationTitle?.origin)
+                    XCTAssertEqual(title.height, creationTitle?.height)
+                    XCTAssertEqual(emailField.frame, creationEmail)
+                }
                 emailField.tap()
                 emailField.typeText("climber@example.com")
                 XCTAssertFalse(submitButton.isEnabled)

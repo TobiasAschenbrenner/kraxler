@@ -118,6 +118,7 @@ final class AuthenticationClientSpy {
     private var observer: AuthenticationClient.AccountObserver?
     var tokenError: Error?
     var onSend: (String, String?, String?) async throws -> Void = { _, _, _ in }
+    var onReset: (String) async throws -> Void = { _ in }
     var onRefresh: (AuthenticatedAccount) async throws -> AuthenticatedAccount = { $0 }
     private(set) var signOutCallCount = 0
     private(set) var appleSignInCallCount = 0
@@ -167,6 +168,7 @@ final class AuthenticationClientSpy {
             },
             verification: EmailVerificationClient(
                 send: { [self] in try await onSend($0, $1, $2) },
+                requestReset: { [self] in try await onReset($0) },
                 refresh: { [self] in try await onRefresh($0) }
             ),
             signOut: { [self] in

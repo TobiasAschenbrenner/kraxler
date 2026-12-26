@@ -1,13 +1,19 @@
 import SwiftUI
 
 struct CredentialsScreen: View {
-    let mode: AuthenticationScreen.Mode
+    @State private var mode: AuthenticationScreen.Mode
+
+    init(mode: AuthenticationScreen.Mode) {
+        _mode = State(initialValue: mode)
+    }
 
     @Environment(AuthSession.self) private var authSession
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var email = ""
     @State private var password = ""
     @State private var isSubmitting = false
-    @State private var errorMessage: String?
+    @State private var failure: CredentialFailure?
+    @State private var showingReset = false
     @State private var isPasswordVisible = false
     @FocusState private var focusedField: Field?
 
@@ -22,14 +28,10 @@ struct CredentialsScreen: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    VStack(alignment: .leading, spacing: 24) {
-                        if mode == .createAccount {
-                            KraxlerBrandMark(size: 62)
-                        }
-                        Text(mode.rawValue)
-                            .font(.largeTitle.bold())
-                            .accessibilityIdentifier("authentication-form-title")
-                    }
+                    Text(mode.rawValue)
+                        .font(.largeTitle.bold())
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("authentication-form-title")
 
                     VStack(spacing: 14) {
                         authenticationField(systemImage: "envelope") {
@@ -68,21 +70,14 @@ struct CredentialsScreen: View {
                             .frame(minWidth: 28, minHeight: 44)
                         }
                         .textContentType(mode == .signIn ? .password : .newPassword)
+                        // Start a fresh AutoFill field when leaving password creation.
+                        .id(mode)
                         .accessibilityIdentifier("authentication-password")
                     }
+                    .disabled(isSubmitting)
 
-                    if mode == .createAccount {
-                        Label("Use at least \(AccountPasswordPolicy.minimumLength) characters", systemImage: "checkmark.shield")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    if let errorMessage {
-                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                            .font(.subheadline)
-                            .foregroundStyle(.red)
-                            .accessibilityIdentifier("authentication-error")
-                    }
+                    feedbackRow
+                        .padding(.top, -24)
 
                     Button {
                         Task { await submit() }
@@ -107,12 +102,127 @@ struct CredentialsScreen: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
+        .onAppear {
+            if mode == .signIn, email.isEmpty, let suggested = authSession.takeSignInSuggestion() {
+                email = suggested
+                focusedField = .password
+            }
+        }
+        .onChange(of: email) { failure = nil }
+        .onChange(of: password) { failure = nil }
+        .navigationDestination(isPresented: $showingReset) {
+            ForgotPasswordScreen(email: $email)
+        }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
     }
 
-    private func authenticationField<FieldContent: View>(
+    private var feedbackRow: some View {
+        // Choose the arrangement from the text size, never from the error state.
+        let stacked = dynamicTypeSize >= .xxLarge
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 12))
+
+        return layout {
+            ZStack(alignment: .leading) {
+                CredentialWarning(failure: failure)
+                if mode == .createAccount {
+                    Label("Use at least \(AccountPasswordPolicy.minimumLength) characters", systemImage: "checkmark.shield")
+                        .foregroundStyle(.secondary)
+                        .opacity(failure == nil ? 1 : 0)
+                        .accessibilityHidden(failure != nil)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Group {
+                if mode == .signIn {
+                    Button("Forgot password?") {
+                        password = ""
+                        failure = nil
+                        focusedField = nil
+                        showingReset = true
+                    }
+                    .accessibilityIdentifier("authentication-forgot-password")
+                } else {
+                    Button("Sign in") {
+                        password = ""
+                        email = email.trimmingCharacters(in: .whitespacesAndNewlines)
+                        isPasswordVisible = false
+                        failure = nil
+                        mode = .signIn
+                        focusedField = .password
+                    }
+                    .opacity(failure == .inUse ? 1 : 0)
+                    .disabled(failure != .inUse)
+                    .accessibilityHidden(failure != .inUse)
+                    .accessibilityIdentifier("authentication-existing-sign-in")
+                }
+            }
+            .foregroundStyle(KraxlerDesign.accent)
+            .fixedSize(horizontal: !stacked, vertical: true)
+            .frame(minHeight: 44)
+            .disabled(isSubmitting)
+        }
+        .font(.subheadline.weight(.medium))
+    }
+
+    private var canSubmit: Bool {
+        email.contains("@") && (mode == .createAccount
+            ? AccountPasswordPolicy.accepts(password)
+            : !password.isEmpty)
+    }
+
+    private func submit() async {
+        guard canSubmit, !isSubmitting else { return }
+        guard EmailVerificationState.isValidAddress(email.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+            failure = .invalidEmail
+            return
+        }
+        isSubmitting = true
+        failure = nil
+
+        defer { isSubmitting = false }
+
+        let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            switch mode {
+            case .signIn:
+                try await authSession.signIn(email: email, password: password)
+            case .createAccount:
+                try await authSession.createAccount(email: email, password: password)
+            }
+        } catch {
+            failure = CredentialFailure(error)
+        }
+    }
+}
+
+struct CredentialWarning: View {
+    let failure: CredentialFailure?
+
+    var body: some View {
+        // Reserve the tallest message at the available width, including wrapped lines.
+        ZStack(alignment: .leading) {
+            ForEach(CredentialFailure.allCases, id: \.self) { message in
+                Label(message.localizedDescription, systemImage: "exclamationmark.triangle.fill")
+                    .opacity(failure == message ? 1 : 0)
+                    .accessibilityHidden(failure != message)
+                    .accessibilityIdentifier("authentication-error")
+            }
+        }
+        .font(.footnote.weight(.medium))
+        .foregroundStyle(KraxlerDesign.warning)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .allowsHitTesting(false)
+    }
+}
+
+extension View {
+    func authenticationField<FieldContent: View>(
         systemImage: String,
         @ViewBuilder content: () -> FieldContent
     ) -> some View {
@@ -132,31 +242,6 @@ struct CredentialsScreen: View {
         .overlay {
             RoundedRectangle(cornerRadius: KraxlerDesign.compactRadius)
                 .stroke(.primary.opacity(0.08), lineWidth: 0.5)
-        }
-    }
-
-    private var canSubmit: Bool {
-        email.contains("@") && (mode == .createAccount
-            ? AccountPasswordPolicy.accepts(password)
-            : !password.isEmpty)
-    }
-
-    private func submit() async {
-        isSubmitting = true
-        errorMessage = nil
-
-        defer { isSubmitting = false }
-
-        let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
-        do {
-            switch mode {
-            case .signIn:
-                try await authSession.signIn(email: email, password: password)
-            case .createAccount:
-                try await authSession.createAccount(email: email, password: password)
-            }
-        } catch {
-            errorMessage = error.localizedDescription
         }
     }
 }

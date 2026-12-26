@@ -30,6 +30,9 @@ private final class UITestAuthenticationState {
                 }
             },
             signIn: { [self] email, _ in
+                if ProcessInfo.processInfo.arguments.contains("-ui-test-invalid-login") {
+                    throw CredentialFailure.incorrect
+                }
                 updateAccount(
                     AuthenticatedAccount(id: "ui-test-account", email: email)
                 )
@@ -51,6 +54,9 @@ private final class UITestAuthenticationState {
                 )
             },
             createAccount: { [self] email, _ in
+                if ProcessInfo.processInfo.arguments.contains("-ui-test-duplicate-email") {
+                    throw CredentialFailure.inUse
+                }
                 let created = AuthenticatedAccount(id: "ui-test-account", email: email, emailVerified: false)
                 updateAccount(created)
                 return created
@@ -63,9 +69,13 @@ private final class UITestAuthenticationState {
                     replacement = address
                     checks = 0
                 },
+                requestReset: { _ in },
                 refresh: { [self] previous in
                     guard ProcessInfo.processInfo.arguments.contains("-ui-test-confirm-email"),
                           previous.requiresVerification || replacement != nil else { return previous }
+                    if replacement != nil && ProcessInfo.processInfo.arguments.contains("-ui-test-email-revoked") {
+                        throw VerificationFailure.expiredSession
+                    }
                     checks += 1
                     guard checks >= 2 else { return previous }
                     let result = AuthenticatedAccount(id: previous.id, email: replacement ?? previous.email)

@@ -38,7 +38,9 @@ TEST_RUNNER_KRAXLER_AUTH_EMULATOR=1 xcodebuild test \
 ### Device checks before merging
 
 - Register with email and password. Confirm the map stays closed, including after relaunch. Check that resend unlocks after 30 seconds. Open the link on a second device and return to Kraxler. The map should open automatically.
-- Open Profile → Edit Profile, start a name edit and tap the email row. Request a new address and confirm the current password if prompted. The original email should work until the link is opened. Check the update message and preserved name draft, or sign back in with the new email if Firebase ended the session.
+- Open Profile → Edit Profile, start a name edit and tap the email row. Enter a new address and confirm the current password. Verify the form stays disabled until both are present. The original email should work until the link is opened. Check the update message and preserved name draft, or sign back in with the suggested address if Firebase ended the session. A voluntary sign-out should never prefill the next sign-in.
 - Check that saved routes and ticks still belong to the same account. Relaunch offline with a verified account and open a downloaded area.
+- Register with an existing address. Check the inline warning and Sign in link. Only the email should carry over. Enter a wrong password and check that editing clears the warning.
+- Choose Forgot password, send the reset link, and check the countdown. Set a new password in the browser, then sign in again. Check expired, previously used and mismatched links in the local test environment.
 - Check Apple and Google sign-in separately. Each should open the map without a verification prompt and display a provider-managed address.
 - Check invalid, expired and reused links once [branded delivery](../backend/README.md#enable-branded-email-on-the-existing-server) is enabled. Until then, the current server uses Firebase's standard messages. No Resend key belongs in the iPhone app.

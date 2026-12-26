@@ -9,11 +9,14 @@ struct EmailVerificationState: Codable, Equatable {
         return Int(min(30, max(0, ceil(sentAt.addingTimeInterval(30).timeIntervalSince(date)))))
     }
 
+    static func isValidAddress(_ email: String) -> Bool {
+        email.utf8.count <= 254 && email.wholeMatch(of: #/[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+/#) != nil
+    }
+
     static func isNewAddress(_ address: String, current: String?) -> Bool {
         let address = address.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let current, address.caseInsensitiveCompare(current) != .orderedSame,
-              address.utf8.count <= 254 else { return false }
-        return address.wholeMatch(of: #/[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+/#) != nil
+        guard let current, address.caseInsensitiveCompare(current) != .orderedSame else { return false }
+        return isValidAddress(address)
     }
 
     static func key(_ id: String) -> String { "verification.\(id)" }

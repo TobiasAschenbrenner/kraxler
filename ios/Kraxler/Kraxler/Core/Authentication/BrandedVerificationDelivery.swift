@@ -18,13 +18,25 @@ struct BrandedVerificationDelivery {
         self.transport = transport
     }
 
+    func requestPasswordReset(email: String) async throws {
+        var request = makeRequest(path: "account/password-reset")
+        request.httpBody = try JSONEncoder().encode(["email": email])
+        do {
+            let (_, response) = try await transport(request)
+            switch (response as? HTTPURLResponse)?.statusCode {
+            case 202: return
+            case 400: throw VerificationFailure.invalidEmail
+            case 429: throw VerificationFailure.throttled
+            default: throw VerificationFailure.unavailable
+            }
+        } catch is URLError {
+            throw VerificationFailure.offline
+        }
+    }
+
     func send(token: String, replacement: String?) async throws -> Result {
-        let endpoint = APIClient.defaultBaseURL.appending(path: "account/send")
-        var request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25)
-        request.httpMethod = "POST"
-        request.httpShouldHandleCookies = false
+        var request = makeRequest(path: "account/send")
         request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(Payload(newEmail: replacement))
 
         do {
@@ -49,6 +61,15 @@ struct BrandedVerificationDelivery {
         } catch is URLError {
             throw VerificationFailure.offline
         }
+    }
+
+    private func makeRequest(path: String) -> URLRequest {
+        let endpoint = APIClient.defaultBaseURL.appending(path: path)
+        var request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25)
+        request.httpMethod = "POST"
+        request.httpShouldHandleCookies = false
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        return request
     }
 
     private final class NoRedirect: NSObject, URLSessionTaskDelegate {

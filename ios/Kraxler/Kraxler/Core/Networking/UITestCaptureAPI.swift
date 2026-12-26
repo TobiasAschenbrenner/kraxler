@@ -65,11 +65,17 @@
             "usesDefaultAvatar": false,
         ]
 
+        private static var cuvierName: String {
+            let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("-ui-test-wrapped-area") { return "Richard-Wagner-Fels" }
+            if arguments.contains("-ui-test-long-area-name") { return "Cuvier — Secteur de la Marie-Rose" }
+            return "Cuvier"
+        }
+
         private let areas: [[String: Any]] = [
             [
                 "id": "cuvier", "type": "climbingArea",
-                "name": ProcessInfo.processInfo.arguments.contains("-ui-test-wrapped-area")
-                    ? "Richard-Wagner-Fels" : "Cuvier",
+                "name": CaptureFixtures.cuvierName,
                 "location": ["type": "Point", "coordinates": [2.63823, 48.44704]],
             ],
             [

@@ -304,6 +304,40 @@ final class AreaDetailPanelTests: XCTestCase {
     }
 
     @MainActor
+    func testLongAreaLabelAndActionsWhenReturningFromRoute() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark", extra: ["-ui-test-long-area-name"])
+        _ = openCuvierFromSearch(in: app)
+        let grabber = app.buttons["area-detail-grabber"]
+        let filter = app.buttons["route-filter-button"]
+        waitForStablePosition(of: grabber)
+        let position = filter.frame
+        for height in ["Collapsed", "Expanded"] {
+            if height == "Expanded" {
+                grabber.swipeUp()
+                waitForStablePosition(of: grabber)
+            }
+            app.buttons["route-link-marie-rose"].tap()
+            let back = app.buttons["area-route-back"]
+            XCTAssertTrue(back.waitForExistence(timeout: 5))
+            XCTAssertFalse(filter.exists)
+            let names = app.staticTexts.matching(identifier: "route-area-name")
+            XCTAssertEqual(names.count, 1)
+            XCTAssertEqual(names.firstMatch.label, "Cuvier — Secteur de la Marie-Rose")
+            XCTAssertGreaterThan(names.firstMatch.frame.minX, back.frame.maxX)
+            XCTAssertLessThan(names.firstMatch.frame.maxX, app.buttons["area-route-close"].frame.minX)
+            capture("Long area name in \(height) route")
+            back.tap()
+            XCTAssertTrue(app.staticTexts["area-detail-name"].waitForExistence(timeout: 5))
+            XCTAssertTrue(filter.isHittable)
+            XCTAssertEqual(filter.frame, position)
+            XCTAssertEqual(app.buttons.matching(identifier: "route-filter-button").count, 1)
+            XCTAssertFalse(app.buttons["route-show-area"].exists)
+            XCTAssertEqual(grabber.value as? String, height)
+        }
+    }
+
+    @MainActor
     func testOverflowingRouteNameKeepsOneLabelAndStableButtons() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-long-route", "-ui-test-long-name"])

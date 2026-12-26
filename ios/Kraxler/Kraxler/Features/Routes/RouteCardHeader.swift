@@ -25,14 +25,11 @@ struct RouteCardHeader: View {
                         .accessibilityIdentifier("route-header-name")
                 }
                 if let areaName {
-                    HStack(spacing: 7) {
-                        if routeName == nil { KraxlerBrandMark(size: 24) }
-                        CardName(name: areaName)
-                            .font(routeName == nil ? KraxlerDesign.navigationTitle : KraxlerDesign.cardSubtitle)
-                            .foregroundStyle(routeName == nil ? .primary : .secondary)
-                            .accessibilityAddTraits(routeName == nil ? .isHeader : [])
-                            .accessibilityIdentifier("route-area-name")
-                    }
+                    CardName(name: areaName, showsBrandMark: routeName == nil)
+                        .font(routeName == nil ? KraxlerDesign.navigationTitle : KraxlerDesign.cardSubtitle)
+                        .foregroundStyle(routeName == nil ? .primary : .secondary)
+                        .accessibilityAddTraits(routeName == nil ? .isHeader : [])
+                        .accessibilityIdentifier("route-area-name")
                 }
             }
             .id(routeName != nil)

@@ -3,25 +3,38 @@ import SwiftUI
 /// A single readable pass for a name that cannot fit between the card controls.
 struct CardName: View {
     let name: String
+    var showsBrandMark = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            Text(name).fixedSize(horizontal: true, vertical: false)
+            label.fixedSize(horizontal: true, vertical: false)
             if reduceMotion {
-                Text(name).truncationMode(.tail)
+                label.truncationMode(.tail)
             } else {
-                OverflowingName(name: name).id(name)
+                OverflowingName(name: name, label: label).id(name)
             }
         }
         .lineLimit(1)
     }
+
+    @ViewBuilder private var label: some View {
+        if showsBrandMark {
+            HStack(spacing: 7) {
+                KraxlerBrandMark(size: 24)
+                Text(name)
+            }
+        } else {
+            Text(name)
+        }
+    }
 }
 
-private struct OverflowingName: View {
+private struct OverflowingName<Label: View>: View {
     let name: String
+    let label: Label
     @Environment(\.layoutDirection) private var direction
-    @State private var textWidth: CGFloat = 0
+    @State private var labelWidth: CGFloat = 0
     @State private var offset: CGFloat = 0
     @State private var fadeLeading = false
 
@@ -35,9 +48,9 @@ private struct OverflowingName: View {
             .frame(maxWidth: .infinity)
             .overlay(alignment: .leading) {
                 HStack(spacing: gap) {
-                    Text(name)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { textWidth = $0 }
-                    Text(name)
+                    label
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { labelWidth = $0 }
+                    label
                 }
                 .fixedSize()
                 .offset(x: direction == .rightToLeft ? offset : -offset)
@@ -53,14 +66,15 @@ private struct OverflowingName: View {
                         .frame(width: 28)
                 }
             }
+            .contentShape(.accessibility, Rectangle())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(name))
             .accessibilityAddTraits(.isStaticText)
-            .task(id: textWidth) {
+            .task(id: labelWidth) {
                 offset = 0
                 fadeLeading = false
-                guard textWidth > 0 else { return }
-                let distance = textWidth + gap
+                guard labelWidth > 0 else { return }
+                let distance = labelWidth + gap
                 let duration = Double(distance / speed)
                 do {
                     try await Task.sleep(for: .seconds(1.35))

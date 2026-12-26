@@ -5,77 +5,59 @@ struct AreaSummaryHeader: View {
     let routes: [ClimbingRoute]?
     let totalCount: Int?
 
-    let compact: Bool
-    let closeCard: () -> Void
-    let onBack: (() -> Void)?
     @Binding var filters: RouteFilters
     let issue: DownloadIssue?
-    @ScaledMetric(relativeTo: .title2) private var nestedTitleSize: CGFloat = 24
+    @Environment(\.cardTitleIsInline) private var inline
+
+    // A warning follows the title into the bar. Never show two copies while
+    // the large heading is only partly covered.
+    private var summaryIssue: DownloadIssue? { inline ? nil : issue }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: KraxlerDesign.controlSpacing) {
-                if let onBack {
-                    CardBackButton(action: onBack)
-                        .accessibilityLabel("Back to Downloads")
-                        .accessibilityIdentifier("area-downloads-back")
-                }
-                Text(area.name)
-                    .font(compact ? .title2.bold() : titleFont)
-                    .multilineTextAlignment(onBack == nil ? .leading : .center)
-                    .lineLimit(compact ? 1 : 2)
-                    .minimumScaleFactor(0.82)
-                    .frame(maxWidth: .infinity, minHeight: KraxlerDesign.controlSize,
-                           alignment: onBack == nil ? .leading : .center)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("area-detail-name")
-                CardCloseButton(action: closeCard)
-                    .accessibilityLabel("Close area")
-                    .accessibilityIdentifier("area-detail-close")
-            }
-            .padding(.horizontal, KraxlerDesign.pagePadding)
-            .padding(.bottom, compact ? 6 : 14)
+            Text(area.name)
+                .font(KraxlerDesign.cardTitle)
+                .lineLimit(2)
+                .minimumScaleFactor(0.82)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("area-detail-name")
+                .padding(.bottom, 8)
 
             ZStack(alignment: .leading) {
                 metadata
                     .opacity(useSummaryLine ? 0 : 1)
                     .accessibilityHidden(useSummaryLine)
-                if compact || width < warningWidth {
+                if width < warningWidth {
                     // Reserve the longest warning at this text size before it
                     // appears. Wrapped text must not shift a scrolled route.
                     Text(DownloadIssue.mobileDisabled.rawValue)
                         .font(.footnote.weight(.semibold))
                         .fixedSize(horizontal: false, vertical: true)
                         .hidden()
-                    if let issue { warning(issue) }
+                    if let summaryIssue { warning(summaryIssue) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, KraxlerDesign.pagePadding)
-            .padding(.bottom, compact ? 10 : 16)
+            .padding(.bottom, 16)
 
             if !filters.isEmpty {
                 AppliedRouteFilters(filters: $filters)
-                    .padding(.horizontal, KraxlerDesign.pagePadding)
                     .padding(.bottom, 8)
             }
 
-            if !compact {
-                HStack(spacing: 8) {
-                    Text("Routes")
-                        .font(.title3.bold())
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("area-routes-heading")
-                    Spacer(minLength: 0)
-                    if !useSummaryLine, let issue {
-                        warning(issue)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.82)
-                    }
+            HStack(spacing: 8) {
+                Text("Routes")
+                    .font(.title3.bold())
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("area-routes-heading")
+                Spacer(minLength: 0)
+                if !useSummaryLine, let summaryIssue {
+                    warning(summaryIssue)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
                 }
-                .padding(.bottom, 12)
-                .padding(.horizontal, KraxlerDesign.pagePadding)
             }
+            .padding(.bottom, 12)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
@@ -84,7 +66,7 @@ struct AreaSummaryHeader: View {
     @ScaledMetric(relativeTo: .footnote) private var warningWidth: CGFloat = 350
 
     private var useSummaryLine: Bool {
-        issue != nil && (compact || width < warningWidth)
+        summaryIssue != nil && width < warningWidth
     }
 
     private func warning(_ issue: DownloadIssue) -> some View {
@@ -117,8 +99,24 @@ struct AreaSummaryHeader: View {
         .minimumScaleFactor(0.78)
     }
 
-    private var titleFont: Font {
-        onBack == nil ? KraxlerDesign.cardTitle : .system(size: nestedTitleSize, weight: .bold)
+    var inlineTitle: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(area.name)
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("area-inline-name")
+            if let issue {
+                warning(issue)
+            } else if let routes {
+                Text(countLabel(routes.count))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("area-inline-count")
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func countLabel(_ count: Int) -> String {
@@ -129,8 +127,12 @@ struct AreaSummaryHeader: View {
     }
 
     private func metadataItem(_ title: String, systemImage: String) -> some View {
-        Label(title, systemImage: systemImage)
-            .labelStyle(.titleAndIcon)
+        // A List reserves a leading icon column for each Label, which
+        // truncates the discipline in a half-height card.
+        HStack(spacing: 5) {
+            Image(systemName: systemImage).accessibilityHidden(true)
+            Text(title)
+        }
     }
 
     private func gradeRange(for routes: [ClimbingRoute]) -> String? {

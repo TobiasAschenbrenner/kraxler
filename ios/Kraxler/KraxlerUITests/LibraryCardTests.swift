@@ -12,8 +12,7 @@ final class LibraryCardTests: XCTestCase {
         XCTAssertFalse(entry.label.contains("Ticked"))
 
         let picker = app.segmentedControls.firstMatch
-        let list = app.collectionViews.firstMatch
-        XCTAssertGreaterThanOrEqual(list.frame.minY - picker.frame.maxY, 12)
+        XCTAssertGreaterThanOrEqual(entry.frame.minY - picker.frame.maxY, 12)
         picker.buttons["Ticked"].tap()
         entry.tap()
 

@@ -43,16 +43,16 @@ struct LibraryScreen: View {
     }
 
     private var libraryContent: some View {
-        VStack(spacing: 0) {
-            CardTitleHeader(title: "Library", identifier: "library", closeCard: closeCard)
-            sectionPicker
-            if case .loaded = personalRoutesStore.loadState {
-                LibrarySyncStatus(store: personalRoutesStore)
+        routeList
+            .scrollingCardHeader { inline in
+                CardTitleHeader(title: "Library", identifier: "library", closeCard: closeCard, inline: inline)
+                sectionPicker
+                if case .loaded = personalRoutesStore.loadState {
+                    LibrarySyncStatus(store: personalRoutesStore)
+                }
             }
-            routeList
-                .id(selectedSection)
-        }
-        .containerBackground(.clear, for: .navigation)
+            .id(selectedSection)
+            .containerBackground(.clear, for: .navigation)
     }
 
     private var sectionPicker: some View {

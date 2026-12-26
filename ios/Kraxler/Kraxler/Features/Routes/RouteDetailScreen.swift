@@ -45,11 +45,21 @@ struct RouteDetailScreen: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if let header { namedHeader(header) }
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        Group {
+            if let header {
+                content
+                    .scrollingCardHeader { inline in
+                        namedHeader(header, inline: inline)
+                    }
+                    .fadeBehindCardActions(visible: mapArea != nil)
+                    .overlay(alignment: .bottomTrailing) {
+                        if let mapArea { ShowAreaButton(area: mapArea) }
+                    }
+            } else {
+                content
+            }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .toolbarBackground(.hidden, for: .navigationBar)
         .task(
             id: RouteContentRequestKey(
@@ -63,9 +73,21 @@ struct RouteDetailScreen: View {
         }
     }
 
-    private func namedHeader(_ header: RouteCardHeader) -> RouteCardHeader {
+    private var missingDownload: Bool {
+        climbingRepository.isOffline && climbingRepository.downloadedArea(for: routeID) == nil
+    }
+
+    private var mapArea: ClimbingArea? {
+        guard case .loaded = routeState, !missingDownload else { return nil }
+        return area
+    }
+
+    private func namedHeader(_ header: RouteCardHeader, inline: Bool) -> RouteCardHeader {
         var result = header
         result.areaName = area?.name ?? areaName
+        if inline, case .loaded(let route, _) = routeState {
+            result.inlineRoute = route.name
+        }
         return result
     }
 
@@ -76,8 +98,6 @@ struct RouteDetailScreen: View {
             RouteDetailPlaceholder()
 
         case .loaded(let route, _):
-            let missingDownload = climbingRepository.isOffline
-                && climbingRepository.downloadedArea(for: route.id) == nil
             let images = missingDownload ? [:] : climbingRepository.localTopoURLs(for: route)
             RouteDetailContent(
                 route: route, localTopoURLs: images, isInCard: header != nil,
@@ -90,10 +110,6 @@ struct RouteDetailScreen: View {
                     )
                     .id(route.id)
                 }
-            }
-            .fadeBehindCardActions(visible: !missingDownload && area != nil && header != nil)
-            .overlay(alignment: .bottomTrailing) {
-                if !missingDownload, let area { ShowAreaButton(area: area) }
             }
 
         case .notAvailableOffline:

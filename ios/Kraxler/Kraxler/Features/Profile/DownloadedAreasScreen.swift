@@ -7,34 +7,33 @@ struct DownloadedAreasScreen: View {
     @State private var pendingRemoval: OfflineAreaManifest?
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            downloadList.clipped()
-        }
-        .containerBackground(.clear, for: .navigation)
-        .tint(KraxlerDesign.accent)
-        .toolbar(.hidden, for: .navigationBar)
-        .safeAreaInset(edge: .bottom) {
-            if let pendingRemoval {
-                HStack {
-                    Text(pendingRemoval.area.name).lineLimit(1)
-                    Spacer()
-                    Button("Undo") { self.pendingRemoval = nil }
-                        .buttonStyle(KraxlerPillButtonStyle())
-                        .accessibilityIdentifier("undo-download-removal")
+        downloadList
+            .safeAreaBar(edge: .top, spacing: 0) { header.contentShape(Rectangle()) }
+            .scrollEdgeEffectStyle(.soft, for: .top)
+            .containerBackground(.clear, for: .navigation)
+            .tint(KraxlerDesign.accent)
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .bottom) {
+                if let pendingRemoval {
+                    HStack {
+                        Text(pendingRemoval.area.name).lineLimit(1)
+                        Spacer()
+                        Button("Undo") { self.pendingRemoval = nil }
+                            .buttonStyle(KraxlerPillButtonStyle())
+                            .accessibilityIdentifier("undo-download-removal")
+                    }
+                    .padding(.horizontal)
+                    .padding(.bottom, 8)
                 }
-                .padding(.horizontal)
-                .padding(.bottom, 8)
             }
-        }
-        .task { await offlineDownloadsStore.load() }
-        .task(id: pendingRemoval?.id) {
-            guard let pendingRemoval else { return }
-            do { try await Task.sleep(for: .seconds(5)) } catch { return }
-            guard self.pendingRemoval?.id == pendingRemoval.id else { return }
-            finishRemoval()
-        }
-        .onDisappear { finishRemoval() }
+            .task { await offlineDownloadsStore.load() }
+            .task(id: pendingRemoval?.id) {
+                guard let pendingRemoval else { return }
+                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                guard self.pendingRemoval?.id == pendingRemoval.id else { return }
+                finishRemoval()
+            }
+            .onDisappear { finishRemoval() }
     }
 
     private var header: some View {

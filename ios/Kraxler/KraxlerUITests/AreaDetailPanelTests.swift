@@ -26,6 +26,7 @@ final class AreaDetailPanelTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(filter.frame.height, 48)
             XCTAssertGreaterThanOrEqual(download.frame.height, 48)
             XCTAssertEqual(close.frame.maxX, panel.frame.maxX - 20, accuracy: 1)
+            XCTAssertEqual(close.frame.midY - panel.frame.minY, panel.frame.maxX - close.frame.midX, accuracy: 1)
             XCTAssertTrue(download.exists)
             XCTAssertLessThan(download.frame.maxX, close.frame.minX)
             XCTAssertEqual(filter.frame.midY, download.frame.midY, accuracy: 1)
@@ -67,7 +68,7 @@ final class AreaDetailPanelTests: XCTestCase {
     }
 
     @MainActor
-    func testLongListCompactsOnlyTheHeaderAndKeepsLastRowReachable() {
+    func testAreaTitleMovesIntoBarAndBackWithoutObscuringLastRoute() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-long-area"])
         _ = openCuvierFromSearch(in: app)
@@ -80,12 +81,20 @@ final class AreaDetailPanelTests: XCTestCase {
         waitForStablePosition(of: handle)
         XCTAssertLessThan(handle.frame.minY, originalTop - 100)
         let fullTop = handle.frame.minY
-        XCTAssertTrue(heading.exists)
+        let title = app.staticTexts["area-detail-name"]
+        let originalTitle = title.frame
+        let headingY = heading.frame.midY
+        let first = app.buttons["route-link-marie-rose"]
+        XCTAssertGreaterThan(first.frame.minY, heading.frame.maxY)
         list.swipeUp()
-        XCTAssertTrue(heading.waitForNonExistence(timeout: 4))
         XCTAssertEqual(handle.frame.minY, fullTop, accuracy: 2)
-        XCTAssertTrue(app.staticTexts["area-detail-name"].exists)
-        capture("Compact header")
+        let inline = app.staticTexts["area-inline-name"]
+        XCTAssertTrue(inline.waitForExistence(timeout: 4))
+        XCTAssertEqual(inline.label, "Cuvier")
+        XCTAssertLessThan(inline.frame.height, originalTitle.height)
+        XCTAssertTrue(app.staticTexts["area-inline-count"].exists)
+        XCTAssertFalse(first.isHittable)
+        capture("Inline area title over scrolled routes")
         let last = app.buttons["route-link-long-18"]
         let filter = app.buttons["route-filter-button"]
         for _ in 0..<7 {
@@ -95,11 +104,41 @@ final class AreaDetailPanelTests: XCTestCase {
         XCTAssertTrue(last.isHittable)
         XCTAssertLessThan(last.frame.maxY, filter.frame.minY)
         for _ in 0..<7 {
-            if heading.exists { break }
+            if !inline.exists && first.exists { break }
             list.swipeDown()
         }
-        XCTAssertTrue(heading.waitForExistence(timeout: 4))
+        XCTAssertTrue(inline.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(first.isHittable)
+        XCTAssertEqual(heading.frame.midY, headingY, accuracy: 1)
         XCTAssertEqual(handle.frame.minY, fullTop, accuracy: 2)
+    }
+
+    @MainActor
+    func testRouteTitleJoinsAreaInGlassBarAndReturnsWhenScrolledBack() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark", extra: ["-ui-test-long-route"])
+        _ = openCuvierFromSearch(in: app)
+        app.buttons["area-detail-grabber"].tap()
+        app.buttons["route-link-marie-rose"].tap()
+        let area = app.staticTexts["route-area-name"]
+        XCTAssertTrue(area.waitForExistence(timeout: 5))
+        let close = app.buttons["area-route-close"]
+        let original = close.frame
+        let scroll = app.scrollViews["route-detail-screen"].firstMatch
+        scroll.swipeUp()
+        let title = app.descendants(matching: .any)["route-inline-title"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertTrue(title.label.contains("Cuvier"))
+        XCTAssertTrue(title.label.contains("La Marie-Rose"))
+        XCTAssertEqual(close.frame.midY, original.midY, accuracy: 1)
+        capture("Area and route inline")
+        for _ in 0..<4 {
+            if area.exists { break }
+            scroll.swipeDown()
+        }
+        XCTAssertTrue(area.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["route-detail-name"].isHittable)
+        XCTAssertFalse(title.exists)
     }
 
     @MainActor

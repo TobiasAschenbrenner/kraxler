@@ -129,7 +129,10 @@
                 "discipline": "bouldering",
                 "grade": ["system": "fontainebleau", "value": grade, "rank": rank],
                 "styles": [style], "lengthMeters": length, "pitches": 1,
-                "description": "A historic, slightly overhanging problem with polished holds.",
+                "description": String(
+                    repeating: "A historic, slightly overhanging problem with polished holds. ",
+                    count: ProcessInfo.processInfo.arguments.contains("-ui-test-long-route") ? 28 : 1
+                ).trimmingCharacters(in: .whitespaces),
                 "topos": id == "marie-rose"
                     && ProcessInfo.processInfo.arguments.contains("-ui-test-offline")
                     ? [

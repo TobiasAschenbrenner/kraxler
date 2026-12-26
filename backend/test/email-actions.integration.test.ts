@@ -1,0 +1,87 @@
+import request from "supertest";
+import { describe, expect, it, vi } from "vitest";
+
+import { app } from "../src/app.js";
+import { confirmEmail } from "../src/auth/email-actions.js";
+import { environment } from "../src/config/environment.js";
+
+const input = { mode: "verifyEmail", oobCode: "sample-code" };
+
+describe("email action pages", () => {
+  it("does not consume, echo or cache a code on GET", async () => {
+    const page = await request(app).get("/account/action").query(input);
+    expect(page.status).toBe(200);
+    expect(page.headers["cache-control"]).toContain("no-store");
+    expect(page.headers["referrer-policy"]).toBe("no-referrer");
+    expect(page.text).toContain("Kraxler");
+    expect(page.text).not.toContain(input.oobCode);
+    for (const asset of ["action.js", "action.css", "mark.png", "terrain.svg"]) {
+      expect((await request(app).get("/account/" + asset)).status).toBe(200);
+    }
+  });
+
+  it("does not echo credentials on an unknown account path", async () => {
+    const response = await request(app).get("/account/unknown").query(input);
+    expect(response.status).toBe(404);
+    expect(response.text).not.toContain(input.oobCode);
+  });
+
+  it("retains only trusted Firebase account recovery parameters", async () => {
+    const old = { ...environment };
+    try {
+      Object.assign(environment, { firebaseProjectId: "demo-kraxler", firebaseWebApiKey: "fixture" });
+      const response = await request(app).get("/account/action").query({
+        ...input, mode: "recoverEmail", apiKey: "other", continueUrl: "https://example.invalid",
+      });
+      const destination = new URL(response.headers.location);
+      expect(response.status).toBe(303);
+      expect(destination.origin).toBe("https://demo-kraxler.firebaseapp.com");
+      expect(destination.searchParams.get("apiKey")).toBe("fixture");
+      expect(destination.searchParams.has("continueUrl")).toBe(false);
+    } finally { Object.assign(environment, old); }
+  });
+
+  it("rejects malformed, unsupported and mismatched operations before applying a code", async () => {
+    const send = vi.fn(async () => Response.json({ requestType: "RECOVER_EMAIL" }));
+    expect(await confirmEmail({ ...input, mode: "signIn" }, "key", send)).toBe("invalid");
+    expect(await confirmEmail({ ...input, oobCode: "" }, "key", send)).toBe("invalid");
+    expect(await confirmEmail(input, undefined, send)).toBe("unavailable");
+    expect(send).not.toHaveBeenCalled();
+    expect(await confirmEmail(input, "key", send)).toBe("invalid");
+    expect(send).toHaveBeenCalledTimes(1);
+    expect((await request(app).post("/account/confirm").send({ ...input, apiKey: "injected" })).body)
+      .toEqual({ result: "invalid" });
+  });
+
+  it.each([
+    ["verifyEmail", "VERIFY_EMAIL", "verified"],
+    ["verifyAndChangeEmail", "VERIFY_AND_CHANGE_EMAIL", "updated"],
+  ])("confirms %s only after Firebase applies it", async (mode, requestType, result) => {
+    const send = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ requestType }))
+      .mockResolvedValueOnce(Response.json({ email: "private@example.com" }));
+    expect(await confirmEmail({ ...input, mode }, "key", send)).toBe(result);
+    expect(send.mock.calls.map(([url]) => (url as URL).pathname)).toEqual([
+      "/v1/accounts:resetPassword", "/v1/accounts:update",
+    ]);
+    for (const [, init] of send.mock.calls) {
+      expect(init?.method).toBe("POST");
+      expect(JSON.parse(String(init?.body))).toEqual({ oobCode: input.oobCode });
+    }
+  });
+
+  it.each([
+    ["EXPIRED_OOB_CODE", "expired"], ["INVALID_OOB_CODE", "invalid"], ["INTERNAL_ERROR", "unavailable"],
+  ])("handles %s without a false success", async (message, result) => {
+    const failure = () => Response.json({ error: { message } }, { status: 400 });
+    expect(await confirmEmail(input, "key", async () => failure())).toBe(result);
+    const send = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ requestType: "VERIFY_EMAIL" }))
+      .mockResolvedValueOnce(failure());
+    expect(await confirmEmail(input, "key", send)).toBe(result);
+  });
+
+  it("treats a network interruption as retryable", async () => {
+    expect(await confirmEmail(input, "key", async () => { throw Error("offline"); })).toBe("unavailable");
+  });
+});

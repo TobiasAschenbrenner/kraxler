@@ -5,6 +5,7 @@ import {
   type AuthTokenVerifier,
   verifyFirebaseAuthToken,
 } from "./auth/auth-token.js";
+import { createEmailActionRouter } from "./auth/email-actions.js";
 import { environment } from "./config/environment.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 import { createRequestLogger } from "./middleware/request-logger.js";
@@ -30,6 +31,9 @@ export const createApp = (
 
   expressApp.disable("x-powered-by");
   expressApp.use(helmet());
+
+  // Action codes are single-use credentials. Keep their URLs out of HTTP logs.
+  expressApp.use("/account", createEmailActionRouter());
 
   if (environment.nodeEnv !== "test") {
     expressApp.use(createRequestLogger());

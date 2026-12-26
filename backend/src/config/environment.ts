@@ -9,6 +9,7 @@ const environmentSchema = z.object({
     .string()
     .min(1)
     .default("mongodb://127.0.0.1:27017/kraxler"),
+  FIREBASE_WEB_API_KEY: z.string().trim().optional(),
   FIREBASE_PROJECT_ID: z.string().trim().min(1).optional(),
 });
 
@@ -19,6 +20,7 @@ if (!result.success) {
 }
 
 export const environment = {
+  firebaseWebApiKey: result.data.FIREBASE_WEB_API_KEY,
   firebaseProjectId: result.data.FIREBASE_PROJECT_ID,
   mongoDbUri: result.data.MONGODB_URI,
   nodeEnv: result.data.NODE_ENV,

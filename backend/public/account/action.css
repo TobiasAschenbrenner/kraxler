@@ -1,0 +1,63 @@
+:root {
+  color-scheme: light dark;
+  --accent: light-dark(#087dad, #65cdfb);
+  --muted: light-dark(#465c6a, #afc4d2);
+  background: light-dark(#f7fcff, #071421);
+  color: light-dark(#0b2434, #eff9ff);
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+body {
+  min-height: 100svh;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  background: radial-gradient(ellipse at 2% 110%, #149bde26, transparent 62%),
+              radial-gradient(ellipse at 100% -12%, #229fdf20, transparent 58%);
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: var(--accent);
+  mask: url("/account/terrain.svg") center/cover;
+  opacity: .13;
+}
+header, main { position: relative; }
+header {
+  position: absolute;
+  top: max(2rem, env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  font: 730 1.65rem ui-rounded, system-ui, sans-serif;
+  letter-spacing: -.05em;
+}
+main { padding: 8rem 1.25rem 6rem; }
+#badge {
+  width: 4.25rem;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 1.65rem;
+  background: light-dark(#dceef6, #19364c);
+  color: var(--muted);
+  border-radius: 50%;
+  box-shadow: 0 0 0 .55rem #139bda13;
+}
+#badge.success { background: var(--accent); color: light-dark(white, #012a41); }
+svg { width: 52%; }
+h1 { margin: 0; font-size: clamp(1.7rem, 6vw, 2.2rem); letter-spacing: -.04em; }
+p { max-width: 20rem; margin: .75rem auto; color: var(--muted); line-height: 1.5; text-wrap: balance; }
+button {
+  background: var(--accent);
+  color: light-dark(white, #012a41);
+  border: none;
+  border-radius: 2rem;
+  padding: .85rem 1.65rem;
+  margin-top: 1rem;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}

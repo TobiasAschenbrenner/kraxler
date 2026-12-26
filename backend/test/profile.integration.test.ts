@@ -171,3 +171,52 @@ describe("user profiles", () => {
     expect(avatars.remove.mock.calls[0]![0]).not.toBe(stored?.avatarPublicId);
   });
 });
+
+describe("onboarding and climbing preferences", () => {
+  const path = "/api/v1/me/profile/preferences";
+  const save = (body: object) => request(app).put(path).auth("alice", { type: "bearer" }).send(body);
+  const read = (owner = "alice") => request(app).get("/api/v1/me/profile").auth(owner, { type: "bearer" });
+  const sport = { discipline: "sport", scale: "french", minimum: "6a", maximum: "7b" };
+
+  it("authenticates writes and keeps a skipped setup unrestricted and private", async () => {
+    const skipped = { styles: [], onboarding: "skipped" };
+    expect((await request(app).put(path).send(skipped)).status).toBe(401);
+    expect((await save(skipped)).body.data).toEqual(skipped);
+    expect((await read()).body.data).toEqual({ displayName: null, avatarBase64: null,
+      avatarUrl: null, usesDefaultAvatar: false, preferences: skipped });
+    const bob = await read("bob");
+    expect(bob.body.supportsPreferences).toBe(true);
+    expect(bob.body.data.preferences).toBeUndefined();
+    expect((await save({ styles: [sport] })).body.data).toEqual({ styles: [sport], onboarding: "skipped" });
+  });
+
+  it("retains styles during profile edits and does not touch photos on preference changes", async () => {
+    const preferences = { onboarding: "completed", styles: [
+      sport, { discipline: "trad", scale: "uiaa" }, { discipline: "bouldering", scale: "vScale", maximum: "V9" },
+    ] };
+    expect((await save(preferences)).body.data).toEqual(preferences);
+    const edit = await request(app).put("/api/v1/me/profile").auth("alice", { type: "bearer" })
+      .send({ ...profile, avatarBase64: jpeg });
+    expect(edit.body.data.preferences).toEqual(preferences);
+    const styles = [{ discipline: "bouldering", scale: "fontainebleau", minimum: "6A" }];
+    expect((await save({ styles })).status).toBe(200);
+    expect((await read()).body.data).toEqual({ ...profile, avatarUrl: uploadedPhoto.url,
+      preferences: { styles, onboarding: "completed" } });
+    expect(avatars.upload).toHaveBeenCalledTimes(1);
+    expect(avatars.remove).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { styles: [sport, sport] },
+    { styles: [{ ...sport, minimum: "8a" }] },
+    { styles: [{ discipline: "bouldering", scale: "uiaa" }] },
+    { styles: [{ ...sport, maximum: "invalid" }] },
+    { styles: [{ ...sport, unknown: true }] },
+    { styles: [], userId: "bob" },
+    { styles: [], onboarding: "pending" },
+    { styles: [], avatarUrl: "https://example.test/other.jpg" },
+  ])("rejects malformed or out-of-scope settings", async (body) => {
+    expect((await save(body)).status).toBe(400);
+    expect(await UserProfileModel.countDocuments()).toBe(0);
+  });
+});

@@ -30,6 +30,22 @@ The service listens on port `3000` by default.
 - `GET /health` confirms that the API process is running.
 - `GET /ready` confirms that the API can serve requests and reach MongoDB.
 
+## Profile preferences
+
+Authenticated clients read the profile at `GET /api/v1/me/profile`. The response includes `supportsPreferences: true` and, when saved, `data.preferences`. The existing profile update only edits the name and photo.
+
+Use `PUT /api/v1/me/profile/preferences` to replace the signed-in user's styles and grade bounds. An empty array leaves every discipline available. Omitted bounds mean Any. The app sends `onboarding` only when completing or skipping setup. Subsequent preference changes preserve that decision.
+
+```json
+{
+  "styles": [
+    { "discipline": "sport", "scale": "french", "minimum": "6a", "maximum": "7b" },
+    { "discipline": "bouldering", "scale": "vScale" }
+  ],
+  "onboarding": "completed"
+}
+```
+
 ## Email verification
 
 Private endpoints require a verified email on password sign-ins. Apple and Google sign-ins can continue directly. The check runs on the claims from a Firebase Admin verified ID token. Public climbing data stays available.

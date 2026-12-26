@@ -1,19 +1,35 @@
 import { ApiError } from "../../errors/api-error.js";
 import type { AvatarStorage, StoredAvatar } from "./avatar-storage.js";
 import { UserProfileModel, type UserProfile } from "./profile.model.js";
-import type { ProfileUpdate } from "./profile.validation.js";
+import type { ProfilePreferences, ProfileUpdate } from "./profile.validation.js";
 
-type ProfileFields = Pick<UserProfile, "displayName" | "avatarBase64" | "avatarUrl" | "usesDefaultAvatar">;
+type ProfileFields = Pick<UserProfile, "displayName" | "avatarBase64" | "avatarUrl" | "usesDefaultAvatar" | "preferences">;
 
 const serializeProfile = (profile: ProfileFields | null) => ({
   displayName: profile?.displayName ?? null,
   avatarBase64: profile?.avatarBase64 ?? null,
   avatarUrl: profile?.avatarUrl ?? null,
   usesDefaultAvatar: profile?.usesDefaultAvatar ?? false,
+  ...(profile?.preferences && { preferences: profile.preferences }),
 });
 
 export const getUserProfile = async (userId: string) =>
   serializeProfile(await UserProfileModel.findOne({ userId }).lean().exec());
+
+// Only touch preference fields. Profile edits and avatar cleanup have a separate lifecycle.
+export const updatePreferences = async (userId: string, update: ProfilePreferences) => {
+  const profile = await UserProfileModel.findOneAndUpdate(
+    { userId },
+    {
+      $set: {
+        "preferences.styles": update.styles,
+        ...(update.onboarding && { "preferences.onboarding": update.onboarding }),
+      },
+    },
+    { upsert: true, returnDocument: "after", runValidators: true },
+  ).lean().exec();
+  return profile.preferences;
+};
 
 export const updateUserProfile = async (
   userId: string,

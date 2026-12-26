@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import { gradeRankFor, gradeSystems } from "../routes/grade.js";
+import { routeDisciplines } from "../routes/route.model.js";
+
 const avatarSchema = z.string().max(65_536).refine((value) => {
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value)) return false;
   const image = Buffer.from(value, "base64");
@@ -19,3 +22,26 @@ export const profileSchema = z.object({
 );
 
 export type ProfileUpdate = z.infer<typeof profileSchema>;
+
+const styleSchema = z.strictObject({
+  discipline: z.enum(routeDisciplines),
+  scale: z.enum(gradeSystems),
+  minimum: z.string().max(8).optional(),
+  maximum: z.string().max(8).optional(),
+}).refine(({ discipline, scale, minimum, maximum }) => {
+  const boulderScale = scale === "fontainebleau" || scale === "vScale";
+  if ((discipline === "bouldering") !== boulderScale) return false;
+  const lower = minimum === undefined ? 0 : gradeRankFor(scale, minimum);
+  const upper = maximum === undefined ? Infinity : gradeRankFor(scale, maximum);
+  return lower !== undefined && upper !== undefined && lower <= upper;
+}, "Choose a valid grade range for this discipline.");
+
+export const preferencesSchema = z.strictObject({
+  styles: z.array(styleSchema).max(routeDisciplines.length).refine(
+    (styles) => new Set(styles.map((style) => style.discipline)).size === styles.length,
+    "Choose each discipline once.",
+  ),
+  onboarding: z.enum(["completed", "skipped"]).optional(),
+});
+
+export type ProfilePreferences = z.infer<typeof preferencesSchema>;

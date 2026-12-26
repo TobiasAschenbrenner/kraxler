@@ -32,21 +32,19 @@ struct RouteDetailContent<Actions: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: compact ? 18 : KraxlerDesign.sectionGroupSpacing) {
-                routeHeader
-                if missingDownload {
-                    Label("Download this area when online to see the map and topo.", systemImage: "icloud.slash")
-                        .foregroundStyle(.secondary)
-                        .font(.subheadline)
-                        .accessibilityIdentifier("route-download-required")
+                VStack(alignment: .leading, spacing: KraxlerDesign.controlSpacing) {
+                    routeHeader
+                    if missingDownload {
+                        Label("Download this area when online to see the map and topo.", systemImage: "icloud.slash")
+                            .foregroundStyle(.secondary)
+                            .font(.subheadline)
+                            .accessibilityIdentifier("route-download-required")
+                    }
+                    facts
                 }
-                facts
 
                 if !missingDownload, let topos = route.topos, !topos.isEmpty {
-                    CardSection(title: "Route topo") {
-                        ForEach(topos) { topo in
-                            RouteTopoCard(topo: topo, localImageURL: localTopoURLs[topo.id])
-                        }
-                    }
+                    RouteTopoSection(topos: topos, localImageURLs: localTopoURLs)
                 }
 
                 if !route.styles.isEmpty {
@@ -80,7 +78,7 @@ struct RouteDetailContent<Actions: View>: View {
     }
 
     private var routeHeader: some View {
-        VStack(alignment: .leading, spacing: KraxlerDesign.controlSpacing) {
+        VStack(alignment: .leading, spacing: 4) {
             Group {
                 if compact {
                     CardName(name: route.name)

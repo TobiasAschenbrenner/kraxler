@@ -215,6 +215,35 @@ final class AreaDetailPanelTests: XCTestCase {
     }
 
     @MainActor
+    func testRouteSummaryAndSharedOrDistinctTopoNumbers() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark", extra: ["-ui-test-gallery"])
+        _ = openCuvierFromSearch(in: app)
+        let grabber = app.buttons["area-detail-grabber"]
+        grabber.swipeUp()
+        waitForStablePosition(of: grabber)
+        app.buttons["route-link-marie-rose"].tap()
+        let save = app.buttons["route-save-button"]
+        waitForStablePosition(of: save)
+        capture("Route summary and shared topo number")
+        let title = app.staticTexts["route-detail-name"]
+        XCTAssertEqual(save.frame.minY - title.frame.maxY, 4, accuracy: 1)
+        XCTAssertEqual(save.frame.midY, app.staticTexts["route-detail-grade"].frame.midY, accuracy: 1)
+        XCTAssertEqual(app.buttons["route-show-area"].frame.height, 46, accuracy: 1)
+        let captions = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Route number 14"))
+        XCTAssertEqual(captions.count, 1)
+        XCTAssertEqual(captions.firstMatch.frame.midY, app.staticTexts["Route topo"].frame.midY, accuracy: 2)
+        XCTAssertTrue(app.otherElements["route-topo-marie-rose-2"].exists)
+        app.buttons["area-route-back"].tap()
+        app.buttons["route-link-dernier-jeu"].tap()
+        XCTAssertTrue(app.otherElements["route-topo-dernier-jeu-1"].waitForExistence(timeout: 4))
+        capture("Route with separate topo numbers")
+        XCTAssertEqual(captions.count, 1)
+        XCTAssertTrue(app.staticTexts["Route number 15"].exists)
+        XCTAssertGreaterThan(captions.firstMatch.frame.minY, app.staticTexts["Route topo"].frame.maxY)
+    }
+
+    @MainActor
     func testOverflowingRouteNameKeepsOneLabelAndStableButtons() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-long-route", "-ui-test-long-name"])

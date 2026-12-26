@@ -1,7 +1,47 @@
 import SwiftUI
 
-struct RouteTopoCard: View {
+struct RouteTopoSection: View {
+    let topos: [ClimbingRoute.Topo]
+    let localImageURLs: [String: URL]
+
+    private var commonNumber: String? {
+        guard topos.count > 1, let first = topos.first,
+              topos.allSatisfy({ $0.routeNumber == first.routeNumber }) else { return nil }
+        return first.routeNumber
+    }
+
+    var body: some View {
+        let number = commonNumber
+        VStack(alignment: .leading, spacing: KraxlerDesign.sectionHeadingGap) {
+            HStack {
+                CardSectionHeading(title: "Route topo")
+                if let number {
+                    Spacer()
+                    TopoNumber(number: number)
+                        .padding(.trailing, KraxlerDesign.pagePadding)
+                }
+            }
+            ForEach(topos) { topo in
+                RouteTopoCard(topo: topo, showNumber: number == nil, localImageURL: localImageURLs[topo.id])
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct TopoNumber: View {
+    let number: String
+
+    var body: some View {
+        Label("Route number \(number)", systemImage: "point.bottomleft.forward.to.point.topright.scurvepath")
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(.secondary)
+    }
+}
+
+private struct RouteTopoCard: View {
     let topo: ClimbingRoute.Topo
+    let showNumber: Bool
     var localImageURL: URL? = nil
 
     var body: some View {
@@ -16,12 +56,7 @@ struct RouteTopoCard: View {
             .frame(maxWidth: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: KraxlerDesign.compactRadius))
 
-            Label(
-                "Route number \(topo.routeNumber)",
-                systemImage: "point.bottomleft.forward.to.point.topright.scurvepath"
-            )
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(.secondary)
+            if showNumber { TopoNumber(number: topo.routeNumber) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("route-topo-\(topo.id)")

@@ -144,15 +144,27 @@
                     repeating: "A historic, slightly overhanging problem with polished holds. ",
                     count: ProcessInfo.processInfo.arguments.contains("-ui-test-long-route") ? 28 : 1
                 ).trimmingCharacters(in: .whitespaces),
-                "topos": id == "marie-rose"
-                    && ProcessInfo.processInfo.arguments.contains("-ui-test-offline")
-                    ? [
-                        [
-                            "id": "test-topo", "imageUrl": "https://localhost/test-topo.png",
-                            "routeNumber": "11", "pixelWidth": 80, "pixelHeight": 60,
-                        ]
-                    ] : [],
+                "topos": topos(for: id),
             ]
+        }
+
+        private func topos(for id: String) -> [[String: Any]] {
+            let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("-ui-test-gallery"), ["marie-rose", "dernier-jeu"].contains(id) {
+                let numbers = id == "marie-rose" ? ["14", "14", "14"] : ["14", "15"]
+                return numbers.enumerated().map { index, number in
+                    [
+                        "id": "\(id)-\(index)",
+                        "imageUrl": "data:image/png;base64," + CaptureURLProtocol.topoImage.base64EncodedString(),
+                        "routeNumber": number, "pixelWidth": 80, "pixelHeight": 60,
+                    ]
+                }
+            }
+            guard id == "marie-rose", arguments.contains("-ui-test-offline") else { return [] }
+            return [[
+                "id": "test-topo", "imageUrl": "https://localhost/test-topo.png",
+                "routeNumber": "11", "pixelWidth": 80, "pixelHeight": 60,
+            ]]
         }
 
         func response(for request: URLRequest) throws -> Any {

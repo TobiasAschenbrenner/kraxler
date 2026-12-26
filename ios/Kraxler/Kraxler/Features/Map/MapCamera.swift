@@ -14,6 +14,7 @@ final class MapCamera {
 
     // Read the live camera and location only when a user requests them.
     @ObservationIgnored var mapProxy: MapProxy?
+    @ObservationIgnored var mapSize: CGSize = .zero
 
     var latestLocation: CLLocation? {
         guard let fix = mapProxy?.location?.latestLocation, let accuracy = fix.horizontalAccuracy else { return nil }
@@ -41,10 +42,16 @@ final class MapCamera {
     }
 
     func expand(_ areas: [ClimbingArea], from zoom: Double, animated: Bool) -> Bool {
-        guard let target = MarkerLayout.expansion(for: areas, zoom: zoom) else { return false }
-        let destination = Viewport.camera(center: target.center, zoom: target.zoom)
+        guard let target = MarkerLayout.expansion(for: areas, zoom: zoom),
+              let map = mapProxy?.map, let first = areas.first else { return false }
+
+        let motion = AreaFanZoom(
+            pin: map.point(for: first.location.coordinate), midpoint: map.point(for: target.center),
+            mapSize: mapSize, zoomChange: target.zoom - map.cameraState.zoom
+        )
+        let destination = Viewport.camera(anchor: motion.anchor, zoom: target.zoom)
         if animated {
-            withViewportAnimation(.easeInOut(duration: 0.35)) { viewport = destination }
+            withViewportAnimation(.easeInOut(duration: motion.duration)) { viewport = destination }
         } else {
             viewport = destination
         }

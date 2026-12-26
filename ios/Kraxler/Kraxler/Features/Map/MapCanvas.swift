@@ -69,6 +69,7 @@ struct MapCanvas: View {
                     camera.scale = CompactMapScale(latitude: state.center.latitude, zoom: state.zoom)
                 }
                 .onAppear { camera.mapProxy = proxy }
+                .onChange(of: geometry.size, initial: true) { _, size in camera.mapSize = size }
                 .task(id: showsLocation) {
                     hasHeading = false
                     guard showsLocation, let location = proxy.location else { return }

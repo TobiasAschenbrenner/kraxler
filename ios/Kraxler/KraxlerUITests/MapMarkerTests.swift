@@ -63,14 +63,23 @@ final class MapMarkerTests: XCTestCase {
         let pins = app.descendants(matching: .any)
         let fan = pins["map-area-group-cuvier"].firstMatch
         XCTAssertTrue(fan.waitForExistence(timeout: 8))
+        // A fan away from the screen center must expand where the user tapped.
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.40))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -100)),
+                    withVelocity: .slow, thenHoldForDuration: 0.4)
+
+        waitForStablePosition(of: fan)
+        let fanX = fan.frame.midX
+        let fanY = fan.frame.midY
+        XCTAssertLessThan(fanY, app.frame.midY - 50)
         fan.tap()
         let cuvier = pins["map-area-cuvier"].firstMatch
         let neighbor = pins["map-area-neighbor"].firstMatch
         XCTAssertTrue(cuvier.waitForExistence(timeout: 5))
         XCTAssertTrue(neighbor.waitForExistence(timeout: 5))
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.40))
-        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -100)),
-                    withVelocity: .slow, thenHoldForDuration: 0.4)
+        waitForStablePosition(of: cuvier)
+        XCTAssertEqual(cuvier.frame.midY, fanY, accuracy: 5)
+        XCTAssertEqual(cuvier.frame.midX, fanX, accuracy: 5)
 
         let title = app.staticTexts["area-detail-name"]
         let route = app.buttons["route-link-marie-rose"]

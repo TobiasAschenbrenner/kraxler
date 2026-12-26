@@ -48,9 +48,7 @@ struct RouteDetailScreen: View {
         Group {
             if let header {
                 content
-                    .scrollingCardHeader { inline in
-                        namedHeader(header, inline: inline)
-                    }
+                    .scrollingCardHeader { namedHeader(header) }
                     .fadeBehindCardActions(visible: mapArea != nil)
                     .overlay(alignment: .bottomTrailing) {
                         if let mapArea { ShowAreaButton(area: mapArea) }
@@ -82,12 +80,9 @@ struct RouteDetailScreen: View {
         return area
     }
 
-    private func namedHeader(_ header: RouteCardHeader, inline: Bool) -> RouteCardHeader {
+    private func namedHeader(_ header: RouteCardHeader) -> RouteCardHeader {
         var result = header
         result.areaName = area?.name ?? areaName
-        if inline, case .loaded(let route, _) = routeState {
-            result.inlineRoute = route.name
-        }
         return result
     }
 

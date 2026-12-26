@@ -68,7 +68,7 @@ final class AreaDetailPanelTests: XCTestCase {
     }
 
     @MainActor
-    func testAreaTitleMovesIntoBarAndBackWithoutObscuringLastRoute() {
+    func testAreaHeaderStaysFixedAndLastRouteRemainsReachable() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-long-area"])
         _ = openCuvierFromSearch(in: app)
@@ -88,13 +88,11 @@ final class AreaDetailPanelTests: XCTestCase {
         XCTAssertGreaterThan(first.frame.minY, heading.frame.maxY)
         list.swipeUp()
         XCTAssertEqual(handle.frame.minY, fullTop, accuracy: 2)
-        let inline = app.staticTexts["area-inline-name"]
-        XCTAssertTrue(inline.waitForExistence(timeout: 4))
-        XCTAssertEqual(inline.label, "Cuvier")
-        XCTAssertLessThan(inline.frame.height, originalTitle.height)
-        XCTAssertTrue(app.staticTexts["area-inline-count"].exists)
+        XCTAssertEqual(title.frame, originalTitle)
+        XCTAssertEqual(heading.frame.midY, headingY, accuracy: 1)
+        XCTAssertTrue(app.staticTexts["22 routes"].isHittable)
         XCTAssertFalse(first.isHittable)
-        capture("Inline area title over scrolled routes")
+        capture("Fixed area header over scrolled routes")
         let last = app.buttons["route-link-long-18"]
         let filter = app.buttons["route-filter-button"]
         for _ in 0..<7 {
@@ -104,17 +102,17 @@ final class AreaDetailPanelTests: XCTestCase {
         XCTAssertTrue(last.isHittable)
         XCTAssertLessThan(last.frame.maxY, filter.frame.minY)
         for _ in 0..<7 {
-            if !inline.exists && first.exists { break }
+            if first.exists && first.isHittable { break }
             list.swipeDown()
         }
-        XCTAssertTrue(inline.waitForNonExistence(timeout: 4))
+        XCTAssertEqual(title.frame, originalTitle)
         XCTAssertTrue(first.isHittable)
         XCTAssertEqual(heading.frame.midY, headingY, accuracy: 1)
         XCTAssertEqual(handle.frame.minY, fullTop, accuracy: 2)
     }
 
     @MainActor
-    func testRouteTitleJoinsAreaInGlassBarAndReturnsWhenScrolledBack() {
+    func testRouteScrollKeepsTheOriginalAreaHeader() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-long-route"])
         _ = openCuvierFromSearch(in: app)
@@ -124,21 +122,21 @@ final class AreaDetailPanelTests: XCTestCase {
         XCTAssertTrue(area.waitForExistence(timeout: 5))
         let close = app.buttons["area-route-close"]
         let original = close.frame
+        let areaFrame = area.frame
+        let route = app.staticTexts["route-detail-name"]
         let scroll = app.scrollViews["route-detail-screen"].firstMatch
         scroll.swipeUp()
-        let title = app.descendants(matching: .any)["route-inline-title"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 5))
-        XCTAssertTrue(title.label.contains("Cuvier"))
-        XCTAssertTrue(title.label.contains("La Marie-Rose"))
+        XCTAssertFalse(route.isHittable)
+        XCTAssertEqual(area.label, "Cuvier")
+        XCTAssertEqual(area.frame, areaFrame)
         XCTAssertEqual(close.frame.midY, original.midY, accuracy: 1)
-        capture("Area and route inline")
+        capture("Route description under fixed area header")
         for _ in 0..<4 {
-            if area.exists { break }
+            if route.isHittable { break }
             scroll.swipeDown()
         }
-        XCTAssertTrue(area.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["route-detail-name"].isHittable)
-        XCTAssertFalse(title.exists)
+        XCTAssertTrue(route.isHittable)
+        XCTAssertEqual(area.frame, areaFrame)
     }
 
     @MainActor
@@ -171,6 +169,30 @@ final class AreaDetailPanelTests: XCTestCase {
         app.buttons["Remove download"].tap()
         XCTAssertTrue(download.waitForExistence(timeout: 8))
         XCTAssertFalse(menu.exists)
+    }
+
+    @MainActor
+    func testLargeTextFilterScrollKeepsBothActionsInPlace() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark", extra: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"
+        ])
+        app.buttons["map-filter-button"].tap()
+        let handle = app.buttons["filters-grabber"]
+        handle.tap()
+        waitForStablePosition(of: handle)
+        let header = app.staticTexts["Map & area filters"]
+        let apply = app.buttons["filters-apply"]
+        let originalHeader = header.frame
+        let originalButton = apply.frame
+        let slab = app.buttons["style-slab"]
+        let styleY = slab.frame.midY
+        slab.swipeUp()
+        XCTAssertLessThan(slab.frame.midY, styleY)
+        XCTAssertEqual(header.frame, originalHeader)
+        XCTAssertEqual(apply.frame, originalButton)
+        XCTAssertTrue(apply.isHittable)
+        capture("Scrolled filters with large text")
     }
 
     @MainActor

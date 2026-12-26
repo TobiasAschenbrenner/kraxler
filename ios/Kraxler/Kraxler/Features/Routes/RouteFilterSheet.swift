@@ -27,31 +27,31 @@ struct RouteFilterSheet: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                section("Climb") {
+                    rows { ClimbFilterRows(filters: $draft) }
+                }
+                section("Climbing style") {
+                    ClimbingStyleChips(selection: $draft.styles)
+                }
+                section("Route") {
+                    rows { RouteFilterRows(filters: $draft) }
+                }
+            }
+            .padding(.horizontal, KraxlerDesign.pagePadding)
+            .padding(.vertical, 8)
+        }
+        .cardScrolling()
+        .scrollingCardHeader {
             CardFormHeader(title: "Map & area filters", onBack: onBack) {
                 Button("Clear") { draft = RouteFilters() }
                     .accessibilityIdentifier("filters-clear")
                     .disabled(draft.isEmpty)
             }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    section("Climb") {
-                        rows { ClimbFilterRows(filters: $draft) }
-                    }
-                    section("Climbing style") {
-                        ClimbingStyleChips(selection: $draft.styles)
-                    }
-                    section("Route") {
-                        rows { RouteFilterRows(filters: $draft) }
-                    }
-                }
-                .padding(.horizontal, KraxlerDesign.pagePadding)
-                .padding(.vertical, 8)
-            }
-            .cardScrolling()
-            Divider()
-            applyButton
         }
+        .safeAreaBar(edge: .bottom, spacing: 0) { applyButton }
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
         .containerBackground(.clear, for: .navigation)
         .toolbar(.hidden, for: .navigationBar)
         .tint(KraxlerDesign.actionColor)
@@ -96,8 +96,12 @@ struct RouteFilterSheet: View {
                 .font(.headline)
                 .foregroundStyle(enabled ? KraxlerDesign.filterLabel : .secondary)
                 .frame(maxWidth: .infinity, minHeight: 56)
-                .background(enabled ? KraxlerDesign.filterFill : KraxlerDesign.sectionBackground, in: Capsule())
                 .contentShape(Capsule())
+                .glassEffect(
+                    .regular.tint(enabled ? KraxlerDesign.filterFill.opacity(0.84) : nil)
+                        .interactive(enabled),
+                    in: .capsule
+                )
         }
         .buttonStyle(.plain)
         .disabled(!enabled)

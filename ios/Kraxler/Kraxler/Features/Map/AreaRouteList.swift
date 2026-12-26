@@ -4,40 +4,27 @@ struct AreaRouteList<Destination: View>: View {
     let routes: [ClimbingRoute]
     let personalRoutesStore: PersonalRoutesStore?
     @Binding var filters: RouteFilters
-    let summary: AreaSummaryHeader
     @ViewBuilder let destination: (ClimbingRoute) -> Destination
 
     @Environment(\.cardSections) private var sections
 
     var body: some View {
         if routes.isEmpty {
-            VStack(spacing: 0) {
-                summary.padding(.horizontal, KraxlerDesign.pagePadding)
-                emptyState.padding(.bottom, AreaActionPill.bottomClearance)
-            }
+            emptyState.padding(.bottom, AreaActionPill.bottomClearance)
         } else {
             List {
-                Section {
-                    summary
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                }
-                Section {
-                    ForEach(routes) { route in
-                        NavigationLink {
-                            destination(route)
-                        } label: {
-                            RouteSummaryRow(route: route, personalState: personalRoutesStore?.cachedState(for: route.id))
-                        }
-                        .accessibilityIdentifier("route-link-\(route.id)")
+                ForEach(routes) { route in
+                    NavigationLink {
+                        destination(route)
+                    } label: {
+                        RouteSummaryRow(route: route, personalState: personalRoutesStore?.cachedState(for: route.id))
                     }
+                    .accessibilityIdentifier("route-link-\(route.id)")
                 }
                 .listRowBackground(sections.group)
             }
             .cardScrolling()
             .listStyle(.insetGrouped)
-            .listSectionSpacing(0)
-            .contentMargins(.horizontal, KraxlerDesign.pagePadding, for: .scrollContent)
             .scrollContentBackground(.hidden)
             .contentMargins(.top, 0, for: .scrollContent)
             .contentMargins(.bottom, AreaActionPill.bottomClearance, for: .scrollContent)

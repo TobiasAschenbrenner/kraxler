@@ -63,13 +63,14 @@ final class ProfileCardTests: XCTestCase {
         let close = app.buttons["profile-close"]
         waitForStablePosition(of: close)
         let originalHeader = close.frame
+        let title = app.staticTexts["profile-title"]
+        let titleFrame = title.frame
         list.swipeUp()
         // The glass settles between physical pixels on a 3x display.
         XCTAssertEqual(close.frame.midY, originalHeader.midY, accuracy: 0.5)
         XCTAssertEqual(close.frame.midX, originalHeader.midX, accuracy: 0.5)
-        let title = app.staticTexts["profile-title"]
+        XCTAssertEqual(title.frame, titleFrame)
         XCTAssertEqual(title.frame.midY, close.frame.midY, accuracy: 1)
-        XCTAssertEqual(title.frame.midX, app.frame.midX, accuracy: 2)
         capturePortrait("Scrolled profile header")
         XCTAssertTrue(version.waitForExistence(timeout: 5))
         XCTAssertTrue(version.isHittable)

@@ -51,10 +51,10 @@ struct MarkerCard: View {
         .task(id: climbingRepository.connectionRevision) {
             if !routes.isEmpty && !climbingRepository.isOffline { await personalRoutesStore.load() }
         }
-        .scrollingCardHeader { inline in
+        .scrollingCardHeader {
             CardTitleHeader(
                 title: areas.isEmpty ? "Routes" : (routes.isEmpty ? "Climbing areas" : "Nearby climbs"),
-                identifier: areas.isEmpty ? "route-group" : "area-group", closeCard: closeCard, inline: inline
+                identifier: areas.isEmpty ? "route-group" : "area-group", closeCard: closeCard
             )
         }
         .containerBackground(sections.tint == nil ? Color(.systemBackground) : .clear, for: .navigation)

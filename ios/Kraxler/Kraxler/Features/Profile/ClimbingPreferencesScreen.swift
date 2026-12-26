@@ -17,33 +17,33 @@ struct ClimbingPreferencesScreen: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("What do you climb?").font(.headline)
+                HStack(spacing: 8) {
+                    ForEach(ClimbingPreferences.order, id: \.self) { style in
+                        styleTile(style)
+                    }
+                }
+                if !draft.choices.isEmpty {
+                    Text("Preferred grades").font(.headline).padding(.top, 8)
+                    ForEach(ClimbingPreferences.order, id: \.self) { style in
+                        if let range = draft.choices[style] {
+                            gradeSection(style, range: range)
+                        }
+                    }
+                }
+                if saveFailed { Text("Couldn’t save preferences.").foregroundStyle(.red) }
+            }
+            .padding(.horizontal, KraxlerDesign.pagePadding)
+            .padding(.bottom)
+        }
+        .cardScrolling()
+        .scrollingCardHeader {
             CardFormHeader(title: "Climbing preferences") {
                 Button("Save", action: save)
                     .accessibilityIdentifier("preferences-save")
             }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("What do you climb?").font(.headline)
-                    HStack(spacing: 8) {
-                        ForEach(ClimbingPreferences.order, id: \.self) { style in
-                            styleTile(style)
-                        }
-                    }
-                    if !draft.choices.isEmpty {
-                        Text("Preferred grades").font(.headline).padding(.top, 8)
-                        ForEach(ClimbingPreferences.order, id: \.self) { style in
-                            if let range = draft.choices[style] {
-                                gradeSection(style, range: range)
-                            }
-                        }
-                    }
-                    if saveFailed { Text("Couldn’t save preferences.").foregroundStyle(.red) }
-                }
-                .padding(.horizontal, KraxlerDesign.pagePadding)
-                .padding(.bottom)
-            }
-            .cardScrolling()
         }
         .containerBackground(.clear, for: .navigation)
         .toolbar(.hidden, for: .navigationBar)

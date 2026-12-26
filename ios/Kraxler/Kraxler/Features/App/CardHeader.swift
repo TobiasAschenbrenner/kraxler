@@ -40,18 +40,14 @@ struct CardTitleHeader: View {
     let title: LocalizedStringKey
     let identifier: String
     let closeCard: () -> Void
-    var inline = false
 
     var body: some View {
         CardHeader {
             Text(title)
-                .font(inline ? .headline : KraxlerDesign.cardTitle)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .frame(maxWidth: .infinity, alignment: inline ? .center : .leading)
-                .padding(.leading, inline ? KraxlerDesign.controlSize + KraxlerDesign.controlSpacing : 0)
+                .font(KraxlerDesign.cardTitle)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(identifier + "-title")
+            Spacer()
             CardCloseButton(action: closeCard)
                 .accessibilityIdentifier(identifier + "-close")
         }

@@ -16,8 +16,8 @@ struct ProfileScreen<Downloads: View>: View {
 
     var body: some View {
         NavigationStack {
-            settings.scrollingCardHeader { inline in
-                CardTitleHeader(title: "Profile", identifier: "profile", closeCard: closeCard, inline: inline)
+            settings.scrollingCardHeader {
+                CardTitleHeader(title: "Profile", identifier: "profile", closeCard: closeCard)
             }
             .containerBackground(.clear, for: .navigation)
             .toolbar(.hidden, for: .navigationBar)

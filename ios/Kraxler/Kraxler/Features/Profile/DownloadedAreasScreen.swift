@@ -8,8 +8,7 @@ struct DownloadedAreasScreen: View {
 
     var body: some View {
         downloadList
-            .safeAreaBar(edge: .top, spacing: 0) { header.contentShape(Rectangle()) }
-            .scrollEdgeEffectStyle(.soft, for: .top)
+            .scrollingCardHeader { header }
             .containerBackground(.clear, for: .navigation)
             .tint(KraxlerDesign.accent)
             .toolbar(.hidden, for: .navigationBar)

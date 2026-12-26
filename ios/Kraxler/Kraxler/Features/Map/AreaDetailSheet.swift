@@ -36,30 +36,14 @@ struct AreaDetailSheet: View {
         let matches = routeLoader.routes.map { routes in
             filters.isEmpty ? routes : routes.filter { $0.matches(filters) }
         }
-        let summary = AreaSummaryHeader(
-            area: area, routes: matches, totalCount: filters.isEmpty ? nil : routeLoader.routes?.count,
-            filters: $filters, issue: downloadNotice?.issue
-        )
-        return routeContent(routes: matches ?? [], summary: summary)
+        return routeContent(routes: matches ?? [])
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .scrollingCardHeader { inline in
-                CardHeader {
-                    if let onBack {
-                        CardBackButton(action: onBack)
-                            .accessibilityLabel("Back to Downloads")
-                            .accessibilityIdentifier("area-downloads-back")
-                    }
-                    if inline {
-                        summary.inlineTitle.transition(.blurReplace)
-                    } else {
-                        Spacer()
-                    }
-                    CardCloseButton(action: closeCard)
-                        .accessibilityLabel("Close area")
-                        .accessibilityIdentifier("area-detail-close")
-                }
+            .scrollingCardHeader {
+                AreaSummaryHeader(
+                    area: area, routes: matches, totalCount: filters.isEmpty ? nil : routeLoader.routes?.count,
+                    closeCard: closeCard, onBack: onBack, filters: $filters, issue: downloadNotice?.issue
+                )
                 .padding(.top, KraxlerDesign.grabberHeight)
-                .padding(.bottom, 12)
             }
             .fadeBehindCardActions()
             .overlay(alignment: .bottomTrailing) {
@@ -108,22 +92,23 @@ struct AreaDetailSheet: View {
     }
 
     @ViewBuilder
-    private func routeContent(routes: [ClimbingRoute], summary: AreaSummaryHeader) -> some View {
+    private func routeContent(routes: [ClimbingRoute]) -> some View {
         switch routeLoader.state {
+        case .loading:
+            RouteListPlaceholder(label: "Loading routes…")
+
         case .loaded:
             AreaRouteList(
                 routes: routes, personalRoutesStore: personalRoutesStore, filters: $filters,
-                summary: summary, destination: routeDetail
+                destination: routeDetail
             )
             .id(filters)
-        case .loading:
-            summaryWithStatus(summary) { RouteListPlaceholder(label: "Loading routes…") }
+
         case .notAvailableOffline:
-            summaryWithStatus(summary) {
-                ContentUnavailableView("Not available offline", systemImage: "wifi.slash")
-            }
+            ContentUnavailableView("Not available offline", systemImage: "wifi.slash")
+
         case .failed:
-            summaryWithStatus(summary) {
+            VStack(spacing: 18) {
                 ContentUnavailableView {
                     Label("Routes unavailable", systemImage: "wifi.exclamationmark")
                 } description: {
@@ -132,15 +117,6 @@ struct AreaDetailSheet: View {
                     Button("Try again") { Task { await loadRoutes() } }
                 }
             }
-        }
-    }
-
-    private func summaryWithStatus(
-        _ summary: AreaSummaryHeader, @ViewBuilder status: () -> some View
-    ) -> some View {
-        VStack(spacing: 0) {
-            summary.padding(.horizontal, KraxlerDesign.pagePadding)
-            status().frame(maxHeight: .infinity)
         }
     }
 

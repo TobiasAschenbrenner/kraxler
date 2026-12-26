@@ -38,42 +38,42 @@ struct EditProfileScreen: View {
     @Environment(\.mapCardActions) private var cardActions
 
     var body: some View {
-        VStack(spacing: 0) {
+        Form {
+            ProfilePortrait(data: avatarData, photoURL: usesDefaultAvatar ? nil : avatarURL ?? account?.photoURL) {
+                photoMenu
+            }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+
+            Section("Name") {
+                TextField("Name", text: $displayName)
+                    .textContentType(.name)
+                    .focused($editingName)
+                    .accessibilityIdentifier("profile-name-field")
+            }
+            .listRowBackground(sections.group)
+
+            Section("Email") {
+                Text(account?.email ?? "Not available")
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("profile-email")
+            }
+            .listRowBackground(sections.group)
+
+            if let errorMessage {
+                Text(errorMessage).foregroundStyle(.red).font(.subheadline)
+            }
+        }
+        .cardScrolling()
+        .listSectionSpacing(.compact)
+        .contentMargins(.top, 0, for: .scrollContent)
+        .scrollContentBackground(.hidden)
+        .scrollingCardHeader {
             CardFormHeader(title: "Edit Profile") {
                 Button("Save") { Task { await save() } }
                     .disabled(isSaving || isLoadingPhoto || trimmedName.isEmpty || trimmedName.count > 80)
                     .accessibilityIdentifier("profile-save")
             }
-            Form {
-                ProfilePortrait(data: avatarData, photoURL: usesDefaultAvatar ? nil : avatarURL ?? account?.photoURL) {
-                    photoMenu
-                }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-
-                Section("Name") {
-                    TextField("Name", text: $displayName)
-                        .textContentType(.name)
-                        .focused($editingName)
-                        .accessibilityIdentifier("profile-name-field")
-                }
-                .listRowBackground(sections.group)
-
-                Section("Email") {
-                    Text(account?.email ?? "Not available")
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("profile-email")
-                }
-                .listRowBackground(sections.group)
-
-                if let errorMessage {
-                    Text(errorMessage).foregroundStyle(.red).font(.subheadline)
-                }
-            }
-            .cardScrolling()
-            .listSectionSpacing(.compact)
-            .contentMargins(.top, 0, for: .scrollContent)
-            .scrollContentBackground(.hidden)
         }
         .containerBackground(.clear, for: .navigation)
         .toolbar(.hidden, for: .navigationBar)

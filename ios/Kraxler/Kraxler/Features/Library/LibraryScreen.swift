@@ -44,8 +44,8 @@ struct LibraryScreen: View {
 
     private var libraryContent: some View {
         routeList
-            .scrollingCardHeader { inline in
-                CardTitleHeader(title: "Library", identifier: "library", closeCard: closeCard, inline: inline)
+            .scrollingCardHeader {
+                CardTitleHeader(title: "Library", identifier: "library", closeCard: closeCard)
                 sectionPicker
                 if case .loaded = personalRoutesStore.loadState {
                     LibrarySyncStatus(store: personalRoutesStore)

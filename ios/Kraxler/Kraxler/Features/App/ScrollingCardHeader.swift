@@ -2,15 +2,17 @@ import SwiftUI
 
 extension View {
     func scrollingCardHeader<Header: View>(
-        reserving height: CGFloat? = nil, @ViewBuilder _ header: () -> Header
+        compact: Bool? = nil, @ViewBuilder _ header: () -> Header
     ) -> some View {
-        modifier(ScrollingCardHeader(header: header(), reservedHeight: height))
+        modifier(ScrollingCardHeader(header: header(), compact: compact))
     }
 }
 
 private struct ScrollingCardHeader<Header: View>: ViewModifier {
     let header: Header
-    let reservedHeight: CGFloat?
+    let compact: Bool?
+    @State private var expandedHeight: CGFloat?
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var contentUnderBar = false
 
     func body(content: Content) -> some View {
@@ -20,7 +22,7 @@ private struct ScrollingCardHeader<Header: View>: ViewModifier {
             } action: { _, underBar in
                 contentUnderBar = underBar
             }
-            .safeAreaBar(edge: .top, spacing: 0) {
+            .safeAreaInset(edge: .top, spacing: 0) {
                 VStack(spacing: 0) { header }
                     .frame(maxWidth: .infinity)
                     .background {
@@ -29,12 +31,21 @@ private struct ScrollingCardHeader<Header: View>: ViewModifier {
                         if contentUnderBar {
                             Rectangle()
                                 .fill(.ultraThinMaterial)
-                                .overlay(KraxlerDesign.cardBackground.opacity(0.35))
+                                .opacity(0.9)
+                                .overlay(KraxlerDesign.cardBackground.opacity(reduceTransparency ? 1 : 0.1))
                                 .overlay(alignment: .bottom) { Divider() }
                                 .allowsHitTesting(false)
                         }
                     }
-                    .frame(height: reservedHeight, alignment: .top)
+                    // A collapsing header must keep the original list inset.
+                    // Measuring the compact bar back into the list would change
+                    // its offset and can repeatedly reverse the collapse.
+                    .onGeometryChange(for: CGFloat?.self) { proxy in
+                        compact == false ? proxy.size.height : nil
+                    } action: { height in
+                        if let height { expandedHeight = height }
+                    }
+                    .frame(height: compact == true ? expandedHeight : nil, alignment: .top)
             }
             .scrollEdgeEffectHidden(for: .top)
     }

@@ -1,9 +1,6 @@
 import SwiftUI
 
 struct AreaSummaryHeader: View {
-    private static let compactPadding: CGFloat = 12
-    static let compactBarHeight = KraxlerDesign.grabberHeight + KraxlerDesign.controlSize + compactPadding
-
     let area: ClimbingArea
     let routes: [ClimbingRoute]?
     let totalCount: Int?
@@ -17,7 +14,7 @@ struct AreaSummaryHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: KraxlerDesign.controlSpacing) {
+            CardHeader(alignment: .top) {
                 if onBack != nil {
                     CardBackButton()
                         .accessibilityLabel("Back to Downloads")
@@ -30,10 +27,8 @@ struct AreaSummaryHeader: View {
                     .accessibilityLabel("Close area")
                     .accessibilityIdentifier("area-detail-close")
             }
-            .padding(.horizontal, KraxlerDesign.pagePadding)
-            .padding(.bottom, compact ? Self.compactPadding : 14)
 
-            if !compact { summary }
+            summary
 
             if !filters.isEmpty {
                 AppliedRouteFilters(filters: $filters)
@@ -47,17 +42,13 @@ struct AreaSummaryHeader: View {
     }
 
     private var title: some View {
-        VStack(alignment: onBack == nil ? .leading : .center, spacing: 2) {
-            Text(area.name)
-                .font(compact ? .title2.bold() : titleFont)
-                .multilineTextAlignment(onBack == nil ? .leading : .center)
-                .lineLimit(compact ? 1 : 2)
-                .minimumScaleFactor(0.82)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("area-detail-name")
-            // A transient warning still fits in the compact controls row.
-            if compact, let issue { warning(issue) }
-        }
+        Text(area.name)
+            .font(compact ? .title2.bold() : titleFont)
+            .multilineTextAlignment(onBack == nil ? .leading : .center)
+            .lineLimit(compact ? 1 : 2)
+            .minimumScaleFactor(0.82)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("area-detail-name")
     }
 
     private var summary: some View {
@@ -65,7 +56,7 @@ struct AreaSummaryHeader: View {
             metadata
                 .opacity(useSummaryLine ? 0 : 1)
                 .accessibilityHidden(useSummaryLine)
-            if width < warningWidth {
+            if compact || width < warningWidth {
                 // Reserve the longest warning at this text size before it
                 // appears. Wrapped text must not shift a scrolled route.
                 Text(DownloadIssue.mobileDisabled.rawValue)
@@ -77,14 +68,12 @@ struct AreaSummaryHeader: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, KraxlerDesign.pagePadding)
-        .padding(.bottom, 16)
+        .padding(.bottom, compact ? 10 : 16)
     }
 
     private var routesHeading: some View {
         HStack(spacing: 8) {
-            Text("Routes")
-                .font(.title3.bold())
-                .accessibilityAddTraits(.isHeader)
+            CardSectionHeading(title: "Routes")
                 .accessibilityIdentifier("area-routes-heading")
             Spacer(minLength: 0)
             if !useSummaryLine, let issue {
@@ -93,7 +82,7 @@ struct AreaSummaryHeader: View {
                     .minimumScaleFactor(0.82)
             }
         }
-        .padding(.bottom, 12)
+        .padding(.bottom, KraxlerDesign.sectionHeadingGap)
         .padding(.horizontal, KraxlerDesign.pagePadding)
     }
 
@@ -101,7 +90,7 @@ struct AreaSummaryHeader: View {
     @ScaledMetric(relativeTo: .footnote) private var warningWidth: CGFloat = 350
 
     private var useSummaryLine: Bool {
-        issue != nil && width < warningWidth
+        issue != nil && (compact || width < warningWidth)
     }
 
     private func warning(_ issue: DownloadIssue) -> some View {

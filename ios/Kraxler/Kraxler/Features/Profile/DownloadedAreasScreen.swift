@@ -40,16 +40,13 @@ struct DownloadedAreasScreen: View {
         CardHeader {
             CardBackButton()
                 .accessibilityIdentifier("downloads-back")
-            Spacer()
-        }
-        .overlay {
             Text("Downloads")
                 .font(KraxlerDesign.navigationTitle)
+                .frame(maxWidth: .infinity)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("downloaded-areas-screen")
+            Color.clear.frame(width: KraxlerDesign.controlSize, height: 1)
         }
-        .padding(.top, KraxlerDesign.grabberHeight)
-        .padding(.bottom, KraxlerDesign.controlSpacing)
     }
 
     private var downloadList: some View {

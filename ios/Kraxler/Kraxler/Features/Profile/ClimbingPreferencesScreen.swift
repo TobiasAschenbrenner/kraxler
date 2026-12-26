@@ -18,18 +18,20 @@ struct ClimbingPreferencesScreen: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("What do you climb?").font(.headline)
-                HStack(spacing: 8) {
-                    ForEach(ClimbingPreferences.order, id: \.self) { style in
-                        styleTile(style)
+            VStack(alignment: .leading, spacing: KraxlerDesign.sectionGroupSpacing) {
+                CardSection(title: "What do you climb?") {
+                    HStack(spacing: 8) {
+                        ForEach(ClimbingPreferences.order, id: \.self) { style in
+                            styleTile(style)
+                        }
                     }
                 }
                 if !draft.choices.isEmpty {
-                    Text("Preferred grades").font(.headline).padding(.top, 8)
-                    ForEach(ClimbingPreferences.order, id: \.self) { style in
-                        if let range = draft.choices[style] {
-                            gradeSection(style, range: range)
+                    CardSection(title: "Preferred grades") {
+                        ForEach(ClimbingPreferences.order, id: \.self) { style in
+                            if let range = draft.choices[style] {
+                                gradeSection(style, range: range)
+                            }
                         }
                     }
                 }

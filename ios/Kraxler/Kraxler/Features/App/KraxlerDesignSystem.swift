@@ -37,6 +37,8 @@ enum KraxlerDesign {
     static let controlSpacing: CGFloat = 12
     static let pillWidth: CGFloat = 76
     static let sectionSpacing: CGFloat = 16
+    static let sectionHeadingGap: CGFloat = 10
+    static let sectionGroupSpacing: CGFloat = 24
     static let grabberHeight = pagePadding
     static let cardTopRadius = pagePadding + controlSize / 2
     static let cardTitle: Font = .largeTitle.bold()

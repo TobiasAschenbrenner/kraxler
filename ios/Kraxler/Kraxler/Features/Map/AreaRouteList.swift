@@ -4,7 +4,6 @@ struct AreaRouteList<Destination: View>: View {
     let routes: [ClimbingRoute]
     let personalRoutesStore: PersonalRoutesStore?
     @Binding var filters: RouteFilters
-    let expandedHeaderHeight: CGFloat
     @Binding var compactHeader: Bool
     @ViewBuilder let destination: (ClimbingRoute) -> Destination
 
@@ -32,7 +31,7 @@ struct AreaRouteList<Destination: View>: View {
             .contentMargins(.top, 0, for: .scrollContent)
             .contentMargins(.bottom, AreaActionPill.bottomClearance, for: .scrollContent)
             .onScrollGeometryChange(for: HeaderPosition.self) { geometry in
-                HeaderPosition(geometry, headerHeight: expandedHeaderHeight)
+                HeaderPosition(geometry)
             } action: { _, position in
                 guard position != .between else { return }
                 let compact = position == .scrolled
@@ -57,17 +56,16 @@ struct AreaRouteList<Destination: View>: View {
         }
     }
 
-    // Let the first route reach the compact bar before hiding the summary.
+    // Keep the summary pinned as the Routes heading gives way to the list.
     // The small gap between thresholds prevents flicker on direction changes.
     private enum HeaderPosition: Equatable {
         case top, between, scrolled
 
-        init(_ geometry: ScrollGeometry, headerHeight: CGFloat) {
+        init(_ geometry: ScrollGeometry) {
             let distance = geometry.contentOffset.y + geometry.contentInsets.top
             let travel = geometry.contentSize.height + geometry.contentInsets.top
                 + geometry.contentInsets.bottom - geometry.containerSize.height
-            let summaryHeight = headerHeight - AreaSummaryHeader.compactBarHeight
-            let threshold = max(54, min(summaryHeight - KraxlerDesign.controlSpacing, travel - 8))
+            let threshold: CGFloat = 54
             if distance <= threshold - 8 {
                 self = .top
             } else if distance >= threshold && travel > 76 {

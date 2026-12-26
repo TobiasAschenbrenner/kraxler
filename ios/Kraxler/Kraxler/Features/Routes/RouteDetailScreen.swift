@@ -18,6 +18,7 @@ struct RouteDetailScreen: View {
     @State private var area: ClimbingArea?
 
     @State private var routeState: RouteState
+    @State private var titleUnderHeader = false
 
     init(
         routeID: String,
@@ -84,6 +85,9 @@ struct RouteDetailScreen: View {
     private func namedHeader(_ header: RouteCardHeader) -> RouteCardHeader {
         var result = header
         result.areaName = area?.name ?? areaName
+        if titleUnderHeader, case .loaded(let route, _) = routeState {
+            result.routeName = route.name
+        }
         return result
     }
 
@@ -97,7 +101,7 @@ struct RouteDetailScreen: View {
             let images = missingDownload ? [:] : climbingRepository.localTopoURLs(for: route)
             RouteDetailContent(
                 route: route, localTopoURLs: images, isInCard: header != nil,
-                missingDownload: missingDownload
+                missingDownload: missingDownload, titleUnderHeader: $titleUnderHeader
             ) {
                 if let personalRoutesStore {
                     RouteLogControls(

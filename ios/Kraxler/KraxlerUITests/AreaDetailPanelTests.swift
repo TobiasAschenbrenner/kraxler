@@ -36,8 +36,8 @@ final class AreaDetailPanelTests: XCTestCase {
             XCTAssertTrue(app.buttons["route-link-marie-rose"].label.contains("Saved"))
             XCTAssertTrue(app.buttons["route-link-marie-rose"].label.contains("Ticked"))
             XCTAssertFalse(app.buttons["route-link-scampi-fritti"].label.contains("Ticked"))
-            XCTAssertEqual(app.staticTexts["area-detail-name"].frame.minX,
-                app.staticTexts["area-routes-heading"].frame.minX, accuracy: 1)
+            XCTAssertEqual(app.staticTexts["area-routes-heading"].frame.minX,
+                app.staticTexts["area-detail-name"].frame.minX + 20, accuracy: 1)
             capture("\(appearance)-approved-area-card")
 
             app.staticTexts["area-detail-name"].swipeUp()
@@ -68,7 +68,7 @@ final class AreaDetailPanelTests: XCTestCase {
     }
 
     @MainActor
-    func testAreaHeaderShrinksToNameAndRestoresSummaryAtTop() {
+    func testCompactAreaKeepsSummaryAndRestoresRoutesHeadingAtTop() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-long-area"])
         _ = openCuvierFromSearch(in: app)
@@ -94,15 +94,20 @@ final class AreaDetailPanelTests: XCTestCase {
         list.swipeUp()
         XCTAssertEqual(handle.frame.minY, fullTop, accuracy: 2)
         XCTAssertTrue(heading.waitForNonExistence(timeout: 4))
-        XCTAssertFalse(count.exists)
-        XCTAssertFalse(grades.exists)
-        XCTAssertFalse(discipline.exists)
+        capture("Compact area name above scrolled routes")
+        // Noninteractive labels behind the material are not tap targets on all iOS versions.
+        for item in [count, grades, discipline] {
+            XCTAssertTrue(item.exists)
+            XCTAssertGreaterThan(item.frame.height, 0)
+            XCTAssertTrue(app.frame.contains(item.frame))
+            XCTAssertGreaterThanOrEqual(item.frame.minY, close.frame.maxY)
+            XCTAssertLessThan(item.frame.minY - close.frame.maxY, 20)
+        }
         XCTAssertEqual(title.label, "Cuvier")
         XCTAssertLessThan(title.frame.height, originalTitle.height)
         XCTAssertEqual(title.frame.minX, originalTitle.minX, accuracy: 1)
         XCTAssertEqual(close.frame, originalClose)
         XCTAssertFalse(first.exists && first.isHittable)
-        capture("Compact area name above scrolled routes")
         let last = app.buttons["route-link-long-18"]
         let filter = app.buttons["route-filter-button"]
         for _ in 0..<7 {
@@ -155,11 +160,13 @@ final class AreaDetailPanelTests: XCTestCase {
             list.swipeUp()
             XCTAssertTrue(heading.waitForNonExistence(timeout: 3))
             XCTAssertLessThan(title.frame.height, expandedHeight)
-            XCTAssertFalse(count.exists)
+            XCTAssertTrue(count.exists)
+            XCTAssertGreaterThan(count.frame.minY, title.frame.maxY)
+            XCTAssertLessThan(count.frame.minY - title.frame.maxY, 40)
             XCTAssertTrue(end.isHittable)
             capture("Wrapped title at bottom \(pass)")
             list.swipeDown()
-            XCTAssertTrue(count.waitForExistence(timeout: 3))
+            XCTAssertTrue(heading.waitForExistence(timeout: 3))
             XCTAssertEqual(title.frame.height, expandedHeight, accuracy: 1)
             XCTAssertEqual(grabber.value as? String, "Expanded")
         }
@@ -168,7 +175,7 @@ final class AreaDetailPanelTests: XCTestCase {
     }
 
     @MainActor
-    func testRouteScrollKeepsTheOriginalAreaHeader() {
+    func testRouteScrollHandsOffTheRouteNameAndRestoresTheArea() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-long-route"])
         _ = openCuvierFromSearch(in: app)
@@ -181,17 +188,23 @@ final class AreaDetailPanelTests: XCTestCase {
         let areaFrame = area.frame
         let route = app.staticTexts["route-detail-name"]
         let scroll = app.scrollViews["route-detail-screen"].firstMatch
+        let pinned = app.staticTexts["route-header-name"]
+        XCTAssertEqual(area.label, "Cuvier")
+        XCTAssertFalse(pinned.exists)
         scroll.swipeUp()
         XCTAssertFalse(route.isHittable)
-        XCTAssertEqual(area.label, "Cuvier")
-        XCTAssertEqual(area.frame, areaFrame)
+        XCTAssertTrue(pinned.waitForExistence(timeout: 3))
+        XCTAssertEqual(pinned.label, "La Marie-Rose")
+        XCTAssertFalse(area.exists)
         XCTAssertEqual(close.frame.midY, original.midY, accuracy: 1)
-        capture("Route description under fixed area header")
+        capture("Route description under pinned route name")
         for _ in 0..<4 {
             if route.isHittable { break }
             scroll.swipeDown()
         }
         XCTAssertTrue(route.isHittable)
+        XCTAssertTrue(area.waitForExistence(timeout: 3))
+        XCTAssertFalse(pinned.exists)
         XCTAssertEqual(area.frame, areaFrame)
     }
 
@@ -235,15 +248,19 @@ final class AreaDetailPanelTests: XCTestCase {
         ])
         app.buttons["map-filter-button"].tap()
         let handle = app.buttons["filters-grabber"]
-        handle.tap()
         waitForStablePosition(of: handle)
+        handle.swipeUp()
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Expanded")
         let header = app.staticTexts["Map & area filters"]
         let apply = app.buttons["filters-apply"]
         let originalHeader = header.frame
         let originalButton = apply.frame
         let slab = app.buttons["style-slab"]
         let styleY = slab.frame.midY
-        slab.swipeUp()
+        // At accessibility sizes the first chip can be behind the bottom action.
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -190)))
         XCTAssertLessThan(slab.frame.midY, styleY)
         XCTAssertEqual(header.frame, originalHeader)
         XCTAssertEqual(apply.frame, originalButton)

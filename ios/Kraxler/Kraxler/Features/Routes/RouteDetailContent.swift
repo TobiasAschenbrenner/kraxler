@@ -6,6 +6,8 @@ struct RouteDetailContent<Actions: View>: View {
     let isInCard: Bool
     let missingDownload: Bool
     let actions: Actions
+    @Binding var titleUnderHeader: Bool
+    @State private var titleHeight: CGFloat = 0
 
     @Environment(\.cardSections) private var sections
     @Environment(\.isMapCardExpanded) private var expanded
@@ -16,18 +18,20 @@ struct RouteDetailContent<Actions: View>: View {
         localTopoURLs: [String: URL] = [:],
         isInCard: Bool,
         missingDownload: Bool,
+        titleUnderHeader: Binding<Bool>,
         @ViewBuilder actions: () -> Actions
     ) {
         self.route = route
         self.localTopoURLs = localTopoURLs
         self.isInCard = isInCard
         self.missingDownload = missingDownload
+        _titleUnderHeader = titleUnderHeader
         self.actions = actions()
     }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: compact ? 18 : 24) {
+            VStack(alignment: .leading, spacing: compact ? 18 : KraxlerDesign.sectionGroupSpacing) {
                 routeHeader
                 if missingDownload {
                     Label("Download this area when online to see the map and topo.", systemImage: "icloud.slash")
@@ -38,7 +42,7 @@ struct RouteDetailContent<Actions: View>: View {
                 facts
 
                 if !missingDownload, let topos = route.topos, !topos.isEmpty {
-                    section("Route topo") {
+                    CardSection(title: "Route topo") {
                         ForEach(topos) { topo in
                             RouteTopoCard(topo: topo, localImageURL: localTopoURLs[topo.id])
                         }
@@ -50,7 +54,7 @@ struct RouteDetailContent<Actions: View>: View {
                 }
 
                 if let description = route.description, !description.isEmpty {
-                    section("Description") {
+                    CardSection(title: "Description") {
                         Text(description)
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -62,6 +66,13 @@ struct RouteDetailContent<Actions: View>: View {
             .padding(.bottom, isInCard ? AreaActionPill.bottomClearance : 32)
         }
         .cardScrolling()
+        // The title is the first item. Measure it so wrapped names and larger
+        // text hand off to the bar only when their last line leaves the page.
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            titleHeight > 0 && geometry.contentOffset.y + geometry.contentInsets.top >= titleHeight
+        } action: { _, hidden in
+            titleUnderHeader = hidden
+        }
         .containerBackground(.clear, for: .navigation)
         .accessibilityIdentifier("route-detail-screen")
     }
@@ -70,6 +81,7 @@ struct RouteDetailContent<Actions: View>: View {
         VStack(alignment: .leading, spacing: KraxlerDesign.controlSpacing) {
             Text(route.name)
                 .font(KraxlerDesign.cardTitle)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { titleHeight = $0 }
                 .accessibilityIdentifier("route-detail-name")
 
             HStack(spacing: 8) {
@@ -159,16 +171,5 @@ struct RouteDetailContent<Actions: View>: View {
         }
         .padding(.horizontal, 4)
         .frame(maxWidth: .infinity)
-    }
-
-    private func section<Content: View>(
-        _ title: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.headline)
-            content()
-        }
     }
 }

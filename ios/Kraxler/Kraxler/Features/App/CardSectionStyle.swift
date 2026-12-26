@@ -28,3 +28,30 @@ extension EnvironmentValues {
         )
     }
 }
+
+// Match Profile's grouped Form headers on cards that use a custom scroll view.
+struct CardSection<Content: View>: View {
+    let title: LocalizedStringKey
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: KraxlerDesign.sectionHeadingGap) {
+            CardSectionHeading(title: title)
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct CardSectionHeading: View {
+    let title: LocalizedStringKey
+
+    var body: some View {
+        Text(title)
+            .font(.headline)
+            .foregroundStyle(.secondary)
+            .textCase(nil)
+            .padding(.leading, KraxlerDesign.pagePadding)
+            .accessibilityAddTraits(.isHeader)
+    }
+}

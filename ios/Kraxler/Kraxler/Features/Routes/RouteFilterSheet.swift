@@ -28,14 +28,14 @@ struct RouteFilterSheet: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                section("Climb") {
+            VStack(alignment: .leading, spacing: KraxlerDesign.sectionGroupSpacing) {
+                CardSection(title: "Climb") {
                     rows { ClimbFilterRows(filters: $draft) }
                 }
-                section("Climbing style") {
+                CardSection(title: "Climbing style") {
                     ClimbingStyleChips(selection: $draft.styles)
                 }
-                section("Route") {
+                CardSection(title: "Route") {
                     rows { RouteFilterRows(filters: $draft) }
                 }
             }
@@ -59,19 +59,6 @@ struct RouteFilterSheet: View {
         .task(id: retries) {
             if retries > 0 { await retry() }
         }
-    }
-
-    private func section(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .textCase(.uppercase)
-                .tracking(0.9)
-                .foregroundStyle(KraxlerDesign.actionColor)
-                .accessibilityAddTraits(.isHeader)
-            content()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func rows(@ViewBuilder content: () -> some View) -> some View {

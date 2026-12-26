@@ -45,17 +45,21 @@ final class DownloadStateTests: XCTestCase {
         let title = app.staticTexts["area-detail-name"]
         let close = app.buttons["area-detail-close"]
         let original = close.frame
+        let count = app.staticTexts["22 routes"]
+        XCTAssertTrue(count.exists)
+        let summaryFrame = count.frame
         let cloud = app.buttons["offline-download-button"]
         cloud.tap()
         let warning = app.staticTexts["offline-download-error"]
         XCTAssertTrue(warning.waitForExistence(timeout: 3))
         XCTAssertEqual(warning.label, "Download failed")
         XCTAssertGreaterThanOrEqual(warning.frame.minY, title.frame.maxY)
-        XCTAssertLessThanOrEqual(warning.frame.maxY, close.frame.maxY + 1)
+        XCTAssertEqual(warning.frame.midY, summaryFrame.midY, accuracy: 2)
         XCTAssertEqual(close.frame, original)
         XCTAssertFalse(heading.exists)
         XCTAssertTrue(cloud.exists)
         XCTAssertTrue(warning.waitForNonExistence(timeout: 6))
+        XCTAssertEqual(count.frame, summaryFrame)
         XCTAssertEqual(close.frame, original)
     }
 

@@ -6,6 +6,8 @@ struct RouteCardHeader: View {
     var showsBack = true
     var onBack: (() -> Void)?
     var areaName: String?
+    var routeName: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         CardHeader {
@@ -16,21 +18,24 @@ struct RouteCardHeader: View {
                 Color.clear.frame(width: KraxlerDesign.controlSize, height: 1)
             }
             HStack(spacing: 7) {
-                if let areaName {
+                if routeName == nil, areaName != nil {
                     KraxlerBrandMark(size: 24)
-                    Text(areaName)
-                        .font(.headline)
+                }
+                if let title = routeName ?? areaName {
+                    Text(title)
+                        .font(KraxlerDesign.navigationTitle)
                         .lineLimit(1)
                         .minimumScaleFactor(0.82)
-                        .accessibilityIdentifier("route-area-name")
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier(routeName == nil ? "route-area-name" : "route-header-name")
+                        .contentTransition(.opacity)
                 }
             }
             .frame(maxWidth: .infinity)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: routeName)
             CardCloseButton(action: closeCard)
                 .accessibilityLabel("Close route")
                 .accessibilityIdentifier(origin + "-route-close")
         }
-        .padding(.top, KraxlerDesign.grabberHeight)
-        .padding(.bottom, KraxlerDesign.sectionSpacing)
     }
 }

@@ -1,15 +1,19 @@
 import SwiftUI
 
 struct CardHeader<Content: View>: View {
+    var alignment: VerticalAlignment = .center
     @ViewBuilder let content: Content
 
     var body: some View {
         GlassEffectContainer(spacing: KraxlerDesign.controlSpacing) {
-            HStack(spacing: KraxlerDesign.controlSpacing) {
+            HStack(alignment: alignment, spacing: KraxlerDesign.controlSpacing) {
                 content
             }
+            .frame(minHeight: KraxlerDesign.controlSize)
         }
         .padding(.horizontal, KraxlerDesign.pagePadding)
+        .padding(.top, KraxlerDesign.grabberHeight)
+        .padding(.bottom, KraxlerDesign.controlSpacing)
     }
 }
 
@@ -30,8 +34,6 @@ struct CardFormHeader<Action: View>: View {
                 .buttonStyle(KraxlerPillButtonStyle())
                 .fixedSize(horizontal: true, vertical: false)
         }
-        .padding(.top, KraxlerDesign.grabberHeight)
-        .padding(.bottom, KraxlerDesign.sectionSpacing)
     }
 }
 
@@ -50,7 +52,5 @@ struct CardTitleHeader: View {
             CardCloseButton(action: closeCard)
                 .accessibilityIdentifier(identifier + "-close")
         }
-        .padding(.top, KraxlerDesign.grabberHeight)
-        .padding(.bottom, KraxlerDesign.controlSpacing)
     }
 }

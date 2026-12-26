@@ -50,7 +50,6 @@ struct MapSearchSheet: View {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.top, KraxlerDesign.grabberHeight)
         .opacity(selectedRoute == nil ? 1 : 0)
         .accessibilityHidden(selectedRoute != nil)
         .allowsHitTesting(selectedRoute == nil)
@@ -112,7 +111,6 @@ struct MapSearchSheet: View {
             .accessibilityLabel("Close search")
             .accessibilityIdentifier("map-search-close")
         }
-        .padding(.bottom, KraxlerDesign.controlSpacing)
     }
 
     @ViewBuilder
@@ -179,6 +177,7 @@ struct MapSearchSheet: View {
             }
             .cardScrolling()
             .listStyle(.insetGrouped)
+            .listSectionSpacing(.compact)
             .scrollDismissesKeyboard(.interactively)
             .scrollContentBackground(.hidden)
 

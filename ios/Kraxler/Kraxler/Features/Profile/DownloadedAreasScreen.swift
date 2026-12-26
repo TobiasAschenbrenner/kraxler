@@ -71,9 +71,10 @@ struct DownloadedAreasScreen: View {
                     .listRowBackground(sections.tint.map { tint in
                         RoundedRectangle(cornerRadius: KraxlerDesign.cardRadius)
                             .fill(tint)
-                            // iOS hides the two adjacent separators during a swipe.
-                            .padding(.vertical, 1)
+                            .padding(.horizontal, KraxlerDesign.cardContentGap)
+                            .padding(.vertical, 3)
                     })
+                    .listRowSeparator(sections.tint == nil ? .automatic : .hidden)
                     .listRowSeparatorTint(.primary.opacity(0.18))
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         if offlineDownloadsStore.operation(for: area.id) != .removing {

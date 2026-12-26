@@ -27,6 +27,7 @@ nonisolated struct APIClient: Sendable {
         let isTicked: Bool
     }
 
+    static let defaultBaseURL = URL(string: "https://sound-hotpink-sheep-71.hostingersite.com")!
     let baseURL: URL
     private let session: URLSession
     private let decoder: JSONDecoder
@@ -34,7 +35,7 @@ nonisolated struct APIClient: Sendable {
     private let accountIDProvider: (@MainActor @Sendable () -> String?)?
 
     init(
-        baseURL: URL = URL(string: "https://sound-hotpink-sheep-71.hostingersite.com")!,
+        baseURL: URL = APIClient.defaultBaseURL,
         session: URLSession = .shared,
         decoder: JSONDecoder = JSONDecoder(),
         accountIDProvider: (@MainActor @Sendable () -> String?)? = nil,

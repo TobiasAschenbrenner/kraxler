@@ -59,9 +59,12 @@ struct EmailVerificationClient {
     let send: (_ id: String, _ replacement: String?, _ password: String?) async throws -> Void
     let refresh: (_ previous: AuthenticatedAccount) async throws -> AuthenticatedAccount
 
-    static let firebase = forFirebase { Auth.auth().currentUser }
+    static let firebase = forFirebase(branded: BrandedVerificationDelivery()) { Auth.auth().currentUser }
 
-    static func forFirebase(userForSession: @escaping () -> FirebaseAuth.User?) -> Self {
+    static func forFirebase(
+        branded: BrandedVerificationDelivery? = nil,
+        userForSession: @escaping () -> FirebaseAuth.User?
+    ) -> Self {
         func currentUser(_ id: String) throws -> FirebaseAuth.User {
             guard let user = userForSession(), user.uid == id else {
                 throw VerificationFailure.expiredSession
@@ -73,14 +76,19 @@ struct EmailVerificationClient {
             send: { id, replacement, password in
                 let user = try currentUser(id)
                 do {
+                    if replacement != nil, let password, let email = user.email {
+                        let credential = EmailAuthProvider.credential(withEmail: email, password: password)
+                        _ = try await user.reauthenticate(with: credential)
+                    }
+                    if let branded {
+                        let token = try await currentUser(id).getIDToken(forcingRefresh: true)
+                        _ = try currentUser(id)
+                        if try await branded.send(token: token, replacement: replacement) == .sent { return }
+                    }
                     if let replacement {
-                        if let password, let email = user.email {
-                            let credential = EmailAuthProvider.credential(withEmail: email, password: password)
-                            _ = try await user.reauthenticate(with: credential)
-                        }
                         try await currentUser(id).sendEmailVerification(beforeUpdatingEmail: replacement)
                     } else {
-                        try await user.sendEmailVerification()
+                        try await currentUser(id).sendEmailVerification()
                     }
                 } catch let error as VerificationFailure { throw error }
                 catch { throw VerificationFailure(error) }

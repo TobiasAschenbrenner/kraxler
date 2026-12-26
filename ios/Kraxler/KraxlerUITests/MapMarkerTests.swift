@@ -58,18 +58,43 @@ final class MapMarkerTests: XCTestCase {
         capture("Single route card")
     }
 
+    func testDeepZoomCentersOffCenterFanAndKeepsAllThreePinsReachable() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark", extra: ["-ui-test-deep-fan"])
+        let pins = app.descendants(matching: .any)
+        let fan = pins["map-area-group-deep-0"].firstMatch
+        XCTAssertTrue(fan.waitForExistence(timeout: 8))
+        XCTAssertEqual(fan.label, "3 climbing areas")
+        XCTAssertGreaterThan(fan.frame.midX, app.frame.midX + 80)
+        XCTAssertGreaterThan(fan.frame.midY, app.frame.midY + 120)
+        capture("Three areas near lower right")
+        fan.tap()
+
+        let members = (0..<3).map { pins["map-area-deep-\($0)"].firstMatch }
+        for pin in members { XCTAssertTrue(pin.waitForExistence(timeout: 5)) }
+        waitForStablePosition(of: members[1])
+        for pin in members {
+            XCTAssertTrue(app.frame.insetBy(dx: 30, dy: 70).contains(pin.frame))
+            XCTAssertTrue(pin.isHittable)
+        }
+        XCTAssertEqual(members[1].frame.midX, app.frame.midX, accuracy: 5)
+        // The map centers in the safe area, a little below the physical
+        // midpoint on phones with a sensor housing.
+        XCTAssertEqual(members[1].frame.midY, app.frame.midY, accuracy: 24)
+        capture("All three areas after deep zoom")
+    }
+
     func testSwitchingAreaPinsKeepsTheCardInPlaceAndReplacesRoutes() {
         let app = focusOnCuvier(arguments: ["-ui-test-markers"])
         let pins = app.descendants(matching: .any)
         let fan = pins["map-area-group-cuvier"].firstMatch
         XCTAssertTrue(fan.waitForExistence(timeout: 8))
-        // A fan away from the screen center must expand where the user tapped.
+        // Move the fan off center before expanding it.
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.40))
         start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -100)),
                     withVelocity: .slow, thenHoldForDuration: 0.4)
 
         waitForStablePosition(of: fan)
-        let fanX = fan.frame.midX
         let fanY = fan.frame.midY
         XCTAssertLessThan(fanY, app.frame.midY - 50)
         fan.tap()
@@ -78,8 +103,9 @@ final class MapMarkerTests: XCTestCase {
         XCTAssertTrue(cuvier.waitForExistence(timeout: 5))
         XCTAssertTrue(neighbor.waitForExistence(timeout: 5))
         waitForStablePosition(of: cuvier)
-        XCTAssertEqual(cuvier.frame.midY, fanY, accuracy: 5)
-        XCTAssertEqual(cuvier.frame.midX, fanX, accuracy: 5)
+        let middle = cuvier.frame.union(neighbor.frame)
+        XCTAssertEqual(middle.midY, app.frame.midY, accuracy: 24)
+        XCTAssertEqual(middle.midX, app.frame.midX, accuracy: 5)
 
         let title = app.staticTexts["area-detail-name"]
         let route = app.buttons["route-link-marie-rose"]

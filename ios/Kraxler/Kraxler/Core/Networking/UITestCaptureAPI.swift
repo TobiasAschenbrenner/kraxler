@@ -78,6 +78,12 @@
         private var markerTest: Bool { ProcessInfo.processInfo.arguments.contains("-ui-test-markers") }
 
         private var mapAreas: [[String: Any]] {
+            if ProcessInfo.processInfo.arguments.contains("-ui-test-deep-fan") {
+                return [9.700, 9.709, 9.718].enumerated().map { index, longitude in
+                    ["id": "deep-\(index)", "name": "Crag \(index)", "type": "climbingArea",
+                     "location": ["type": "Point", "coordinates": [longitude, 45.55]]]
+                }
+            }
             guard markerTest else { return areas }
             func group(_ name: String, longitude: Double, count: Int) -> [[String: Any]] {
                 (0..<count).map { index in

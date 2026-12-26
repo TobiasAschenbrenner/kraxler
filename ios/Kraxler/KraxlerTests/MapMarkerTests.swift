@@ -5,19 +5,16 @@ import Testing
 
 extension KraxlerTests {
     @Test
-    func expandingAnOffCenterFanKeepsTheTappedPinStillUnlessTheSplitWouldClip() {
-        let size = CGSize(width: 430, height: 932)
-        let pin = CGPoint(x: 132, y: 545)
-        let motion = AreaFanZoom(pin: pin, midpoint: CGPoint(x: 140, y: 540), mapSize: size, zoomChange: 3)
-        #expect(motion.anchor == pin)
-        #expect(motion.duration > 0.35)
-
-        let edge = AreaFanZoom(pin: CGPoint(x: 395, y: 110), midpoint: CGPoint(x: 400, y: 106),
-                               mapSize: size, zoomChange: 3)
-        #expect(abs(edge.anchor.x + (400 - edge.anchor.x) * 8 - 334) < 0.01)
-        #expect(abs(edge.anchor.y + (106 - edge.anchor.y) * 8 - 206) < 0.01)
-        let deep = AreaFanZoom(pin: pin, midpoint: pin, mapSize: size, zoomChange: 12)
-        #expect(deep.duration > motion.duration && deep.duration <= 1.05)
+    func deepFanTargetsEveryMemberAtTheFirstReadableSplit() throws {
+        let areas = [crag("a", 9.700), crag("b", 9.709), crag("c", 9.718)]
+        let start = 4.75
+        let fan = MarkerLayout.markers(areas: areas, routes: [], filters: .init(), zoom: start)
+        #expect(fan == [.areas(areas)])
+        let split = try #require(MarkerLayout.expansion(for: areas, zoom: start))
+        #expect(abs(split.center.longitude - 9.709) < 0.000001)
+        #expect(split.zoom > start + 7)
+        let markers = MarkerLayout.markers(areas: areas, routes: [], filters: .init(), zoom: split.zoom)
+        #expect(markers.count == 3)
     }
 
     @Test

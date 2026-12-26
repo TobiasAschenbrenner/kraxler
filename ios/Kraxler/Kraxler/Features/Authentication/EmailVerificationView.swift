@@ -19,6 +19,7 @@ struct RegistrationVerificationScreen: View {
                     Button("Back to sign in") {
                         do { try session.signOut() } catch { signOutFailed = true }
                     }
+                    .buttonStyle(KraxlerLinkButtonStyle())
                     .accessibilityIdentifier("verification-sign-out")
                     if signOutFailed { Text("Couldn’t sign out. Try again.").foregroundStyle(.red) }
                 }
@@ -81,14 +82,13 @@ struct CheckEmailView: View {
                     .accessibilityIdentifier("verification-error")
             }
             if sending {
-                ProgressView().frame(minHeight: 44)
+                ProgressView().frame(minHeight: KraxlerDesign.controlSize)
             } else {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     let seconds = EmailVerificationState(sentAt: sentAt).remaining(at: context.date)
                     let label = seconds > 0 ? String(format: "Resend in 0:%02d", seconds) : "Resend link"
                     Button(label) { Task { await resend() } }
-                        .buttonStyle(.glass)
-                        .controlSize(.large)
+                        .buttonStyle(KraxlerPillButtonStyle())
                         .monospacedDigit()
                         .disabled(seconds > 0)
                         .accessibilityIdentifier("verification-resend")

@@ -87,10 +87,7 @@ struct DownloadedAreaRow: View {
 
     private func actionButton(_ title: String, id: String) -> some View {
         Button(title, action: request)
-            .buttonStyle(.borderless)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(KraxlerDesign.actionColor)
-            .frame(minHeight: 44)
+            .buttonStyle(KraxlerLinkButtonStyle())
             .accessibilityIdentifier("download-\(id)-\(area.id)")
     }
 

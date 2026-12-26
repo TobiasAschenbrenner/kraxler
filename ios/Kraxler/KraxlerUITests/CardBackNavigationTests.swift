@@ -9,6 +9,38 @@ final class CardBackNavigationTests: XCTestCase {
                     withVelocity: .slow, thenHoldForDuration: 0.1)
     }
 
+    func testAuthenticationBackStaysWithFormAndReturnsOneScreenAtATime() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-test-signed-out", "-appAppearance", "dark"]
+        app.launch()
+        let create = app.buttons["authentication-create-account"]
+        XCTAssertTrue(create.waitForExistence(timeout: 10))
+        create.tap()
+        let back = app.buttons["Back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        assertCardButton(back)
+        let original = back.frame
+        XCTAssertEqual(original.minX, 20, accuracy: 1)
+        swipeRight(app, distance: 18)
+        XCTAssertEqual(back.frame, original)
+        back.tap()
+        app.buttons["authentication-sign-in"].tap()
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        XCTAssertEqual(back.frame, original)
+        let forgot = app.buttons["authentication-forgot-password"]
+        forgot.tap()
+        let reset = app.buttons["reset-send"]
+        XCTAssertTrue(reset.waitForExistence(timeout: 5))
+        XCTAssertEqual(back.frame, original)
+        swipeRight(app)
+        XCTAssertTrue(forgot.waitForExistence(timeout: 5))
+        XCTAssertEqual(back.frame, original)
+        swipeRight(app)
+        XCTAssertTrue(create.waitForExistence(timeout: 5))
+        XCTAssertFalse(back.exists)
+    }
+
     func testOnlyLeadingEdgeGoesBackFromProfileChildren() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark")

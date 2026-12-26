@@ -194,7 +194,7 @@ struct MapSearchSheet: View {
                 Button("Try again") {
                     retry += 1
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(KraxlerPillButtonStyle())
             }
         }
     }

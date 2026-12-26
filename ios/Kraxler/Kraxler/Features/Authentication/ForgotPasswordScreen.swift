@@ -20,6 +20,7 @@ struct ForgotPasswordScreen: View {
                                        errorMessage: failure?.localizedDescription, isPasswordReset: true,
                                        resend: requestLink)
                         Button("Back to sign in") { dismiss() }
+                            .buttonStyle(KraxlerLinkButtonStyle())
                             .accessibilityIdentifier("reset-back")
                     } else {
                         VStack(alignment: .leading, spacing: 14) {
@@ -62,7 +63,7 @@ struct ForgotPasswordScreen: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .navigationBarTitleDisplayMode(.inline)
+        .authenticationNavigation()
         .onChange(of: email) { failure = nil }
     }
 

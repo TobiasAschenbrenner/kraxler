@@ -81,10 +81,7 @@ struct ClimbingPreferencesScreen: View {
                         in: .rect(cornerRadius: KraxlerDesign.compactRadius))
         }
         .buttonStyle(PreferenceTileStyle())
-        .transaction {
-            $0.animation = nil
-            $0.disablesAnimations = true
-        }
+        .stablePreferenceLabel()
         .accessibilityLabel(style.shortName)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("preference-\(style.rawValue)")
@@ -92,7 +89,7 @@ struct ClimbingPreferencesScreen: View {
 
     private func gradeSection(_ style: Discipline, range: ClimbingPreferences.GradeRange) -> some View {
         let binding = Binding(get: { draft.choices[style] ?? range }, set: { draft.set($0, for: style) })
-        return VStack(spacing: 10) {
+        return VStack(spacing: KraxlerDesign.sectionHeadingGap) {
             Button {
                 expanded = expanded == style ? nil : style
             } label: {
@@ -104,8 +101,14 @@ struct ClimbingPreferencesScreen: View {
                 }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
+                // Keep the title, summary and chevron together while the
+                // previous editor closes and this row takes its place.
+                .geometryGroup()
+                .stablePreferenceLabel()
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("preference-grades-\(style.rawValue)")
+            .accessibilityValue(expanded == style ? "Expanded" : "Collapsed")
             if expanded == style {
                 Picker("Grade system", selection: binding.scale) {
                     ForEach(style.scales, id: \.self) { scale in
@@ -130,6 +133,15 @@ struct ClimbingPreferencesScreen: View {
             dismiss()
         } catch {
             saveFailed = true
+        }
+    }
+}
+
+private extension View {
+    func stablePreferenceLabel() -> some View {
+        transaction {
+            $0.animation = nil
+            $0.disablesAnimations = true
         }
     }
 }

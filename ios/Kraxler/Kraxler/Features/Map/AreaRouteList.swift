@@ -48,6 +48,7 @@ struct AreaRouteList<Destination: View>: View {
                 Label("No matching routes", systemImage: "line.3.horizontal.decrease.circle")
             } actions: {
                 Button("Clear filters") { filters = RouteFilters() }
+                    .buttonStyle(KraxlerPillButtonStyle())
             }
         }
     }

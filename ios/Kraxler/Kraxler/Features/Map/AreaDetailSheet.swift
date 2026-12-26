@@ -145,6 +145,7 @@ struct AreaDetailSheet: View {
                     Text("The routes for \(area.name) could not be loaded.")
                 } actions: {
                     Button("Try again") { Task { await loadRoutes() } }
+                        .buttonStyle(KraxlerPillButtonStyle())
                 }
             }
         }

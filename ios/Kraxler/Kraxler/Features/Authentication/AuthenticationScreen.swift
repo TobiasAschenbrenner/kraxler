@@ -167,6 +167,18 @@ struct AuthenticationScreen: View {
     }
 }
 
+extension View {
+    /// Keep Back in the same moving view as the form during navigation.
+    func authenticationNavigation() -> some View {
+        safeAreaInset(edge: .top, alignment: .leading, spacing: 0) {
+            CardBackButton()
+                .padding(.leading, KraxlerDesign.pagePadding)
+        }
+        .cardBackNavigation()
+        .toolbar(.hidden, for: .navigationBar)
+    }
+}
+
 private struct SocialAuthenticationButton: View {
     let title: String
     let systemImage: String

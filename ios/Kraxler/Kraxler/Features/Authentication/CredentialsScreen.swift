@@ -64,10 +64,12 @@ struct CredentialsScreen: View {
                                 isPasswordVisible.toggle()
                             } label: {
                                 Image(systemName: isPasswordVisible ? "eye.slash" : "eye")
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(Rectangle())
                             }
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(KraxlerDesign.actionColor)
                             .accessibilityLabel(isPasswordVisible ? "Hide password" : "Show password")
-                            .frame(minWidth: 28, minHeight: 44)
+                            .padding(.trailing, -8)
                         }
                         .textContentType(mode == .signIn ? .password : .newPassword)
                         // Start a fresh AutoFill field when leaving password creation.
@@ -113,9 +115,7 @@ struct CredentialsScreen: View {
         .navigationDestination(isPresented: $showingReset) {
             ForgotPasswordScreen(email: $email)
         }
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
+        .authenticationNavigation()
     }
 
     private var feedbackRow: some View {
@@ -161,9 +161,8 @@ struct CredentialsScreen: View {
                     .accessibilityIdentifier("authentication-existing-sign-in")
                 }
             }
-            .foregroundStyle(KraxlerDesign.accent)
+            .buttonStyle(KraxlerLinkButtonStyle())
             .fixedSize(horizontal: !stacked, vertical: true)
-            .frame(minHeight: 44)
             .disabled(isSubmitting)
         }
         .font(.subheadline.weight(.medium))

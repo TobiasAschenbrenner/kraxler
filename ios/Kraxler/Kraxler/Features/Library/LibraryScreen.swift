@@ -133,7 +133,7 @@ struct LibraryScreen: View {
                         await personalRoutesStore.load(force: true)
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(KraxlerPillButtonStyle())
             }
         }
     }

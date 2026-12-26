@@ -127,7 +127,7 @@ struct RouteDetailScreen: View {
                         await loadRoute()
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(KraxlerPillButtonStyle())
             }
         }
     }

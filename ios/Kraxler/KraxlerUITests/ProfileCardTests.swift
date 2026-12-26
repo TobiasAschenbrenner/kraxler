@@ -139,6 +139,33 @@ final class ProfileCardTests: XCTestCase {
         XCTAssertEqual(last.frame.minY, original, accuracy: 1)
     }
 
+    func testGradeEditorOpensBelowItsHeadingWhenSwitchingDisciplines() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark")
+        openExpandedProfile(in: app)
+        app.buttons["profile-preferences"].tap()
+        for id in ["bouldering", "sport", "trad"] {
+            let tile = app.buttons["preference-" + id]
+            XCTAssertTrue(tile.waitForExistence(timeout: 5))
+            if !tile.isSelected { tile.tap() }
+        }
+        let picker = app.segmentedControls.firstMatch
+        for id in ["bouldering", "sport", "trad", "sport", "bouldering", "trad"] {
+            let header = app.buttons["preference-grades-" + id]
+            if header.value as? String != "Expanded" { header.tap() }
+            XCTAssertEqual(header.value as? String, "Expanded")
+            XCTAssertEqual(app.segmentedControls.count, 1)
+            XCTAssertGreaterThanOrEqual(picker.frame.minY, header.frame.maxY)
+        }
+        let trad = app.buttons["preference-grades-trad"]
+        let position = trad.frame
+        trad.tap()
+        XCTAssertFalse(picker.exists)
+        XCTAssertEqual(trad.frame, position)
+        trad.tap()
+        XCTAssertEqual(trad.frame, position)
+    }
+
     func testPreferencesKeepCardHeightAndAllowMultipleStyles() {
         let app = launchApp(appearance: "light")
         app.buttons["map-profile-button"].tap()

@@ -31,6 +31,20 @@ struct KraxlerPillButtonStyle: ButtonStyle {
     }
 }
 
+/// Text actions inside a row or form. Keep the whole row height tappable.
+struct KraxlerLinkButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(isEnabled ? KraxlerDesign.actionColor : Color.secondary)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
 struct CardBackButton: View {
     @Environment(\.cardBackAction) private var back
 

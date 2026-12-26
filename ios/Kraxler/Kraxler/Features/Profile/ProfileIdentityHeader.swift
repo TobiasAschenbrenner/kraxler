@@ -19,7 +19,7 @@ struct ProfileIdentityHeader: View {
                 Button("Retry loading profile", systemImage: "arrow.clockwise") {
                     Task { await retry() }
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(KraxlerLinkButtonStyle())
             }
         }
         .multilineTextAlignment(.center)

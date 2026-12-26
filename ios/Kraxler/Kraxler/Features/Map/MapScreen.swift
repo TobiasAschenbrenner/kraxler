@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 struct MapScreen: View {
+    let profile: ProfileStore
     let personalRoutesStore: PersonalRoutesStore
     let climbingRepository: ClimbingRepository
     let offlineDownloadsStore: OfflineDownloadsStore
@@ -17,7 +18,6 @@ struct MapScreen: View {
     @State private var locationAuthorization = LocationAuthorizationController()
     @State private var showsLocationSettingsAlert = false
     @State private var hasRequestedInitialLocation = false
-    @State private var profile = ProfileStore()
     @State private var card: MapCard?
     @State private var isExpanded = false
     @State private var cardDrag: CGFloat = 0
@@ -29,11 +29,13 @@ struct MapScreen: View {
     @State private var filters = RouteFilters()
 
     init(
+        profile: ProfileStore,
         personalRoutesStore: PersonalRoutesStore,
         climbingRepository: ClimbingRepository,
         offlineDownloadsStore: OfflineDownloadsStore,
         apiClient: APIClient
     ) {
+        self.profile = profile
         self.personalRoutesStore = personalRoutesStore
         self.climbingRepository = climbingRepository
         self.offlineDownloadsStore = offlineDownloadsStore
@@ -136,7 +138,10 @@ struct MapScreen: View {
             }
         }
         .tint(KraxlerDesign.accent)
-        .task { await profile.load(using: apiClient) }
+        .task(id: climbingRepository.networkRevision) {
+            guard !climbingRepository.isOffline else { return }
+            await profile.load(using: apiClient)
+        }
         .task(id: climbingRepository.networkRevision) { await offlineDownloadsStore.load() }
         .onChange(of: downloadedArea) { _, area in
             guard card == .profile else { return }

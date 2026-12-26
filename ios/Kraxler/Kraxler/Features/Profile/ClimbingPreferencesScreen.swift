@@ -1,39 +1,23 @@
 import SwiftUI
 
 struct ClimbingPreferencesScreen: View {
-    typealias Discipline = ClimbingRoute.Discipline
-    let accountID: String
-    @Binding var saved: ClimbingPreferences
+    let store: ProfileStore
+    let apiClient: APIClient
     @State private var draft: ClimbingPreferences
-    @State private var expanded: Discipline?
     @State private var saveFailed = false
-    @Environment(\.cardSections) private var sections
     @Environment(\.dismiss) private var dismiss
 
-    init(accountID: String, saved: Binding<ClimbingPreferences>) {
-        self.accountID = accountID
-        _saved = saved
-        _draft = State(initialValue: saved.wrappedValue)
+    init(store: ProfileStore, apiClient: APIClient) {
+        self.store = store
+        self.apiClient = apiClient
+        _draft = State(initialValue: store.preferences)
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: KraxlerDesign.sectionGroupSpacing) {
-                CardSection(title: "What do you climb?") {
-                    HStack(spacing: 8) {
-                        ForEach(ClimbingPreferences.order, id: \.self) { style in
-                            styleTile(style)
-                        }
-                    }
-                }
-                if !draft.choices.isEmpty {
-                    CardSection(title: "Preferred grades") {
-                        ForEach(ClimbingPreferences.order, id: \.self) { style in
-                            if let range = draft.choices[style] {
-                                gradeSection(style, range: range)
-                            }
-                        }
-                    }
+                ClimbingPreferenceFields(draft: $draft) {
+                    CardSectionHeading(title: "What do you climb?")
                 }
                 if saveFailed { Text("Couldn’t save preferences.").foregroundStyle(.red) }
             }
@@ -51,6 +35,46 @@ struct ClimbingPreferencesScreen: View {
         .cardBackNavigation()
         .containerBackground(.clear, for: .navigation)
         .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private func save() {
+        do {
+            try store.save(draft)
+            Task { await store.syncPreferences(using: apiClient) }
+            dismiss()
+        } catch {
+            saveFailed = true
+        }
+    }
+}
+
+struct ClimbingPreferenceFields<Heading: View>: View {
+    typealias Discipline = ClimbingRoute.Discipline
+    @Binding var draft: ClimbingPreferences
+    @ViewBuilder let heading: Heading
+    @State private var expanded: Discipline?
+    @Environment(\.cardSections) private var sections
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: KraxlerDesign.sectionGroupSpacing) {
+            VStack(alignment: .leading, spacing: KraxlerDesign.sectionHeadingGap) {
+                heading
+                HStack(spacing: 8) {
+                    ForEach(ClimbingPreferences.order, id: \.self) { style in
+                        styleTile(style)
+                    }
+                }
+            }
+            if !draft.choices.isEmpty {
+                CardSection(title: "Preferred grades") {
+                    ForEach(ClimbingPreferences.order, id: \.self) { style in
+                        if let range = draft.choices[style] {
+                            gradeSection(style, range: range)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private func styleTile(_ style: Discipline) -> some View {
@@ -124,16 +148,6 @@ struct ClimbingPreferencesScreen: View {
         .padding(.horizontal)
         .padding(.vertical, 8)
         .background(sections.control, in: .rect(cornerRadius: KraxlerDesign.cardRadius))
-    }
-
-    private func save() {
-        do {
-            try draft.save(for: accountID)
-            saved = draft
-            dismiss()
-        } catch {
-            saveFailed = true
-        }
     }
 }
 

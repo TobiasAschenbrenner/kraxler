@@ -50,3 +50,33 @@ extension ClimbingRoute.Discipline {
     var defaultScale: ClimbingRoute.GradeSystem { self == .bouldering ? .fontainebleau : .french }
     var scales: [ClimbingRoute.GradeSystem] { [defaultScale, self == .bouldering ? .vScale : .uiaa] }
 }
+
+// Use named fields on the wire. The local cache predates sync and uses an enum-keyed dictionary.
+nonisolated struct ProfilePreferences: Codable, Equatable, Sendable {
+    enum Outcome: String, Codable, Sendable { case completed, skipped }
+    struct Style: Codable, Equatable, Sendable {
+        let discipline: ClimbingRoute.Discipline
+        let scale: ClimbingRoute.GradeSystem
+        let minimum: String?
+        let maximum: String?
+    }
+
+    var styles: [Style]
+    var onboarding: Outcome?
+}
+
+extension ClimbingPreferences {
+    func payload(onboarding: ProfilePreferences.Outcome?) -> ProfilePreferences {
+        let styles = Self.order.compactMap { discipline -> ProfilePreferences.Style? in
+            guard let range = choices[discipline] else { return nil }
+            return .init(discipline: discipline, scale: range.scale, minimum: range.minimum, maximum: range.maximum)
+        }
+        return ProfilePreferences(styles: styles, onboarding: onboarding)
+    }
+
+    init(_ payload: ProfilePreferences) {
+        for style in payload.styles where style.discipline.scales.contains(style.scale) {
+            choices[style.discipline] = GradeRange(scale: style.scale, minimum: style.minimum, maximum: style.maximum)
+        }
+    }
+}

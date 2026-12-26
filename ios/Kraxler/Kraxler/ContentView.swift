@@ -121,13 +121,19 @@ struct ContentView: View {
             RegistrationVerificationScreen()
 
         case .ready where authSession.isAuthenticated:
-            MapScreen(
-                personalRoutesStore: personalRoutesStore,
-                climbingRepository: climbingRepository,
-                offlineDownloadsStore: offlineDownloadsStore,
-                apiClient: apiClient
-            )
-            .id(authSession.account?.id)
+            if let account = authSession.account {
+                let client = apiClient.forAccount(account.id)
+                OnboardingFlow(account: account, apiClient: client) { profile in
+                    MapScreen(
+                        profile: profile,
+                        personalRoutesStore: personalRoutesStore,
+                        climbingRepository: climbingRepository,
+                        offlineDownloadsStore: offlineDownloadsStore,
+                        apiClient: client
+                    )
+                }
+                .id(account.id)
+            }
 
         case .notConfigured, .ready:
             NavigationStack {

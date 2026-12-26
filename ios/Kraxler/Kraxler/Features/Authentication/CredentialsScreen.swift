@@ -222,13 +222,15 @@ struct CredentialWarning: View {
 
 extension View {
     func authenticationField<FieldContent: View>(
-        systemImage: String,
+        systemImage: String? = nil,
         @ViewBuilder content: () -> FieldContent
     ) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: systemImage)
-                .foregroundStyle(.secondary)
-                .frame(width: 22)
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 22)
+            }
 
             content()
         }

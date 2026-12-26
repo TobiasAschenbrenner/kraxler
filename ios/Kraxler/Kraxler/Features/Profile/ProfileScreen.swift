@@ -12,7 +12,6 @@ struct ProfileScreen<Downloads: View>: View {
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     @State private var signOutErrorMessage: String?
     @State private var editing = false
-    @State private var preferences = ClimbingPreferences()
 
     var body: some View {
         NavigationStack {
@@ -41,9 +40,6 @@ struct ProfileScreen<Downloads: View>: View {
                 Text(signOutErrorMessage ?? "Please try again.")
             }
         }
-        .onChange(of: authSession.account?.id, initial: true) { _, accountID in
-            preferences = accountID.map { ClimbingPreferences.load(for: $0) } ?? ClimbingPreferences()
-        }
         .accessibilityIdentifier("profile-screen")
     }
 
@@ -60,9 +56,7 @@ struct ProfileScreen<Downloads: View>: View {
             .listRowInsets(EdgeInsets())
             .listSectionSpacing(KraxlerDesign.controlSpacing)
             .id("profile-identity")
-            if let accountID = authSession.account?.id {
-                preferencesSection(accountID: accountID)
-            }
+            preferencesSection
             downloadsSection
             appearanceSection
             MapHandSection()
@@ -75,15 +69,15 @@ struct ProfileScreen<Downloads: View>: View {
         .scrollContentBackground(.hidden)
     }
 
-    private func preferencesSection(accountID: String) -> some View {
+    private var preferencesSection: some View {
         Section("Climbing") {
             NavigationLink {
-                ClimbingPreferencesScreen(accountID: accountID, saved: $preferences)
+                ClimbingPreferencesScreen(store: store, apiClient: apiClient)
             } label: {
                 Label {
                     VStack(alignment: .leading) {
                         Text("Climbing preferences")
-                        Text(preferences.summary)
+                        Text(store.preferences.summary)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }

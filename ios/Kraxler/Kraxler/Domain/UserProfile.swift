@@ -5,6 +5,7 @@ nonisolated struct UserProfile: Codable, Equatable, Sendable {
     var avatarBase64: String?
     var usesDefaultAvatar: Bool
     var avatarURL: URL? = nil
+    var preferences: ProfilePreferences? = nil
 
     var avatarData: Data? {
         avatarBase64.flatMap { Data(base64Encoded: $0) }
@@ -15,7 +16,7 @@ nonisolated struct UserProfile: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case displayName, avatarBase64, usesDefaultAvatar
+        case displayName, avatarBase64, usesDefaultAvatar, preferences
         case avatarURL = "avatarUrl"
     }
 

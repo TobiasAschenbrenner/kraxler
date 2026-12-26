@@ -15,9 +15,13 @@ extension AuthenticatedAccount {
             // An incomplete provider list must never bypass verification.
             provider = .password
         }
+        let names = [user.displayName] + user.providerData.map(\.displayName)
+        let suppliedName = names.compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty }
         self.init(
-            id: user.uid, email: user.email, displayName: user.displayName,
-            photoURL: user.photoURL, provider: provider, emailVerified: user.isEmailVerified
+            id: user.uid, email: user.email, displayName: suppliedName,
+            photoURL: user.photoURL ?? user.providerData.compactMap(\.photoURL).first,
+            provider: provider, emailVerified: user.isEmailVerified
         )
     }
 }

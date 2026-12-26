@@ -13,6 +13,7 @@ private final class UITestAuthenticationState {
     private var account: AuthenticatedAccount?
     private var replacement: String?
     private var checks = 0
+    private let newProvider = ProcessInfo.processInfo.arguments.contains("-ui-test-new-provider")
     private var observer: AuthenticationClient.AccountObserver?
 
     init(account: AuthenticatedAccount?) {
@@ -41,17 +42,21 @@ private final class UITestAuthenticationState {
                 updateAccount(
                     AuthenticatedAccount(
                         id: "ui-test-apple-account",
-                        email: "climber@icloud.com", provider: .apple
+                        email: "climber@icloud.com",
+                        displayName: newProvider ? "Alex" : nil, provider: .apple
                     )
                 )
+                return newProvider ? "ui-test-apple-account" : nil
             },
             signInWithGoogle: { [self] _ in
                 updateAccount(
                     AuthenticatedAccount(
                         id: "ui-test-google-account",
-                        email: "climber@gmail.com", provider: .google
+                        email: "climber@gmail.com",
+                        displayName: newProvider ? "Alex" : nil, provider: .google
                     )
                 )
+                return newProvider ? "ui-test-google-account" : nil
             },
             createAccount: { [self] email, _ in
                 if ProcessInfo.processInfo.arguments.contains("-ui-test-duplicate-email") {

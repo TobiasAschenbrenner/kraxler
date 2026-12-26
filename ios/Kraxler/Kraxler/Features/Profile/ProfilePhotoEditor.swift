@@ -1,0 +1,120 @@
+import ImageIO
+import PhotosUI
+import SwiftUI
+
+struct ProfileDraft {
+    var displayName: String
+    var avatarData: Data?
+    var avatarURL: URL?
+    var usesDefaultAvatar: Bool
+
+    init(profile: UserProfile? = nil, account: AuthenticatedAccount?) {
+        displayName = profile?.displayName ?? account?.displayName ?? ""
+        avatarData = profile?.avatarData
+        avatarURL = profile?.avatarURL ?? account?.photoURL
+        usesDefaultAvatar = profile?.usesDefaultAvatar ?? false
+    }
+
+    var trimmedName: String { displayName.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var nameTooLong: Bool { trimmedName.utf16.count > 80 }
+
+    var update: UserProfile {
+        UserProfile(
+            displayName: trimmedName.isEmpty ? "Climber" : trimmedName,
+            avatarBase64: avatarData?.base64EncodedString(),
+            usesDefaultAvatar: usesDefaultAvatar
+        )
+    }
+}
+
+struct ProfilePhotoEditor: View {
+    @Binding var draft: ProfileDraft
+    @Binding var isLoadingPhoto: Bool
+    @Binding var errorMessage: String?
+    @State private var choosingPhoto = false
+    @State private var selectedPhoto: PhotosPickerItem?
+
+    var body: some View {
+        ProfilePortrait(data: draft.avatarData, photoURL: draft.usesDefaultAvatar ? nil : draft.avatarURL) {
+            photoMenu
+        }
+        .photosPicker(isPresented: $choosingPhoto, selection: $selectedPhoto, matching: .images)
+        .task(id: selectedPhoto) { await loadPhoto() }
+    }
+
+    private var photoMenu: some View {
+        CardMenu(
+            anchor: .camera, name: "Change photo", identifier: "profile-change-photo",
+            actions: photoActions, symbol: "camera"
+        )
+        .disabled(isLoadingPhoto)
+    }
+
+    private var photoActions: [UIAction] {
+        let choose = UIAction(title: "Choose photo", image: UIImage(systemName: "photo")) { _ in
+            choosingPhoto = true
+        }
+        guard draft.avatarData != nil || (!draft.usesDefaultAvatar && draft.avatarURL != nil)
+        else { return [choose] }
+        let remove = UIAction(title: "Remove photo", image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
+            draft.avatarData = nil
+            draft.avatarURL = nil
+            draft.usesDefaultAvatar = true
+            selectedPhoto = nil
+        }
+        return [choose, remove]
+    }
+
+    private func loadPhoto() async {
+        guard let selectedPhoto else { return }
+        isLoadingPhoto = true
+        errorMessage = nil
+        defer { isLoadingPhoto = false }
+        do {
+            guard let data = try await selectedPhoto.loadTransferable(type: Data.self),
+                  !Task.isCancelled,
+                  let resized = ProfilePhoto.jpegThumbnail(from: data)
+            else {
+                if !Task.isCancelled { errorMessage = "Choose another photo." }
+                return
+            }
+            draft.avatarData = resized
+            draft.usesDefaultAvatar = false
+        } catch {
+            if !Task.isCancelled { errorMessage = "Couldn’t load photo." }
+        }
+    }
+}
+
+enum ProfilePhoto {
+    static func jpegThumbnail(from data: Data) -> Data? {
+        guard data.count <= 20_000_000,
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 256,
+              ] as CFDictionary)
+        else { return nil }
+
+        let image = UIImage(cgImage: thumbnail)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 256, height: 256), format: format)
+        let square = renderer.image { context in
+            UIColor.systemBackground.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 256, height: 256))
+            let scale = max(256 / image.size.width, 256 / image.size.height)
+            let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+            image.draw(in: CGRect(x: (256 - size.width) / 2, y: (256 - size.height) / 2,
+                                 width: size.width, height: size.height))
+        }
+        for quality in [0.85, 0.65, 0.45, 0.25] {
+            if let jpeg = square.jpegData(compressionQuality: quality), jpeg.count <= 49_152 {
+                return jpeg
+            }
+        }
+        return nil
+    }
+}

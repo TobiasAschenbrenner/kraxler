@@ -11,7 +11,9 @@ extension AppServices {
         let account = signedIn
             ? AuthenticatedAccount(id: "ui-test-account", email: "climber@example.com")
             : nil
-        let session = AuthSession(client: .uiTest(account: account))
+        let defaults = arguments.contains("-ui-test-setup-relaunch")
+            ? UserDefaults(suiteName: "KraxlerUITests.Setup") : nil
+        let session = AuthSession(client: .uiTest(account: account), defaults: defaults)
         let directory = FileManager.default.temporaryDirectory.appending(path: "ui-test-topos-\(UUID().uuidString)")
         let container = makeContainer(inMemory: true)
         return AppServices(

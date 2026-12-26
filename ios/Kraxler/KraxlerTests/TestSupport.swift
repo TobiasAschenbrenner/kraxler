@@ -115,6 +115,7 @@ extension KraxlerTests {
 @MainActor
 final class AuthenticationClientSpy {
     private var account: AuthenticatedAccount?
+    var newProvider = false
     private var observer: AuthenticationClient.AccountObserver?
     var tokenError: Error?
     var onSend: (String, String?, String?) async throws -> Void = { _, _, _ in }
@@ -148,18 +149,22 @@ final class AuthenticationClientSpy {
                 updateAccount(
                     AuthenticatedAccount(
                         id: "apple-account",
-                        email: "climber@icloud.com"
+                        email: "climber@icloud.com",
+                        displayName: newProvider ? "Alex" : nil
                     )
                 )
+                return newProvider ? "apple-account" : nil
             },
             signInWithGoogle: { [self] _ in
                 googleSignInCallCount += 1
                 updateAccount(
                     AuthenticatedAccount(
                         id: "google-account",
-                        email: "climber@gmail.com"
+                        email: "climber@gmail.com",
+                        displayName: newProvider ? "Alex" : nil
                     )
                 )
+                return newProvider ? "google-account" : nil
             },
             createAccount: { [self] email, _ in
                 let user = AuthenticatedAccount(id: "created-account", email: email, emailVerified: false)

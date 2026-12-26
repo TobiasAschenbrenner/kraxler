@@ -34,7 +34,30 @@ final class AuthSession {
 
     // Keep an unverified Firebase identity out of the map, private cache and sync queue.
     private var identity: AuthenticatedAccount?
-    var account: AuthenticatedAccount? { identity?.requiresVerification == false ? identity : nil }
+    // The provider listener can fire before its sign-in result tells us whether this is a new user.
+    private var resolvingProvider = false
+    var account: AuthenticatedAccount? {
+        !resolvingProvider && identity?.requiresVerification == false ? identity : nil
+    }
+    private var pendingSetup: Set<String> = []
+    private func setupKey(_ id: String) -> String { "pendingOnboarding.\(id)" }
+
+    var needsOnboarding: Bool {
+        guard let id = account?.id else { return false }
+        return pendingSetup.contains(id)
+    }
+
+    private func beginOnboarding(for id: String) {
+        pendingSetup.insert(id)
+        defaults?.set(true, forKey: setupKey(id))
+    }
+
+    func finishOnboarding(for id: String) {
+        guard id == account?.id else { return }
+        defaults?.removeObject(forKey: setupKey(id))
+        pendingSetup.remove(id)
+    }
+
     var registration: AuthenticatedAccount? { identity?.requiresVerification == true ? identity : nil }
     private(set) var verification = EmailVerificationState()
     private(set) var sendingLink = false
@@ -109,7 +132,7 @@ final class AuthSession {
             throw AuthSessionError.notConfigured
         }
 
-        try await client.signInWithGoogle(presentingViewController)
+        try await resolveProvider { try await client.signInWithGoogle(presentingViewController) }
     }
 
     func signInWithApple(presentationAnchor: ASPresentationAnchor) async throws {
@@ -117,7 +140,13 @@ final class AuthSession {
             throw AuthSessionError.notConfigured
         }
 
-        try await client.signInWithApple(presentationAnchor)
+        try await resolveProvider { try await client.signInWithApple(presentationAnchor) }
+    }
+
+    private func resolveProvider(_ signIn: () async throws -> String?) async throws {
+        resolvingProvider = true
+        defer { resolvingProvider = false }
+        if let newID = try await signIn() { beginOnboarding(for: newID) }
     }
 
     func createAccount(email: String, password: String) async throws {
@@ -131,6 +160,7 @@ final class AuthSession {
 
         let request = generation
         let created = try await client.createAccount(email, password)
+        beginOnboarding(for: created.id)
         // The Firebase listener may arrive first. Never restore a signed-out identity.
         if generation == request { receive(created) }
         guard registration?.id == created.id else { return }
@@ -168,7 +198,10 @@ final class AuthSession {
             verificationError = nil
             emailUpdated = false
             confirmingChange = false
-            if user != nil {
+            if let user {
+                if defaults?.bool(forKey: setupKey(user.id)) == true {
+                    pendingSetup.insert(user.id)
+                }
                 needsSignIn = false
                 signInSuggestion = nil
             }

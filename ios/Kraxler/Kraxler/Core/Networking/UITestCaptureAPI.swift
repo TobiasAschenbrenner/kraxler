@@ -39,7 +39,9 @@
                     data = Self.topoImage
                 } else {
                     let body = try Self.fixtures.response(for: request)
-                    data = try JSONSerialization.data(withJSONObject: ["data": body])
+                    var response: [String: Any] = ["data": body]
+                    if request.url?.path == "/api/v1/me/profile" { response["supportsPreferences"] = true }
+                    data = try JSONSerialization.data(withJSONObject: response)
                 }
                 let response = HTTPURLResponse(
                     url: request.url!, statusCode: 200, httpVersion: nil,
@@ -58,8 +60,11 @@
     nonisolated private final class CaptureFixtures: @unchecked Sendable {
         private let lock = NSLock()
         private var climbLog = UITestClimbLog()
+        private var failProfileOnce = ProcessInfo.processInfo.arguments.contains("-ui-test-fail-profile-once")
         private var profile: [String: Any] = [
-            "displayName": "Tobias Aschenbrenner",
+            "displayName": ProcessInfo.processInfo.arguments.contains("-ui-test-new-provider")
+                || ProcessInfo.processInfo.arguments.contains("-ui-test-setup-relaunch")
+                ? NSNull() as Any : "Tobias Aschenbrenner",
             "avatarBase64": ProcessInfo.processInfo.arguments.contains("-ui-test-profile-photo")
                 ? CaptureURLProtocol.topoImage.base64EncodedString() as Any : NSNull(),
             "usesDefaultAvatar": false,
@@ -181,9 +186,19 @@
         func response(for request: URLRequest) throws -> Any {
             try lock.withLock {
                 let path = request.url!.path
+                if path == "/api/v1/me/profile/preferences", request.httpMethod == "PUT" {
+                    let update: [String: Any] = try request.fixtureBody()
+                    profile["preferences"] = update
+                    return update
+                }
                 if path == "/api/v1/me/profile" {
                     if request.httpMethod == "PUT" {
-                        profile = try request.fixtureBody()
+                        if failProfileOnce {
+                            failProfileOnce = false
+                            throw URLError(.notConnectedToInternet)
+                        }
+                        let update: [String: Any] = try request.fixtureBody()
+                        profile.merge(update) { _, value in value }
                     }
                     return profile
                 }

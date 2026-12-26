@@ -138,12 +138,13 @@ nonisolated struct APIClient: Sendable {
         return response.data
     }
 
-    func userProfile() async throws -> UserProfile {
-        let response: ItemResponse<UserProfile> = try await authenticatedRequest(
-            url: baseURL.appending(path: "api/v1/me/profile"),
-            method: "GET"
-        )
-        return response.data
+    struct ProfileResponse: Decodable, Sendable {
+        let data: UserProfile
+        let supportsPreferences: Bool?
+    }
+
+    func userProfile() async throws -> ProfileResponse {
+        try await authenticatedRequest(url: baseURL.appending(path: "api/v1/me/profile"), method: "GET")
     }
 
     func updateUserProfile(_ profile: UserProfile) async throws -> UserProfile {
@@ -153,6 +154,14 @@ nonisolated struct APIClient: Sendable {
             body: profile
         )
         return response.data
+    }
+
+    func updatePreferences(_ preferences: ProfilePreferences) async throws {
+        let _: ItemResponse<ProfilePreferences> = try await authenticatedRequest(
+            url: baseURL.appending(path: "api/v1/me/profile/preferences"),
+            method: "PUT",
+            body: preferences
+        )
     }
 
     func personalRouteState(routeID: String) async throws -> PersonalRouteState {

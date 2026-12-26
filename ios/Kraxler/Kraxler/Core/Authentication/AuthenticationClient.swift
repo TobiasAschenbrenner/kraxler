@@ -23,8 +23,9 @@ struct AuthenticationClient {
     let isConfigured: () -> Bool
     let observeAccount: (@escaping AccountObserver) -> () -> Void
     let signIn: (_ email: String, _ password: String) async throws -> Void
-    let signInWithApple: (_ presentationAnchor: ASPresentationAnchor) async throws -> Void
-    let signInWithGoogle: (_ presentingViewController: UIViewController) async throws -> Void
+    // Return the new UID only when Firebase created an account during this sign-in.
+    let signInWithApple: (_ presentationAnchor: ASPresentationAnchor) async throws -> String?
+    let signInWithGoogle: (_ presentingViewController: UIViewController) async throws -> String?
     let createAccount: (_ email: String, _ password: String) async throws -> AuthenticatedAccount
     let verification: EmailVerificationClient
     let signOut: () throws -> Void
@@ -72,7 +73,8 @@ extension AuthenticationClient {
                 rawNonce: nonce,
                 fullName: appleCredential.fullName
             )
-            try await Auth.auth().signIn(with: credential)
+            let signedIn = try await Auth.auth().signIn(with: credential)
+            return signedIn.additionalUserInfo?.isNewUser == true ? signedIn.user.uid : nil
         },
         signInWithGoogle: { presentingViewController in
             guard let clientID = FirebaseApp.app()?.options.clientID else {
@@ -98,7 +100,8 @@ extension AuthenticationClient {
                 withIDToken: idToken,
                 accessToken: result.user.accessToken.tokenString
             )
-            try await Auth.auth().signIn(with: credential)
+            let signedIn = try await Auth.auth().signIn(with: credential)
+            return signedIn.additionalUserInfo?.isNewUser == true ? signedIn.user.uid : nil
         },
         createAccount: { email, password in
             let result = try await Auth.auth().createUser(withEmail: email, password: password)

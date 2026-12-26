@@ -125,10 +125,10 @@ final class EmailVerificationUITests: XCTestCase {
         XCTAssertEqual(email.value as? String, "updated@example.test")
     }
 
-    func testRegistrationWaitsThenOpensMap() {
+    func testRegistrationWaitsThenOffersSetupBeforeMap() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-test-signed-out", "-ui-test-confirm-email", "-appAppearance", "dark"]
+        app.launchArguments = ["-ui-test-signed-out", "-ui-test-confirm-email", "-ui-test-setup-relaunch", "-appAppearance", "dark"]
         app.launch()
         app.buttons["authentication-create-account"].tap()
         let email = app.textFields["authentication-email"].firstMatch
@@ -144,7 +144,32 @@ final class EmailVerificationUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["verification-title"].waitForExistence(timeout: 6))
         XCTAssertFalse(app.buttons["verification-resend"].isEnabled)
         XCTAssertFalse(app.buttons["map-search-button"].exists)
-        XCTAssertTrue(app.buttons["map-search-button"].waitForExistence(timeout: 14))
+        let skip = app.buttons["onboarding-skip"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 14))
+        XCTAssertFalse(app.buttons["map-search-button"].exists)
+        XCTAssertTrue(app.textFields["onboarding-name"].exists)
+        // A system prompt may still cover the form after verification finishes.
+        for host in [app, XCUIApplication(bundleIdentifier: "com.apple.springboard")] where !skip.isHittable {
+            let decline = host.buttons["Not Now"].firstMatch
+            if decline.waitForExistence(timeout: 2) {
+                decline.tap()
+                break
+            }
+        }
+        XCTAssertTrue(skip.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        app.terminate()
+        app.launchArguments = ["-ui-test-authenticated", "-ui-test-setup-relaunch"]
+        app.launch()
+        XCTAssertTrue(skip.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["map-search-button"].exists)
+        skip.tap()
+        XCTAssertTrue(app.buttons["map-search-button"].waitForExistence(timeout: 8))
+        openExpandedProfile(in: app)
+        XCTAssertEqual(app.staticTexts["profile-name"].label, "Climber")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["map-search-button"].waitForExistence(timeout: 8))
+        XCTAssertFalse(skip.exists)
     }
 
     func testProviderEmailsStayManagedWithoutASecondVerificationStep() {

@@ -43,8 +43,8 @@ struct CardMenu: UIViewRepresentable {
             var config: UIButton.Configuration = anchor == .area ? .plain() : .glass()
             config.contentInsets = .zero
             config.cornerStyle = .capsule
-            config.image = UIImage(systemName: symbol)
-            config.baseForegroundColor = UIColor(tint)
+            // The default glass style recolors template symbols black or white.
+            config.image = UIImage(systemName: symbol)?.withTintColor(UIColor(tint), renderingMode: .alwaysOriginal)
             config.preferredSymbolConfigurationForImage = .init(
                 pointSize: anchor.iconSize, weight: anchor == .area ? .medium : .semibold
             )

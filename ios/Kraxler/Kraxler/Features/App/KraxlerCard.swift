@@ -26,10 +26,8 @@ struct KraxlerCard<Content: View>: View {
         let travel = (isExpanded ? height : half) - translation
         let progress = min(1, max(0, (travel - half) / max(1, height - half)))
         let margin = 8 * (1 - progress)
-        let bottom = Edge.Corner.Style.concentric(minimum: .fixed(32 * (1 - progress)))
         let shape = ConcentricRectangle(
-            topLeadingCorner: .fixed(32), topTrailingCorner: .fixed(32),
-            bottomLeadingCorner: bottom, bottomTrailingCorner: bottom
+            uniformTopCorners: .fixed(32), uniformBottomCorners: CardCorners.bottom(progress: progress)
         )
 
         return content
@@ -41,7 +39,7 @@ struct KraxlerCard<Content: View>: View {
             .clipShape(shape)
             .background {
                 Color.clear.glassEffect(.regular, in: shape)
-                    .overlay(shape.fill(KraxlerDesign.cardBackground.opacity(0.18 + 0.8 * progress)))
+                    .overlay(shape.fill(KraxlerDesign.cardBackground.opacity(0.18 + 0.82 * progress)))
             }
             .contentShape(shape)
             .gesture(CardPan(isExpanded: isExpanded, onMove: { translation = $0 }, onEnd: settle))
@@ -118,6 +116,16 @@ struct KraxlerCard<Content: View>: View {
             // upward while its removal transition is moving it down.
             onDismiss()
         }
+    }
+}
+
+enum CardCorners {
+    static func bottom(progress: CGFloat) -> Edge.Corner.Style {
+        // A zero minimum still follows the physical screen. Interpolate the
+        // entire style so both the glass and the clipping mask end square.
+        var corner = Edge.Corner.Style.concentric(minimum: .fixed(32))
+        corner.animatableData.interpolate(towards: Edge.Corner.Style.fixed(0).animatableData, amount: progress)
+        return corner
     }
 }
 

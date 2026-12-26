@@ -3,19 +3,13 @@ import SwiftUI
 struct ProfilePortrait<Control: View>: View {
     let data: Data?
     let photoURL: URL?
-    var showingPhotoMenu = false
     @ViewBuilder let control: Control
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ProfileAvatar(data: data, photoURL: photoURL, size: 84)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(data == nil && photoURL == nil ? "Default profile photo" : "Profile photo")
-            // UIKit expands the menu around the camera. Keep the source stationary
-            // and fit a preview in the space above it without moving the form.
-            .scaleEffect(showingPhotoMenu ? 0.60 : 1, anchor: .top)
-            .offset(y: showingPhotoMenu ? -8 : 0)
-            .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: showingPhotoMenu)
+            .accessibilityIdentifier("profile-portrait")
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .overlay(alignment: .bottomTrailing) {

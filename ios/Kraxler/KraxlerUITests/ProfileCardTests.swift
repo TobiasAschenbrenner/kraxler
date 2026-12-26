@@ -26,20 +26,23 @@ final class ProfileCardTests: XCTestCase {
                 XCTAssertEqual(camera.frame.midX, pencilCenter, accuracy: 1)
                 capturePortrait(appearance + "-" + height + "-camera")
                 let originalFrame = camera.frame
+                let portrait = app.descendants(matching: .any)["profile-portrait"].firstMatch
+                let photoFrame = portrait.frame
+                XCTAssertEqual(photoFrame.height, 84, accuracy: 1)
                 let choose = app.buttons["Choose photo"]
                 camera.tap()
                 XCTAssertTrue(choose.waitForExistence(timeout: 5))
                 let remove = app.buttons["Remove photo"]
                 XCTAssertEqual(remove.exists, hasPhoto)
                 capturePortrait(appearance + "-" + height + "-camera-menu")
-                // The preview ends above the top of the original tap target.
-                // Leave room for the glass inset around the first action.
-                XCTAssertGreaterThanOrEqual(choose.frame.minY, originalFrame.minY + 12)
+                // Allow for the system menu's rounded edge above its first row.
+                XCTAssertGreaterThan(choose.frame.minY, photoFrame.maxY + 10)
                 XCTAssertEqual(choose.frame.midX, originalFrame.midX, accuracy: 1)
                 app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.40)).tap()
                 XCTAssertTrue(choose.waitForNonExistence(timeout: 5))
                 assertCardButton(camera)
                 XCTAssertEqual(camera.frame, originalFrame)
+                XCTAssertEqual(portrait.frame, photoFrame)
                 capturePortrait(appearance + "-" + height + "-camera-restored")
             }
             app.terminate()

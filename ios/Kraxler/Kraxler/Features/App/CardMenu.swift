@@ -29,7 +29,6 @@ struct CardMenu: UIViewRepresentable {
     let actions: [UIAction]
     let symbol: String
     var tint: Color = KraxlerDesign.actionColor
-    var isPresented: Binding<Bool>?
     @Environment(\.isEnabled) private var isEnabled
 
     func makeUIView(context: Context) -> CardMenuTarget {
@@ -52,7 +51,6 @@ struct CardMenu: UIViewRepresentable {
             button.configuration = config
             button.symbol = symbol
         }
-        button.isPresented = isPresented
         button.accessibilityLabel = name
         button.accessibilityValue = value
         button.accessibilityIdentifier = identifier
@@ -97,7 +95,6 @@ final class CardMenuTarget: UIView {
 
 final class CardMenuButton: UIButton {
     var symbol: String?
-    var isPresented: Binding<Bool>?
 
     // Aim the photo menu below the camera in both card positions.
     override func menuAttachmentPoint(for configuration: UIContextMenuConfiguration) -> CGPoint {
@@ -108,19 +105,28 @@ final class CardMenuButton: UIButton {
     }
 
     override func contextMenuInteraction(
-        _ interaction: UIContextMenuInteraction, willDisplayMenuFor configuration: UIContextMenuConfiguration,
-        animator: UIContextMenuInteractionAnimating?
-    ) {
-        super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
-        isPresented?.wrappedValue = true
+        _ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint
+    ) -> UIContextMenuConfiguration? {
+        let config = super.contextMenuInteraction(interaction, configurationForMenuAtLocation: location)
+        if config != nil, let target = superview as? CardMenuTarget, target.anchor == .camera {
+            // The camera overlaps the portrait by its diameter. Move the menu
+            // source only, leaving the full-size image and touch target in place.
+            let clearance = bounds.height + 10
+            UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.18) {
+                self.center.y = target.bounds.midY + clearance
+            }
+        }
+        return config
     }
 
     override func contextMenuInteraction(
         _ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration,
         animator: UIContextMenuInteractionAnimating?
     ) {
+        if let target = superview as? CardMenuTarget, target.anchor == .camera {
+            center.y = target.bounds.midY
+        }
         super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
-        isPresented?.wrappedValue = false
     }
 
     override var accessibilityFrame: CGRect {

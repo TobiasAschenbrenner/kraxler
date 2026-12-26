@@ -25,6 +25,7 @@ struct ProfileScreen<Downloads: View>: View {
                 EditProfileScreen(
                     profile: store.value,
                     account: authSession.account,
+                    supportsAccountDeletion: store.supportsAccountDeletion,
                     apiClient: apiClient
                 ) { store.value = $0 }
             }

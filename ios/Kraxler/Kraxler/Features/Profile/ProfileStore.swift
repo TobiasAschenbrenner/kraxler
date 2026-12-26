@@ -10,7 +10,15 @@ final class ProfileStore {
     private(set) var preferences: ClimbingPreferences
     private let accountID: String
     private let defaults: UserDefaults
-    private var pendingKey: String { "pendingPreferences.\(accountID)" }
+    private static func pendingKey(_ id: String) -> String { "pendingPreferences.\(id)" }
+    private var pendingKey: String { Self.pendingKey(accountID) }
+    private(set) var supportsAccountDeletion = false
+
+    static func erasePreferences(for id: String, from defaults: UserDefaults) {
+        ClimbingPreferences.remove(for: id, from: defaults)
+        defaults.removeObject(forKey: pendingKey(id))
+    }
+
     private var supportsPreferences = false
     private var syncing = false
     private var editRevision = 0
@@ -30,6 +38,7 @@ final class ProfileStore {
             let response = try await apiClient.forAccount(accountID).userProfile()
             let profile = response.data
             try Task.checkCancellation()
+            supportsAccountDeletion = response.supportsAccountDeletion == true
             supportsPreferences = response.supportsPreferences == true
             if value == initialValue { value = profile }
             if let remote = profile.preferences, canRestore, revision == editRevision {

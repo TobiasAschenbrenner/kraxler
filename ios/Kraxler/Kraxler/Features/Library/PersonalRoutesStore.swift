@@ -175,6 +175,11 @@ final class PersonalRoutesStore {
         }
     }
 
+    func eraseLibrary(for id: String) throws {
+        if accountID == id { selectAccount(nil) }
+        try cache?.remove(for: id)
+    }
+
     func selectAccount(_ accountID: String?) {
         guard self.accountID != accountID else { return }
         self.accountID = accountID

@@ -57,7 +57,15 @@ extension KraxlerTests {
         try auth.signOut()
         let login = try await auth.signIn(withEmail: replacement, password: password)
         #expect(login.user.uid == pending.id)
-        try await login.user.delete()
+        let delete = try await AuthenticationClient.prepareFirebaseDeletion(
+            AuthenticatedAccount(firebaseUser: login.user), password: password, auth: auth
+        )
+        try await delete()
+        #expect(auth.currentUser == nil)
+        let reused = try await auth.createUser(withEmail: replacement, password: password)
+        #expect(reused.user.uid != pending.id)
+        #expect(AuthenticatedAccount(firebaseUser: reused.user).requiresVerification)
+        try await reused.user.delete()
     }
 }
 #endif

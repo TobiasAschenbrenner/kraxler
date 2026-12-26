@@ -236,6 +236,13 @@ final class ClimbingRepository {
         try? topoStore.remove(downloadID: id.uuidString)
     }
 
+    func finishRemovingDownloads() throws {
+        guard let offlineStore, try offlineStore.manifests().isEmpty else {
+            throw ClimbingRepositoryError.downloadedContentUnavailable
+        }
+        try topoStore.removeUnusedDownloads(retaining: [])
+    }
+
     func removeDownload(for areaID: String) throws {
         guard let offlineStore else {
             throw ClimbingRepositoryError.offlineStoreUnavailable

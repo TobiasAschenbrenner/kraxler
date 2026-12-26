@@ -118,6 +118,8 @@ final class AuthenticationClientSpy {
     var newProvider = false
     private var observer: AuthenticationClient.AccountObserver?
     var tokenError: Error?
+    var onPrepareDeletion: (AuthenticatedAccount, String) async throws -> Void = { _, _ in }
+    var onDelete: () async throws -> Void = {}
     var onSend: (String, String?, String?) async throws -> Void = { _, _, _ in }
     var onReset: (String) async throws -> Void = { _ in }
     var onRefresh: (AuthenticatedAccount) async throws -> AuthenticatedAccount = { $0 }
@@ -176,6 +178,13 @@ final class AuthenticationClientSpy {
                 requestReset: { [self] in try await onReset($0) },
                 refresh: { [self] in try await onRefresh($0) }
             ),
+            prepareDeletion: { [self] account, password in
+                try await onPrepareDeletion(account, password)
+                return { [self] in
+                    try await onDelete()
+                    updateAccount(nil)
+                }
+            },
             signOut: { [self] in
                 signOutCallCount += 1
                 updateAccount(nil)
@@ -201,6 +210,9 @@ enum OfflineMapStoreSpyError: Error {
 final class OfflineMapStoreSpy: OfflineMapStore {
     private(set) var downloadedAreaIDsValue: Set<String>
     private(set) var removedAreaIDs: [String] = []
+    var unfinished = Set<String>()
+
+    func storedAreaIDs() async throws -> Set<String> { downloadedAreaIDsValue.union(unfinished) }
     var downloadError: Error?
     var onDownload: (() async throws -> Void)?
     private(set) var mobilePolicies: [Bool] = []
@@ -236,6 +248,7 @@ final class OfflineMapStoreSpy: OfflineMapStore {
 
     func removeMap(for areaID: String) async throws {
         downloadedAreaIDsValue.remove(areaID)
+        unfinished.remove(areaID)
         removedAreaIDs.append(areaID)
         if let removalError {
             throw removalError

@@ -1,0 +1,170 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import Kraxler
+
+extension KraxlerTests {
+    @Test
+    func deletionRequiresMatchingIdentityAndCorrectPassword() async throws {
+        let user = AuthenticatedAccount(id: "alice", email: "alice@example.test")
+        let spy = AuthenticationClientSpy(account: user)
+        let session = AuthSession(client: spy.client)
+        session.start()
+        spy.onPrepareDeletion = { _, _ in throw VerificationFailure.wrongPassword }
+        spy.onDelete = { Issue.record("Unexpected identity removal") }
+        func attempt() async throws {
+            try await session.deleteAccount(
+                user, password: "wrong", removeDownloads: true,
+                eraseData: { _ in Issue.record("Unexpected data removal") },
+                eraseLibrary: { _ in Issue.record("Unexpected library removal") },
+                eraseDownloads: { Issue.record("Unexpected download removal") }
+            )
+        }
+        await #expect(throws: VerificationFailure.wrongPassword) { try await attempt() }
+        #expect(session.pendingRemoval == nil)
+        #expect(session.account == user)
+        spy.onPrepareDeletion = { _, _ in try session.signOut() }
+        await #expect(throws: AuthSessionError.self) { try await attempt() }
+        #expect(session.pendingRemoval == nil)
+        #expect(!session.deleting)
+    }
+
+    @Test
+    func deletionErasesOfflineEditsAndPreferencesOnlyForDeletedAccount() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let user = AuthenticatedAccount(id: "alice", email: "alice@example.test")
+        let spy = AuthenticationClientSpy(account: user)
+        let session = AuthSession(client: spy.client, defaults: defaults)
+        session.start()
+        let cache = LibraryCache(container: AppServices.makeContainer(inMemory: true))
+        let connectivity = ConnectivityMonitor()
+        connectivity.update(isConnected: false)
+        let library = PersonalRoutesStore(apiClient: makeFailingClient(), cache: cache, connectivity: connectivity)
+        for id in ["bob", user.id] {
+            var choices = ClimbingPreferences()
+            choices.toggle(.sport)
+            try ProfileStore(accountID: id, defaults: defaults).save(choices, onboarding: .completed)
+            library.selectAccount(id)
+            _ = try await library.update(route: Self.offlineRoute, isSaved: true, isTicked: true)
+            #expect(library.pendingCount == 1)
+        }
+
+        var events: [String] = []
+        spy.onPrepareDeletion = { _, _ in events.append("reauth") }
+        spy.onDelete = { events.append("identity") }
+        try await session.deleteAccount(
+            user, password: "test", removeDownloads: false,
+            eraseData: { events.append($0) },
+            eraseLibrary: { try library.eraseLibrary(for: $0); events.append("library") },
+            eraseDownloads: { Issue.record("Downloads must be kept") }
+        )
+        #expect(events == ["reauth", "alice", "library", "identity"])
+        #expect(session.account == nil)
+        #expect(session.pendingRemoval == nil)
+        #expect(try cache.read(for: user.id) == nil)
+        #expect(library.pendingCount == 0)
+        #expect(library.routes.isEmpty)
+        #expect(ClimbingPreferences.load(for: user.id, from: defaults).choices.isEmpty)
+        #expect(defaults.data(forKey: "pendingPreferences.alice") == nil)
+        #expect(defaults.data(forKey: "pendingPreferences.bob") != nil)
+        #expect(try cache.read(for: "bob")?.pending?.count == 1)
+        library.selectAccount(user.id)
+        #expect(library.pendingCount == 0)
+    }
+
+    @Test
+    func interruptedErasureResumesOnlyForOriginalUserAndAfterFreshConfirmation() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let user = AuthenticatedAccount(id: "owner", email: nil, provider: .apple)
+        let spy = AuthenticationClientSpy(account: user)
+        var identityAttempts = 0
+        spy.onDelete = {
+            identityAttempts += 1
+            if identityAttempts == 1 { throw URLError(.timedOut) }
+        }
+        func launch() -> AuthSession {
+            let session = AuthSession(client: spy.client, defaults: defaults)
+            session.start()
+            return session
+        }
+        let first = launch()
+        await #expect(throws: URLError.self) {
+            try await first.deleteAccount(
+                user, password: "", removeDownloads: false,
+                eraseData: { _ in throw URLError(.timedOut) },
+                eraseLibrary: { _ in Issue.record("Server has not confirmed erasure") },
+                eraseDownloads: { Issue.record("Not requested") }
+            )
+        }
+        #expect(identityAttempts == 0)
+        #expect(first.account == user)
+        let other = AuthenticationClientSpy(account: AuthenticatedAccount(id: "someone", email: nil))
+        let separate = AuthSession(client: other.client, defaults: defaults)
+        separate.start()
+        #expect(!separate.showDeletion)
+        let retry = launch()
+        #expect(retry.showDeletion && retry.pendingRemoval == false)
+        #expect(identityAttempts == 0)
+        func finish() async throws {
+            try await retry.deleteAccount(
+                user, password: "", removeDownloads: false,
+                eraseData: { _ in }, eraseLibrary: { _ in },
+                eraseDownloads: { Issue.record("Not requested") }
+            )
+        }
+        await #expect(throws: URLError.self) { try await finish() }
+        #expect(retry.account == user && retry.pendingRemoval == false)
+        try await finish()
+        #expect(retry.account == nil && retry.pendingRemoval == nil)
+        #expect(identityAttempts == 2)
+        #expect(defaults.object(forKey: "pendingDeletion.owner") == nil)
+    }
+
+    @Test
+    func explicitDownloadCleanupRetriesPartialMapFailureBeforeRemovingIdentity() async throws {
+        let offline = try makeOfflineStore()
+        try offline.save(area: Self.offlineArea, routes: [Self.offlineRoute])
+        let maps = OfflineMapStoreSpy(downloadedAreaIDs: [Self.offlineArea.id])
+        let downloads = OfflineDownloadsStore(
+            climbingRepository: ClimbingRepository(apiClient: makeFailingClient(), offlineStore: offline),
+            offlineMapStore: maps
+        )
+        await downloads.load()
+        let user = AuthenticatedAccount(id: "owner", email: nil, provider: .google)
+        let spy = AuthenticationClientSpy(account: user)
+        let session = AuthSession(client: spy.client)
+        session.start()
+        func erase() async throws {
+            try await session.deleteAccount(
+                user, password: "", removeDownloads: true,
+                eraseData: { _ in }, eraseLibrary: { _ in },
+                eraseDownloads: { try await downloads.removeAllForAccountDeletion() }
+            )
+        }
+        maps.removalError = URLError(.cannotRemoveFile)
+        await #expect(throws: (any Error).self) { try await erase() }
+        #expect(session.account == user && session.pendingRemoval == true)
+        #expect(try offline.manifest(for: Self.offlineArea.id) != nil)
+        maps.removalError = nil
+        maps.unfinished.insert("partial")
+        try await erase()
+        #expect(session.account == nil)
+        #expect(maps.downloadedAreaIDsValue.isEmpty && maps.unfinished.isEmpty)
+        #expect(try offline.manifest(for: Self.offlineArea.id) == nil)
+    }
+
+    @Test
+    func deletionRequiresAnExplicitServerReceipt() async throws {
+        let client = makeClient(authTokenProvider: { "test-token" }) { request in
+            #expect(request.httpMethod == "DELETE")
+            #expect(request.url?.path == "/api/v1/me/account-data")
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer test-token")
+            return Self.response(for: request, body: #"{"data":{"erased":false}}"#)
+        }
+        await #expect(throws: APIClientError.invalidResponse) { try await client.eraseAccountData() }
+    }
+}

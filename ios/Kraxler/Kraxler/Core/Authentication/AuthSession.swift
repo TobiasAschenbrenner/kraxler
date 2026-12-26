@@ -167,6 +167,51 @@ final class AuthSession {
         await sendVerification()
     }
 
+    var showDeletion = false
+    private(set) var deleting = false
+    // nil means deletion hasn't been confirmed. Persist the download choice only,
+    // never a password, token or provider authorization code.
+    private(set) var pendingRemoval: Bool?
+    private func deletionKey(_ id: String) -> String { "pendingDeletion.\(id)" }
+
+    func deleteAccount(
+        _ user: AuthenticatedAccount, password: String, removeDownloads: Bool,
+        eraseData: (String) async throws -> Void,
+        eraseLibrary: (String) throws -> Void,
+        eraseDownloads: () async throws -> Void
+    ) async throws {
+        guard !deleting, user == account else { throw AuthSessionError.signedOut }
+        let request = generation
+        func checkAccount() throws {
+            try Task.checkCancellation()
+            guard request == generation, user.id == account?.id else { throw AuthSessionError.signedOut }
+        }
+
+        deleting = true
+        defer { deleting = false }
+        let deleteIdentity = try await client.prepareDeletion(user, password)
+        try checkAccount()
+
+        defaults?.set(removeDownloads, forKey: deletionKey(user.id))
+        pendingRemoval = removeDownloads
+        try await eraseData(user.id)
+        try checkAccount()
+        try eraseLibrary(user.id)
+        if let defaults {
+            ProfileStore.erasePreferences(for: user.id, from: defaults)
+            defaults.removeObject(forKey: EmailVerificationState.key(user.id))
+        }
+        finishOnboarding(for: user.id)
+        if removeDownloads {
+            try await eraseDownloads()
+            try checkAccount()
+        }
+        // Keep the sign-in identity available for retry until cleanup is confirmed.
+        try await deleteIdentity()
+        defaults?.removeObject(forKey: deletionKey(user.id))
+        if account?.id == user.id { receive(nil) }
+    }
+
     func signOut() throws {
         guard client.isConfigured() else {
             throw AuthSessionError.notConfigured
@@ -188,6 +233,8 @@ final class AuthSession {
     private func receive(_ user: AuthenticatedAccount?) {
         if identity?.id != user?.id {
             generation += 1
+            pendingRemoval = user.flatMap { defaults?.object(forKey: deletionKey($0.id)) as? Bool }
+            showDeletion = pendingRemoval != nil && user?.requiresVerification == false
             // Keep only an unexpired registration cooldown across sign-out. A
             // pending replacement address must never persist beyond the session.
             if let identity, !identity.requiresVerification || verification.remaining(at: now()) == 0 {
@@ -259,7 +306,7 @@ final class AuthSession {
     }
 
     func refreshIdentity() async {
-        guard let user = identity, !sendingLink else { return }
+        guard let user = identity, !sendingLink, !deleting, pendingRemoval == nil else { return }
         let request = generation
         do {
             let refreshed = try await client.verification.refresh(user)

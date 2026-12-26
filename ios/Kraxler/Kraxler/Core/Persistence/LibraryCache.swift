@@ -46,6 +46,13 @@ struct LibraryCache {
         try context.save()
     }
 
+    func remove(for accountID: String) throws {
+        let context = ModelContext(container)
+        guard let record = try record(for: accountID, in: context) else { return }
+        context.delete(record)
+        try context.save()
+    }
+
     private func record(for id: String, in context: ModelContext) throws -> LibraryRecord? {
         var request = FetchDescriptor<LibraryRecord>(predicate: #Predicate { $0.accountID == id })
         request.fetchLimit = 1

@@ -205,6 +205,28 @@ final class OfflineDownloadsStore {
         }
     }
 
+    func removeAllForAccountDeletion() async throws {
+        guard removing.isEmpty else { throw CleanupFailure.incomplete }
+        let pending = queue.jobs.map(\.id)
+        for id in pending { pause(id) }
+        for id in pending { await cancel(id) }
+
+        let manifests = try climbingRepository.offlineManifests()
+        let regions = try await offlineMapStore.storedAreaIDs()
+        for id in Set(manifests.map(\.id)).union(regions) {
+            try Task.checkCancellation()
+            await remove(areaID: id)
+            guard !removalFailures.contains(id), !hasAnyDownload(areaID: id) else {
+                throw CleanupFailure.incomplete
+            }
+        }
+        guard try climbingRepository.offlineManifests().isEmpty,
+              try await offlineMapStore.storedAreaIDs().isEmpty else { throw CleanupFailure.incomplete }
+        try climbingRepository.finishRemovingDownloads()
+    }
+
+    private enum CleanupFailure: Error { case incomplete }
+
     func remove(areaID: String) async {
         guard queue[areaID] == nil, !removing.contains(areaID) else {
             return

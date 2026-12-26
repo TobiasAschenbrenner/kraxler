@@ -3,6 +3,7 @@ import SwiftUI
 struct EditProfileScreen: View {
     @Environment(AuthSession.self) private var session
     private var account: AuthenticatedAccount? { session.account }
+    let supportsAccountDeletion: Bool
     let apiClient: APIClient
     let onSave: (UserProfile) -> Void
 
@@ -16,9 +17,11 @@ struct EditProfileScreen: View {
     init(
         profile: UserProfile?,
         account: AuthenticatedAccount?,
+        supportsAccountDeletion: Bool,
         apiClient: APIClient,
         onSave: @escaping (UserProfile) -> Void
     ) {
+        self.supportsAccountDeletion = supportsAccountDeletion
         self.apiClient = apiClient
         self.onSave = onSave
         _draft = State(initialValue: ProfileDraft(profile: profile, account: account))
@@ -70,6 +73,18 @@ struct EditProfileScreen: View {
                 }
             }
             .listRowBackground(sections.group)
+
+            if supportsAccountDeletion {
+                Section {
+                    Button("Delete account", role: .destructive) {
+                        editingName = false
+                        session.showDeletion = true
+                    }
+                    .disabled(isSaving || isLoadingPhoto)
+                    .accessibilityIdentifier("profile-delete-account")
+                }
+                .listRowBackground(sections.group)
+            }
 
             if let errorMessage {
                 Text(errorMessage).foregroundStyle(.red).font(.subheadline)

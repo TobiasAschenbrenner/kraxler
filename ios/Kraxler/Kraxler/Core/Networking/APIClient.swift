@@ -141,10 +141,20 @@ nonisolated struct APIClient: Sendable {
     struct ProfileResponse: Decodable, Sendable {
         let data: UserProfile
         let supportsPreferences: Bool?
+        let supportsAccountDeletion: Bool?
     }
 
     func userProfile() async throws -> ProfileResponse {
         try await authenticatedRequest(url: baseURL.appending(path: "api/v1/me/profile"), method: "GET")
+    }
+
+    func eraseAccountData() async throws {
+        struct Receipt: Decodable, Sendable { let erased: Bool }
+        let response: ItemResponse<Receipt> = try await authenticatedRequest(
+            url: baseURL.appending(path: "api/v1/me/account-data"),
+            method: "DELETE", body: ["confirm": true]
+        )
+        guard response.data.erased else { throw APIClientError.invalidResponse }
     }
 
     func updateUserProfile(_ profile: UserProfile) async throws -> UserProfile {

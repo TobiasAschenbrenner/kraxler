@@ -32,6 +32,12 @@ Continue saves a changed name or photo through the existing profile API. Skip on
 
 The app caches choices by account. Pending preferences and the setup result sync when the profile API advertises support, on launch or reconnect. Older servers still handle names and photos. The map opens without waiting for preference sync.
 
+## Account deletion
+
+When the connected backend advertises account deletion, open **Profile → Edit Profile → Delete account**. The user confirms with their current password, Apple or Google. Downloaded climbing areas are shared on the device and stay by default. The separate switch removes local copies for everyone on that iPhone.
+
+After confirmation the app pauses personal sync, requests server erasure, clears the account's local library and pending edits, and handles optional download cleanup. It revokes Apple authorization for Apple accounts and deletes the current Firebase user last. If interrupted, the same user can retry after signing in. The app remembers the pending choice locally and always asks for confirmation again.
+
 ## Account verification
 
 With the [Auth emulator running](../backend/README.md#test-locally), use the following command from this directory with an installed simulator name. The opt-in test uses an isolated Firebase app. The UI tests use local fixtures.
@@ -41,10 +47,14 @@ TEST_RUNNER_KRAXLER_AUTH_EMULATOR=1 xcodebuild test \
   -project Kraxler/Kraxler.xcodeproj -scheme Kraxler \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
   -only-testing:KraxlerTests -only-testing:KraxlerUITests/EmailVerificationUITests \
+  -only-testing:KraxlerUITests/AccountDeletionUITests \
   -only-testing:KraxlerUITests/OnboardingUITests
 ```
 
 ### Device checks before merging
+
+- Use disposable accounts only. Cancel deletion and try an incorrect password. Check that the account still works. Delete with downloads kept, then register with the same email. Verify again, check that setup starts fresh and confirm the old saved routes, ticks and profile are absent. Repeat with download removal on a test device.
+- Check Apple and Google reauthentication, including cancellation, on a signed device. Simulated provider screens do not verify live provider configuration.
 
 - Register with email and password. Confirm the map stays closed, including after relaunch. Check that resend unlocks after 30 seconds. Open the link on a second device and return to Kraxler. Your profile should open automatically.
 - Skip setup and check for the default profile and unrestricted grades. Relaunch the app and confirm the map opens directly.

@@ -113,16 +113,20 @@ final class OfflineTopoStore {
     }
 
     func pruneDownloads(retaining downloadIDs: Set<String>) {
-        guard fileManager.fileExists(atPath: directory.path) else { return }
         do {
-            for folder in try fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
-                let id = folder.lastPathComponent
-                guard UUID(uuidString: id) != nil,
-                      !downloadIDs.contains(id), !protectedDownloadIDs.contains(id) else { continue }
-                try remove(downloadID: id)
-            }
+            try removeUnusedDownloads(retaining: downloadIDs)
         } catch {
             logger.error("Could not remove unused offline images: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    func removeUnusedDownloads(retaining downloadIDs: Set<String>) throws {
+        guard fileManager.fileExists(atPath: directory.path) else { return }
+        for folder in try fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
+            let id = folder.lastPathComponent
+            guard UUID(uuidString: id) != nil,
+                  !downloadIDs.contains(id), !protectedDownloadIDs.contains(id) else { continue }
+            try remove(downloadID: id)
         }
     }
 

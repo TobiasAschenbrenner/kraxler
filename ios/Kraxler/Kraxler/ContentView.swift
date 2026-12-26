@@ -61,7 +61,8 @@ struct ContentView: View {
     }
 
     var body: some View {
-        let accountID = authSession.account?.id
+        @Bindable var session = authSession
+        let accountID = authSession.pendingRemoval == nil ? authSession.account?.id : nil
         let check = EmailCheck(
             id: authSession.registration?.id ?? accountID,
             pending: authSession.registration != nil ||
@@ -69,6 +70,19 @@ struct ContentView: View {
             online: !climbingRepository.isOffline, active: scenePhase == .active
         )
         authenticatedContent
+            .sheet(isPresented: $session.showDeletion) {
+                if let account = authSession.account {
+                    AccountDeletionSheet(account: account) { password, removeDownloads in
+                        try await authSession.deleteAccount(
+                            account, password: password, removeDownloads: removeDownloads,
+                            eraseData: { try await apiClient.forAccount($0).eraseAccountData() },
+                            eraseLibrary: { try personalRoutesStore.eraseLibrary(for: $0) },
+                            eraseDownloads: { try await offlineDownloadsStore.removeAllForAccountDeletion() }
+                        )
+                    }
+                    .id(account.id)
+                }
+            }
             .task(id: check) {
                 guard check.id != nil, check.online, check.active else { return }
                 // Refresh on return to the app. Poll only while a confirmation is on screen.
@@ -119,6 +133,14 @@ struct ContentView: View {
 
         case .ready where authSession.registration != nil:
             RegistrationVerificationScreen()
+
+        case .ready where authSession.pendingRemoval != nil:
+            // Don't mount the map or resume queued writes during a retry.
+            KraxlerScreenBackground(showsTopography: true)
+                .overlay {
+                    Button("Resume account deletion") { authSession.showDeletion = true }
+                        .buttonStyle(.glass)
+                }
 
         case .ready where authSession.isAuthenticated:
             if let account = authSession.account {

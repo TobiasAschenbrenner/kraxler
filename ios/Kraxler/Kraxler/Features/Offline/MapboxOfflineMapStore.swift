@@ -4,6 +4,7 @@ import MapboxMaps
 @MainActor
 protocol OfflineMapStore: AnyObject {
     func downloadedAreaIDs() async throws -> Set<String>
+    func storedAreaIDs() async throws -> Set<String>
 
     func downloadMap(
         for area: ClimbingArea,
@@ -12,6 +13,10 @@ protocol OfflineMapStore: AnyObject {
     ) async throws
 
     func removeMap(for areaID: String) async throws
+}
+
+extension OfflineMapStore {
+    func storedAreaIDs() async throws -> Set<String> { try await downloadedAreaIDs() }
 }
 
 enum MapboxOfflineMapStoreError: Error {
@@ -34,6 +39,12 @@ final class MapboxOfflineMapStore: OfflineMapStore {
     ) {
         self.offlineManager = offlineManager
         self.tileStore = tileStore
+    }
+
+    // Explicit cleanup also covers unfinished Kraxler tile regions after a crash.
+    func storedAreaIDs() async throws -> Set<String> {
+        let regions = try await allTileRegions()
+        return Set(regions.compactMap { Self.areaID(from: $0.id) })
     }
 
     func downloadedAreaIDs() async throws -> Set<String> {

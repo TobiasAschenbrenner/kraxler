@@ -212,7 +212,7 @@ private struct SocialAuthenticationButton: View {
     }
 }
 
-private extension UIApplication {
+extension UIApplication {
     var kraxlerKeyWindow: UIWindow? {
         connectedScenes
             .compactMap { $0 as? UIWindowScene }
@@ -226,7 +226,7 @@ private extension UIApplication {
         return topViewController(from: rootViewController)
     }
 
-    func topViewController(from viewController: UIViewController?) -> UIViewController? {
+    private func topViewController(from viewController: UIViewController?) -> UIViewController? {
         if let navigationController = viewController as? UINavigationController {
             return topViewController(from: navigationController.visibleViewController)
         }

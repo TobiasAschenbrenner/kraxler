@@ -42,6 +42,10 @@ struct ClimbingPreferences: Codable, Equatable {
         defaults.set(try JSONEncoder().encode(self), forKey: Self.key(accountID))
     }
 
+    static func remove(for accountID: String, from defaults: UserDefaults) {
+        defaults.removeObject(forKey: key(accountID))
+    }
+
     private static func key(_ id: String) -> String { "climbingPreferences.\(id)" }
 }
 

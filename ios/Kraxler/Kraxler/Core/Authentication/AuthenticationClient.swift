@@ -28,6 +28,9 @@ struct AuthenticationClient {
     let signInWithGoogle: (_ presentingViewController: UIViewController) async throws -> String?
     let createAccount: (_ email: String, _ password: String) async throws -> AuthenticatedAccount
     let verification: EmailVerificationClient
+    // A one-use operation bound to the identity that just reauthenticated.
+    typealias DeleteIdentity = @MainActor () async throws -> Void
+    let prepareDeletion: (AuthenticatedAccount, String) async throws -> DeleteIdentity
     let signOut: () throws -> Void
     let idToken: (_ accountID: String?) async throws -> String?
 }
@@ -53,53 +56,12 @@ extension AuthenticationClient {
             try await Auth.auth().signIn(withEmail: email, password: password)
         },
         signInWithApple: { presentationAnchor in
-            let nonce = try AppleSignInNonce.make()
-            let coordinator = AppleSignInCoordinator(
-                presentationAnchor: presentationAnchor,
-                nonce: nonce
-            )
-            let appleCredential = try await coordinator.authorize()
-
-            guard let identityToken = appleCredential.identityToken else {
-                throw AuthenticationClientError.appleIDTokenMissing
-            }
-
-            guard let idToken = String(data: identityToken, encoding: .utf8) else {
-                throw AuthenticationClientError.appleIDTokenInvalid
-            }
-
-            let credential = OAuthProvider.appleCredential(
-                withIDToken: idToken,
-                rawNonce: nonce,
-                fullName: appleCredential.fullName
-            )
+            let (credential, _) = try await appleCredential(presentationAnchor)
             let signedIn = try await Auth.auth().signIn(with: credential)
             return signedIn.additionalUserInfo?.isNewUser == true ? signedIn.user.uid : nil
         },
         signInWithGoogle: { presentingViewController in
-            guard let clientID = FirebaseApp.app()?.options.clientID else {
-                throw AuthenticationClientError.googleClientIDMissing
-            }
-
-            GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
-
-            let result: GIDSignInResult
-            do {
-                result = try await GIDSignIn.sharedInstance.signIn(
-                    withPresenting: presentingViewController
-                )
-            } catch let error as GIDSignInError where error.code == .canceled {
-                throw AuthenticationClientError.cancelled
-            }
-
-            guard let idToken = result.user.idToken?.tokenString else {
-                throw AuthenticationClientError.googleIDTokenMissing
-            }
-
-            let credential = GoogleAuthProvider.credential(
-                withIDToken: idToken,
-                accessToken: result.user.accessToken.tokenString
-            )
+            let credential = try await googleCredential(presentingViewController)
             let signedIn = try await Auth.auth().signIn(with: credential)
             return signedIn.additionalUserInfo?.isNewUser == true ? signedIn.user.uid : nil
         },
@@ -108,6 +70,9 @@ extension AuthenticationClient {
             return AuthenticatedAccount(firebaseUser: result.user)
         },
         verification: .firebase,
+        prepareDeletion: { account, password in
+            try await prepareFirebaseDeletion(account, password: password, auth: Auth.auth())
+        },
         signOut: {
             GIDSignIn.sharedInstance.signOut()
             try Auth.auth().signOut()
@@ -120,6 +85,101 @@ extension AuthenticationClient {
             return try await user.getIDToken()
         }
     )
+
+    private static func appleCredential(_ presentationAnchor: ASPresentationAnchor) async throws -> (AuthCredential, Data?) {
+        let nonce = try AppleSignInNonce.make()
+        let coordinator = AppleSignInCoordinator(
+            presentationAnchor: presentationAnchor,
+            nonce: nonce
+        )
+        let appleCredential = try await coordinator.authorize()
+
+        guard let identityToken = appleCredential.identityToken else {
+            throw AuthenticationClientError.appleIDTokenMissing
+        }
+
+        guard let idToken = String(data: identityToken, encoding: .utf8) else {
+            throw AuthenticationClientError.appleIDTokenInvalid
+        }
+
+        let credential = OAuthProvider.appleCredential(
+            withIDToken: idToken,
+            rawNonce: nonce,
+            fullName: appleCredential.fullName
+        )
+        return (credential, appleCredential.authorizationCode)
+    }
+
+    private static func googleCredential(_ presentingViewController: UIViewController) async throws -> AuthCredential {
+        guard let clientID = FirebaseApp.app()?.options.clientID else {
+            throw AuthenticationClientError.googleClientIDMissing
+        }
+
+        GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
+
+        let result: GIDSignInResult
+        do {
+            result = try await GIDSignIn.sharedInstance.signIn(
+                withPresenting: presentingViewController
+            )
+        } catch let error as GIDSignInError where error.code == .canceled {
+            throw AuthenticationClientError.cancelled
+        }
+
+        guard let idToken = result.user.idToken?.tokenString else {
+            throw AuthenticationClientError.googleIDTokenMissing
+        }
+
+        return GoogleAuthProvider.credential(
+            withIDToken: idToken,
+            accessToken: result.user.accessToken.tokenString
+        )
+    }
+
+    static func prepareFirebaseDeletion(
+        _ account: AuthenticatedAccount, password: String, auth: Auth
+    ) async throws -> DeleteIdentity {
+        func currentUser() throws -> FirebaseAuth.User {
+            guard let user = auth.currentUser, user.uid == account.id else {
+                throw VerificationFailure.expiredSession
+            }
+            return user
+        }
+
+        let credential: AuthCredential
+        var appleCode: String?
+        switch account.provider {
+        case .password:
+            guard let email = account.email, !password.isEmpty else { throw VerificationFailure.wrongPassword }
+            credential = EmailAuthProvider.credential(withEmail: email, password: password)
+        case .apple:
+            guard let window = UIApplication.shared.kraxlerKeyWindow else { throw VerificationFailure.unavailable }
+            let (apple, code) = try await appleCredential(window)
+            guard let code, let value = String(data: code, encoding: .utf8), !value.isEmpty else {
+                throw AuthenticationClientError.appleCredentialMissing
+            }
+            credential = apple
+            appleCode = value
+        case .google:
+            guard let presenter = UIApplication.shared.kraxlerTopViewController else { throw VerificationFailure.unavailable }
+            credential = try await googleCredential(presenter)
+        }
+        do {
+            _ = try await currentUser().reauthenticate(with: credential)
+            _ = try await currentUser().getIDToken(forcingRefresh: true)
+        } catch {
+            if account.provider == .password { throw VerificationFailure(error) }
+            throw error
+        }
+        return { [appleCode] in
+            if let appleCode {
+                _ = try currentUser()
+                try await auth.revokeToken(withAuthorizationCode: appleCode)
+            }
+            try await currentUser().delete()
+            if account.provider == .google { GIDSignIn.sharedInstance.signOut() }
+        }
+    }
 }
 
 private enum AppleSignInNonce {

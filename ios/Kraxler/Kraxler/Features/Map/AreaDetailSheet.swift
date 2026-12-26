@@ -12,6 +12,7 @@ struct AreaDetailSheet: View {
 
     @State private var routeLoader = AreaRouteLoader()
     @State private var showsFilters = false
+    @State private var isVisible = false
     @State private var headerScroll = AreaHeaderScroll()
     @Environment(\.isMapCardExpanded) private var expanded
 
@@ -52,12 +53,13 @@ struct AreaDetailSheet: View {
                 )
             }
             .fadeBehindCardActions()
-            .overlay(alignment: .bottomTrailing) {
-                AreaActionPill(
-                    area: area, downloads: offlineDownloadsStore,
-                    filterCount: filters.activeTags.count, showFilters: { showsFilters = true }
-                )
-            }
+            // NavigationStack retains the parent while a route or filters are open.
+            .onAppear { isVisible = true }
+            .onDisappear { isVisible = false }
+            .preference(key: AreaActionPreference.self, value: isVisible && !showsFilters ? AreaActionPill(
+                area: area, downloads: offlineDownloadsStore,
+                filterCount: filters.activeTags.count, showFilters: { showsFilters = true }
+            ) : nil)
             .cardBackNavigation(enabled: onBack != nil, action: onBack)
             .containerBackground(.clear, for: .navigation)
             .toolbar(.hidden, for: .navigationBar)

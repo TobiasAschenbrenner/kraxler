@@ -38,17 +38,23 @@ final class AreaDetailPanelTests: XCTestCase {
             XCTAssertFalse(app.buttons["route-link-scampi-fritti"].label.contains("Ticked"))
             XCTAssertEqual(app.staticTexts["area-routes-heading"].frame.minX,
                 app.staticTexts["area-detail-name"].frame.minX + 20, accuracy: 1)
+            let filterPosition = filter.frame
+            let downloadPosition = download.frame
             capture("\(appearance)-approved-area-card")
 
             app.staticTexts["area-detail-name"].swipeUp()
             waitForStablePosition(of: handle)
             XCTAssertLessThan(handle.frame.minY, collapsedTop - 100)
             XCTAssertEqual(handle.value as? String, "Expanded")
+            XCTAssertEqual(filter.frame, filterPosition)
+            XCTAssertEqual(download.frame, downloadPosition)
             capture("\(appearance)-approved-area-expanded")
             app.buttons["route-link-marie-rose"].swipeDown()
             waitForStablePosition(of: handle)
             XCTAssertEqual(handle.frame.minY, collapsedTop, accuracy: 3)
             XCTAssertEqual(handle.value as? String, "Collapsed")
+            XCTAssertEqual(filter.frame, filterPosition)
+            XCTAssertEqual(download.frame, downloadPosition)
             handle.swipeDown()
             XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
 
@@ -318,6 +324,15 @@ final class AreaDetailPanelTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Available offline"].exists)
         capture("Area downloaded")
         let cloudFrame = menu.frame
+        let handle = app.buttons["area-detail-grabber"]
+        for distance: CGFloat in [-290, 290] {
+            let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)),
+                        withVelocity: .slow, thenHoldForDuration: 0.25)
+            waitForStablePosition(of: handle)
+            XCTAssertEqual(handle.value as? String, distance < 0 ? "Expanded" : "Collapsed")
+            XCTAssertEqual(menu.frame, cloudFrame)
+        }
         menu.tap()
         XCTAssertTrue(app.buttons["Update download"].waitForExistence(timeout: 5))
         let actions = app.buttons["Update download"].frame.union(app.buttons["Remove download"].frame)
@@ -415,6 +430,7 @@ final class AreaDetailPanelTests: XCTestCase {
             app.buttons["route-filter-button"].tap()
             XCTAssertTrue(app.staticTexts["Map & area filters"].waitForExistence(timeout: 5))
             XCTAssertFalse(app.progressIndicators["offline-download-progress"].exists)
+            XCTAssertTrue(app.buttons["route-filter-button"].waitForNonExistence(timeout: 3))
             let clear = app.buttons["filters-clear"]
             let filterBack = app.buttons["Back"]
             assertCardButton(filterBack)
@@ -465,6 +481,7 @@ final class AreaDetailPanelTests: XCTestCase {
             XCTAssertEqual(app.staticTexts["route-detail-name"].label, "La Marie-Rose")
             let back = app.buttons["area-route-back"]
             assertRouteHeader(in: app, origin: "area")
+            XCTAssertTrue(app.buttons["route-filter-button"].waitForNonExistence(timeout: 3))
             capture("\(appearance)-route-from-area")
             XCTAssertEqual(app.staticTexts["route-area-name"].label, "Cuvier")
             XCTAssertFalse(app.otherElements["route-detail-map"].exists)

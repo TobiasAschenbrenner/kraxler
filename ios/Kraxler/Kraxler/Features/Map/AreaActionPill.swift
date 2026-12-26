@@ -1,5 +1,14 @@
 import SwiftUI
 
+// Let the visible area supply its actions, while the card owns their position.
+nonisolated struct AreaActionPreference: PreferenceKey {
+    static var defaultValue: AreaActionPill? { nil }
+
+    static func reduce(value: inout AreaActionPill?, nextValue: () -> AreaActionPill?) {
+        value = nextValue() ?? value
+    }
+}
+
 struct AreaActionPill: View {
     static let bottomClearance = KraxlerDesign.controlSize + KraxlerDesign.sectionSpacing + 10
 
@@ -49,7 +58,7 @@ struct AreaActionPill: View {
 
 extension View {
     func areaActionTarget() -> some View {
-        font(.system(size: KraxlerDesign.cardIconSize, weight: .medium))
+        font(.system(size: KraxlerDesign.areaPillIconSize, weight: .medium))
             .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)
             .contentShape(Rectangle())
     }

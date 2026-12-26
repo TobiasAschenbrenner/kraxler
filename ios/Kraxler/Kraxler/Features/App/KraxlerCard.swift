@@ -48,6 +48,15 @@ struct KraxlerCard<Content: View>: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(identifier + "-panel")
             .padding([.horizontal, .bottom], margin)
+            // NavigationStack can lay out a frame behind a live resize. Anchor
+            // actions to the outer edges but let them travel with dismissal.
+            .overlayPreferenceValue(AreaActionPreference.self) { actions in
+                if let actions {
+                    actions
+                        .padding(.bottom, max(8, bottomInset))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                }
+            }
             .offset(y: max(0, half - travel))
             .frame(maxHeight: .infinity, alignment: .bottom)
             .animation(motion, value: isExpanded)

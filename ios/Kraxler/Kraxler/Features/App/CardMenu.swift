@@ -11,7 +11,7 @@ enum CardMenuAnchor {
     var iconSize: CGFloat {
         switch self {
         case .camera: 10
-        case .area: KraxlerDesign.cardIconSize
+        case .area: KraxlerDesign.areaPillIconSize
         case .row: 16
         }
     }

@@ -39,6 +39,7 @@ enum KraxlerDesign {
     static let cardButtonDiameter: CGFloat = 43
     static let cardIconSize: CGFloat = 21
     static let cardPillHeight: CGFloat = 46
+    static let areaPillIconSize: CGFloat = 18
     static let pillWidth: CGFloat = 72
     static let sectionSpacing: CGFloat = 16
     // Extra space before the first item in a custom scroll view.

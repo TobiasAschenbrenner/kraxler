@@ -181,7 +181,11 @@ final class ProfileCardTests: XCTestCase {
         XCTAssertTrue(app.buttons["offline-download-menu"].waitForExistence(timeout: 10))
         app.buttons["area-detail-close"].tap()
         app.buttons["map-profile-button"].tap()
-        app.buttons["profile-grabber"].tap()
+        let handle = app.buttons["profile-grabber"]
+        waitForStablePosition(of: handle)
+        handle.tap()
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Expanded")
 
         let downloads = app.buttons["profile-downloads"]
         XCTAssertTrue(downloads.waitForExistence(timeout: 5))
@@ -211,12 +215,17 @@ final class ProfileCardTests: XCTestCase {
         XCTAssertEqual(app.buttons["profile-grabber"].value as? String, "Expanded")
         XCTAssertTrue(app.buttons["route-link-marie-rose"].waitForExistence(timeout: 5))
         assertCardButton(back)
+        let areaMenu = app.buttons["offline-download-menu"]
+        XCTAssertTrue(areaMenu.waitForExistence(timeout: 4))
         app.buttons["route-link-marie-rose"].tap()
         let routeBack = app.buttons["area-route-back"]
         XCTAssertTrue(routeBack.waitForExistence(timeout: 5))
+        XCTAssertTrue(areaMenu.waitForNonExistence(timeout: 3))
         routeBack.tap()
         XCTAssertTrue(back.waitForExistence(timeout: 5))
+        XCTAssertTrue(areaMenu.waitForExistence(timeout: 3))
         back.tap()
+        XCTAssertTrue(areaMenu.waitForNonExistence(timeout: 3))
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["profile-grabber"].value as? String, "Expanded")
 
@@ -227,7 +236,6 @@ final class ProfileCardTests: XCTestCase {
         let progress = app.descendants(matching: .any)["download-progress-cuvier"].firstMatch
         XCTAssertTrue(progress.waitForExistence(timeout: 4))
         XCTAssertTrue(menu.waitForExistence(timeout: 8))
-        let handle = app.buttons["profile-grabber"]
         handle.tap()
         XCTAssertEqual(handle.value as? String, "Collapsed")
         open.tap()

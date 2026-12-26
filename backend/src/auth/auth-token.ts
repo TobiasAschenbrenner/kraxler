@@ -4,7 +4,7 @@ import {
   initializeApp,
   type App,
 } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
+import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
 
 import { ApiError } from "../errors/api-error.js";
 import { environment } from "../config/environment.js";
@@ -49,12 +49,27 @@ const getFirebaseApp = (): App => {
   return firebaseApp;
 };
 
+// Only call this after the Admin SDK has verified the token and its issuer.
+export function accountForVerifiedToken(
+  token: Pick<DecodedIdToken, "uid" | "email_verified" | "firebase">,
+): AuthenticatedUser {
+  const provider = token.firebase?.sign_in_provider;
+  if (provider === "password") {
+    if (token.email_verified !== true) {
+      throw new ApiError(403, "email_verification_required", "Verify your email to continue.");
+    }
+  } else if (provider !== "apple.com" && provider !== "google.com") {
+    throw new InvalidAuthTokenError();
+  }
+  return { userId: token.uid };
+}
+
 export const verifyFirebaseAuthToken: AuthTokenVerifier = async (idToken) => {
   try {
     const decodedToken = await getAuth(getFirebaseApp()).verifyIdToken(idToken);
-    return { userId: decodedToken.uid };
+    return accountForVerifiedToken(decodedToken);
   } catch (error) {
-    if (error instanceof ApiError) {
+    if (error instanceof ApiError || error instanceof InvalidAuthTokenError) {
       throw error;
     }
 

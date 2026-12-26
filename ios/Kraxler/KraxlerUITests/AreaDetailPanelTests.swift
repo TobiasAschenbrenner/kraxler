@@ -68,7 +68,7 @@ final class AreaDetailPanelTests: XCTestCase {
     }
 
     @MainActor
-    func testAreaHeaderStaysFixedAndLastRouteRemainsReachable() {
+    func testAreaHeaderShrinksToNameAndRestoresSummaryAtTop() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-long-area"])
         _ = openCuvierFromSearch(in: app)
@@ -83,16 +83,26 @@ final class AreaDetailPanelTests: XCTestCase {
         let fullTop = handle.frame.minY
         let title = app.staticTexts["area-detail-name"]
         let originalTitle = title.frame
-        let headingY = heading.frame.midY
+        let close = app.buttons["area-detail-close"]
+        let originalClose = close.frame
+        let count = app.staticTexts["22 routes"]
+        let grades = app.staticTexts["6A–6C+"]
+        let discipline = app.staticTexts["Mostly bouldering"]
+        XCTAssertTrue(count.isHittable && grades.isHittable && discipline.isHittable)
         let first = app.buttons["route-link-marie-rose"]
         XCTAssertGreaterThan(first.frame.minY, heading.frame.maxY)
         list.swipeUp()
         XCTAssertEqual(handle.frame.minY, fullTop, accuracy: 2)
-        XCTAssertEqual(title.frame, originalTitle)
-        XCTAssertEqual(heading.frame.midY, headingY, accuracy: 1)
-        XCTAssertTrue(app.staticTexts["22 routes"].isHittable)
-        XCTAssertFalse(first.isHittable)
-        capture("Fixed area header over scrolled routes")
+        XCTAssertTrue(heading.waitForNonExistence(timeout: 4))
+        XCTAssertFalse(count.exists)
+        XCTAssertFalse(grades.exists)
+        XCTAssertFalse(discipline.exists)
+        XCTAssertEqual(title.label, "Cuvier")
+        XCTAssertLessThan(title.frame.height, originalTitle.height)
+        XCTAssertEqual(title.frame.minX, originalTitle.minX, accuracy: 1)
+        XCTAssertEqual(close.frame, originalClose)
+        XCTAssertFalse(first.exists && first.isHittable)
+        capture("Compact area name above scrolled routes")
         let last = app.buttons["route-link-long-18"]
         let filter = app.buttons["route-filter-button"]
         for _ in 0..<7 {
@@ -102,12 +112,13 @@ final class AreaDetailPanelTests: XCTestCase {
         XCTAssertTrue(last.isHittable)
         XCTAssertLessThan(last.frame.maxY, filter.frame.minY)
         for _ in 0..<7 {
-            if first.exists && first.isHittable { break }
+            if heading.exists && first.isHittable { break }
             list.swipeDown()
         }
+        XCTAssertTrue(heading.waitForExistence(timeout: 4))
+        XCTAssertTrue(count.isHittable && grades.isHittable && discipline.isHittable)
         XCTAssertEqual(title.frame, originalTitle)
         XCTAssertTrue(first.isHittable)
-        XCTAssertEqual(heading.frame.midY, headingY, accuracy: 1)
         XCTAssertEqual(handle.frame.minY, fullTop, accuracy: 2)
     }
 

@@ -31,7 +31,7 @@ final class DownloadStateTests: XCTestCase {
         XCTAssertFalse(app.buttons["open-download-cuvier"].isEnabled)
     }
 
-    func testFailedDownloadKeepsFixedSummaryAfterScrolling() {
+    func testFailedDownloadRemainsVisibleInCompactAreaHeader() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-long-area", "-ui-test-download-failed"])
         _ = openCuvierFromSearch(in: app)
@@ -41,18 +41,22 @@ final class DownloadStateTests: XCTestCase {
         let list = app.collectionViews.firstMatch
         list.swipeUp()
         let heading = app.staticTexts["area-routes-heading"]
-        XCTAssertTrue(heading.waitForExistence(timeout: 4))
-        let top = heading.frame.midY
+        XCTAssertTrue(heading.waitForNonExistence(timeout: 4))
+        let title = app.staticTexts["area-detail-name"]
+        let close = app.buttons["area-detail-close"]
+        let original = close.frame
         let cloud = app.buttons["offline-download-button"]
         cloud.tap()
         let warning = app.staticTexts["offline-download-error"]
         XCTAssertTrue(warning.waitForExistence(timeout: 3))
         XCTAssertEqual(warning.label, "Download failed")
-        XCTAssertLessThanOrEqual(warning.frame.midY, top + 2)
-        XCTAssertEqual(heading.frame.midY, top, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(warning.frame.minY, title.frame.maxY)
+        XCTAssertLessThanOrEqual(warning.frame.maxY, close.frame.maxY + 1)
+        XCTAssertEqual(close.frame, original)
+        XCTAssertFalse(heading.exists)
         XCTAssertTrue(cloud.exists)
         XCTAssertTrue(warning.waitForNonExistence(timeout: 6))
-        XCTAssertEqual(heading.frame.midY, top, accuracy: 1)
+        XCTAssertEqual(close.frame, original)
     }
 
     func testPauseResumeAndSwipeCancellation() {

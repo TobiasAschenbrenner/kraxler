@@ -5,6 +5,7 @@ struct AreaSummaryHeader: View {
     let routes: [ClimbingRoute]?
     let totalCount: Int?
 
+    let compact: Bool
     let closeCard: () -> Void
     let onBack: (() -> Void)?
     @Binding var filters: RouteFilters
@@ -19,39 +20,17 @@ struct AreaSummaryHeader: View {
                         .accessibilityLabel("Back to Downloads")
                         .accessibilityIdentifier("area-downloads-back")
                 }
-                Text(area.name)
-                    .font(titleFont)
-                    .multilineTextAlignment(onBack == nil ? .leading : .center)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.82)
+                title
                     .frame(maxWidth: .infinity, minHeight: KraxlerDesign.controlSize,
                            alignment: onBack == nil ? .leading : .center)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("area-detail-name")
                 CardCloseButton(action: closeCard)
                     .accessibilityLabel("Close area")
                     .accessibilityIdentifier("area-detail-close")
             }
             .padding(.horizontal, KraxlerDesign.pagePadding)
-            .padding(.bottom, 14)
+            .padding(.bottom, compact ? 12 : 14)
 
-            ZStack(alignment: .leading) {
-                metadata
-                    .opacity(useSummaryLine ? 0 : 1)
-                    .accessibilityHidden(useSummaryLine)
-                if width < warningWidth {
-                    // Reserve the longest warning at this text size before it
-                    // appears. Wrapped text must not shift a scrolled route.
-                    Text(DownloadIssue.mobileDisabled.rawValue)
-                        .font(.footnote.weight(.semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .hidden()
-                    if let issue { warning(issue) }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, KraxlerDesign.pagePadding)
-            .padding(.bottom, 16)
+            if !compact { summary }
 
             if !filters.isEmpty {
                 AppliedRouteFilters(filters: $filters)
@@ -59,22 +38,60 @@ struct AreaSummaryHeader: View {
                     .padding(.bottom, 8)
             }
 
-            HStack(spacing: 8) {
-                Text("Routes")
-                    .font(.title3.bold())
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("area-routes-heading")
-                Spacer(minLength: 0)
-                if !useSummaryLine, let issue {
-                    warning(issue)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.82)
-                }
-            }
-            .padding(.bottom, 12)
-            .padding(.horizontal, KraxlerDesign.pagePadding)
+            if !compact { routesHeading }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    private var title: some View {
+        VStack(alignment: onBack == nil ? .leading : .center, spacing: 2) {
+            Text(area.name)
+                .font(compact ? .title2.bold() : titleFont)
+                .multilineTextAlignment(onBack == nil ? .leading : .center)
+                .lineLimit(compact ? 1 : 2)
+                .minimumScaleFactor(0.82)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("area-detail-name")
+            // A transient warning still fits in the compact controls row.
+            if compact, let issue { warning(issue) }
+        }
+    }
+
+    private var summary: some View {
+        ZStack(alignment: .leading) {
+            metadata
+                .opacity(useSummaryLine ? 0 : 1)
+                .accessibilityHidden(useSummaryLine)
+            if width < warningWidth {
+                // Reserve the longest warning at this text size before it
+                // appears. Wrapped text must not shift a scrolled route.
+                Text(DownloadIssue.mobileDisabled.rawValue)
+                    .font(.footnote.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .hidden()
+                if let issue { warning(issue) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, KraxlerDesign.pagePadding)
+        .padding(.bottom, 16)
+    }
+
+    private var routesHeading: some View {
+        HStack(spacing: 8) {
+            Text("Routes")
+                .font(.title3.bold())
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("area-routes-heading")
+            Spacer(minLength: 0)
+            if !useSummaryLine, let issue {
+                warning(issue)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
+            }
+        }
+        .padding(.bottom, 12)
+        .padding(.horizontal, KraxlerDesign.pagePadding)
     }
 
     @State private var width: CGFloat = 0

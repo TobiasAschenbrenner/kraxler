@@ -12,6 +12,8 @@ struct AreaDetailSheet: View {
 
     @State private var routeLoader = AreaRouteLoader()
     @State private var showsFilters = false
+    @State private var compactHeader = false
+    @Environment(\.isMapCardExpanded) private var expanded
 
     var body: some View {
         navigationContent
@@ -30,6 +32,8 @@ struct AreaDetailSheet: View {
                     AccessibilityNotification.Announcement(downloadNotice.issue.rawValue).post()
                 }
             }
+            .onChange(of: filters) { compactHeader = false }
+            .onChange(of: routeLoader.routes?.count) { compactHeader = false }
     }
 
     private var navigationContent: some View {
@@ -41,7 +45,8 @@ struct AreaDetailSheet: View {
             .scrollingCardHeader {
                 AreaSummaryHeader(
                     area: area, routes: matches, totalCount: filters.isEmpty ? nil : routeLoader.routes?.count,
-                    closeCard: closeCard, onBack: onBack, filters: $filters, issue: downloadNotice?.issue
+                    compact: expanded && compactHeader, closeCard: closeCard, onBack: onBack,
+                    filters: $filters, issue: downloadNotice?.issue
                 )
                 .padding(.top, KraxlerDesign.grabberHeight)
             }
@@ -100,7 +105,7 @@ struct AreaDetailSheet: View {
         case .loaded:
             AreaRouteList(
                 routes: routes, personalRoutesStore: personalRoutesStore, filters: $filters,
-                destination: routeDetail
+                compactHeader: $compactHeader, destination: routeDetail
             )
             .id(filters)
 

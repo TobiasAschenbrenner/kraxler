@@ -1,13 +1,37 @@
 import SwiftUI
 
 extension View {
-    /// Reserve the header once. Content can soften underneath it without
-    /// changing the title, button positions or scroll insets as it moves.
     func scrollingCardHeader<Header: View>(@ViewBuilder _ header: () -> Header) -> some View {
-        let bar = VStack(spacing: 0, content: header)
-            // Blank space must accept drags without enlarging Close's hit area.
-            .background { Color.clear.contentShape(Rectangle()).accessibilityHidden(true) }
-        return safeAreaBar(edge: .top, spacing: 0) { bar }
-            .scrollEdgeEffectStyle(.soft, for: .top)
+        modifier(ScrollingCardHeader(header: header()))
+    }
+}
+
+private struct ScrollingCardHeader<Header: View>: ViewModifier {
+    let header: Header
+    @State private var contentUnderBar = false
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top > 0
+            } action: { _, underBar in
+                contentUnderBar = underBar
+            }
+            .safeAreaBar(edge: .top, spacing: 0) {
+                VStack(spacing: 0) { header }
+                    .frame(maxWidth: .infinity)
+                    .background {
+                        // Allow drags in gaps without enlarging the close button.
+                        Color.clear.contentShape(Rectangle()).accessibilityHidden(true)
+                        if contentUnderBar {
+                            Rectangle()
+                                .fill(.ultraThinMaterial)
+                                .overlay(KraxlerDesign.cardBackground.opacity(0.35))
+                                .overlay(alignment: .bottom) { Divider() }
+                                .allowsHitTesting(false)
+                        }
+                    }
+            }
+            .scrollEdgeEffectHidden(for: .top)
     }
 }

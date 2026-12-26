@@ -21,6 +21,7 @@ import {
   disconnectFromDatabase,
 } from "../src/database/mongo.js";
 import { AreaModel } from "../src/modules/areas/area.model.js";
+import { AccountActivity } from "../src/modules/deletion/account-deletion.js";
 import { PersonalRouteModel } from "../src/modules/personal-routes/personal-route.model.js";
 import { gradeRankFor } from "../src/modules/routes/grade.js";
 import { RouteModel } from "../src/modules/routes/route.model.js";
@@ -31,7 +32,7 @@ let climbingAreaId: Types.ObjectId;
 
 const verifyAuthToken: AuthTokenVerifier = async (token) => {
   if (token === "alice-token") {
-    return { userId: "alice" };
+    return { userId: "alice", authTime: Math.floor(Date.now() / 1000) };
   }
 
   if (token === "bob-token") {
@@ -96,6 +97,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await Promise.all([
+    AccountActivity.deleteMany({}),
     PersonalRouteModel.deleteMany({}),
     RouteModel.deleteMany({}),
     AreaModel.deleteMany({}),
@@ -283,4 +285,20 @@ describe("library climbing-area identity", () => {
     expect(entries.find((entry) => entry.routeId === otherRoutes[0]!._id.toString())?.climbingAreaId).toBe(climbingAreaId.toString());
     expect(entries.find((entry) => entry.routeId === otherRoutes[1]!._id.toString())?.climbingAreaId).toBe(sameNameArea._id.toString());
   });
+});
+
+it("clears only the caller's activity and protects public areas, routes and topos", async () => {
+  const path = "/api/v1/me/routes/" + routeId.toString();
+  const state = { isSaved: true, isTicked: true };
+  const topos = [{ id: "shared", imageUrl: "https://example.test/route.jpg" }];
+  await RouteModel.updateOne({ _id: routeId }, { $set: { topos } });
+  await authenticated("put", path).send(state).expect(200);
+  await authenticated("put", path, "bob-token").send(state).expect(200);
+  await request(app).delete("/api/v1/me/account-data").auth("alice-token", { type: "bearer" })
+    .send({ confirm: true }).expect(200);
+  await authenticated("put", path).send(state).expect(409);
+  expect(await PersonalRouteModel.countDocuments({ userId: "alice" })).toBe(0);
+  expect(await PersonalRouteModel.countDocuments({ userId: "bob" })).toBe(1);
+  expect(await AreaModel.countDocuments()).toBe(3);
+  expect((await RouteModel.findById(routeId).lean())?.topos).toMatchObject(topos);
 });

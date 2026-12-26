@@ -2,6 +2,7 @@ import type { RequestHandler } from "express";
 import { isValidObjectId, Types } from "mongoose";
 import { z } from "zod";
 
+import { withPrivateWrite } from "../deletion/account-deletion.js";
 import { ApiError } from "../../errors/api-error.js";
 import { climbingAreasByRouteAreaId } from "../areas/area-hierarchy.js";
 import { RouteModel } from "../routes/route.model.js";
@@ -177,11 +178,11 @@ export const putPersonalRouteState: RequestHandler = async (
       ...(tickedAt === undefined ? { $unset: { tickedAt: 1 } } : {}),
     };
 
-    await PersonalRouteModel.updateOne(
+    await withPrivateWrite(userId, () => PersonalRouteModel.updateOne(
       { userId, routeId },
       update,
       { upsert: true },
-    ).exec();
+    ).exec());
 
     response.json({ data: serializeState(routeId, isSaved, tickedAt) });
   } catch (error) {

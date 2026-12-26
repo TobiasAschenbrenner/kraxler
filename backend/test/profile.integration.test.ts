@@ -6,6 +6,8 @@ import { createApp } from "../src/app.js";
 import { InvalidAuthTokenError } from "../src/auth/auth-token.js";
 import { connectToDatabase, disconnectFromDatabase } from "../src/database/mongo.js";
 import { UserProfileModel } from "../src/modules/profile/profile.model.js";
+import { AccountActivity, withPrivateWrite } from "../src/modules/deletion/account-deletion.js";
+import { PersonalRouteModel } from "../src/modules/personal-routes/personal-route.model.js";
 import { ApiError } from "../src/errors/api-error.js";
 
 const uploadedPhoto = {
@@ -14,8 +16,12 @@ const uploadedPhoto = {
 };
 const avatars = { upload: vi.fn(), remove: vi.fn() };
 
-const app = createApp({ verifyAuthToken: async (token) => {
-  if (token === "alice" || token === "bob") return { userId: token };
+const app = createApp({ verifyAuthToken: async (token, checkRevoked) => {
+  if (token === "stale") return { userId: "alice", authTime: 1 };
+  if (token === "missing") return { userId: "alice" };
+  if (token === "alice" || token === "bob") {
+    return { userId: token, authTime: checkRevoked ? Math.floor(Date.now() / 1000) : 0 };
+  }
   throw new InvalidAuthTokenError();
 }, avatarStorage: avatars });
 let database: MongoMemoryServer;
@@ -31,7 +37,11 @@ beforeAll(async () => {
   await connectToDatabase(database.getUri());
   await UserProfileModel.syncIndexes();
 });
-afterEach(async () => { await UserProfileModel.deleteMany({}); });
+afterEach(async () => {
+  await AccountActivity.deleteMany({});
+  await UserProfileModel.deleteMany({});
+  await PersonalRouteModel.deleteMany({});
+});
 afterAll(async () => { await disconnectFromDatabase(); await database.stop(); });
 
 describe("user profiles", () => {
@@ -217,6 +227,48 @@ describe("onboarding and climbing preferences", () => {
     { styles: [], avatarUrl: "https://example.test/other.jpg" },
   ])("rejects malformed or out-of-scope settings", async (body) => {
     expect((await save(body)).status).toBe(400);
+    expect(await UserProfileModel.countDocuments()).toBe(0);
+  });
+});
+
+describe("account erasure", () => {
+  const path = "/api/v1/me/account-data";
+  const erase = (token = "alice", data: object = { confirm: true }) =>
+    request(app).delete(path).auth(token, { type: "bearer" }).send(data);
+
+  it("requires a fresh, revocation-checked identity, explicit consent and no target ID", async () => {
+    await UserProfileModel.create({ userId: "alice", ...profile });
+    await request(app).delete(path).send({ confirm: true }).expect(401);
+    await erase("stale").expect(401);
+    await erase("missing").expect(401);
+    await erase("alice", { confirm: false }).expect(400);
+    await erase("bob", { confirm: true, userId: "alice" }).expect(400);
+    expect(await UserProfileModel.countDocuments()).toBe(1);
+    expect(await AccountActivity.countDocuments()).toBe(0);
+  });
+
+  it("keeps the photo reference on failure, retries and blocks old offline changes", async () => {
+    await UserProfileModel.create({ userId: "alice", ...profile, avatarPublicId: uploadedPhoto.publicId });
+    await UserProfileModel.create({ userId: "bob", ...profile });
+    avatars.remove.mockRejectedValueOnce(new ApiError(503, "avatar_storage_unavailable", "Try again."));
+    await erase().expect(503);
+    expect((await UserProfileModel.findOne({ userId: "alice" }))?.avatarPublicId).toBe(uploadedPhoto.publicId);
+    await erase().expect(200, { data: { erased: true } });
+    await erase().expect(200);
+    expect(avatars.remove).toHaveBeenCalledTimes(2);
+    await request(app).put("/api/v1/me/profile").auth("alice", { type: "bearer" }).send(profile).expect(409);
+    await request(app).put("/api/v1/me/profile/preferences").auth("alice", { type: "bearer" })
+      .send({ styles: [] }).expect(409);
+    expect(await UserProfileModel.findOne({ userId: "alice" })).toBeNull();
+    expect((await UserProfileModel.findOne({ userId: "bob" }))?.displayName).toBe(profile.displayName);
+  });
+
+  it("refuses to finish while a private write is still in flight", async () => {
+    await withPrivateWrite("alice", async () => {
+      await erase().expect(409);
+      await UserProfileModel.create({ userId: "alice", ...profile });
+    });
+    await erase().expect(200);
     expect(await UserProfileModel.countDocuments()).toBe(0);
   });
 });

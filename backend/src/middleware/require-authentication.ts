@@ -8,6 +8,7 @@ import { ApiError } from "../errors/api-error.js";
 
 export const createRequireAuthentication = (
   verifyAuthToken: AuthTokenVerifier,
+  requireRecentLogin = false,
 ): RequestHandler =>
   async (request, response, next) => {
     const authorization = request.header("authorization");
@@ -30,7 +31,13 @@ export const createRequireAuthentication = (
     }
 
     try {
-      const authenticatedUser = await verifyAuthToken(idToken);
+      const authenticatedUser = await verifyAuthToken(idToken, requireRecentLogin);
+      if (requireRecentLogin) {
+        const age = Math.floor(Date.now() / 1000) - (authenticatedUser.authTime ?? NaN);
+        if (!Number.isFinite(age) || age < -30 || age > 300) {
+          throw new ApiError(401, "recent_login_required", "Sign in again before deleting your account.");
+        }
+      }
       response.set("Cache-Control", "private, no-store");
       response.locals.authenticatedUserId = authenticatedUser.userId;
       next();

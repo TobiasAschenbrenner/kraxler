@@ -5,17 +5,19 @@ import {
   initializeApp,
   type App,
 } from "firebase-admin/app";
-import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
+import { getAuth, type Auth, type DecodedIdToken } from "firebase-admin/auth";
 
 import { ApiError } from "../errors/api-error.js";
 import { environment } from "../config/environment.js";
 
 export interface AuthenticatedUser {
   userId: string;
+  authTime?: number;
 }
 
 export type AuthTokenVerifier = (
   idToken: string,
+  checkRevoked?: boolean,
 ) => Promise<AuthenticatedUser>;
 
 export class InvalidAuthTokenError extends Error {
@@ -75,10 +77,10 @@ export function accountForVerifiedToken(
   return { userId: token.uid };
 }
 
-export const verifyFirebaseAuthToken: AuthTokenVerifier = async (idToken) => {
+export const firebaseTokenVerifier = (auth: () => Auth): AuthTokenVerifier => async (idToken, checkRevoked = false) => {
   try {
-    const decodedToken = await getAuth(getFirebaseApp()).verifyIdToken(idToken);
-    return accountForVerifiedToken(decodedToken);
+    const decodedToken = await auth().verifyIdToken(idToken, checkRevoked);
+    return { ...accountForVerifiedToken(decodedToken), authTime: decodedToken.auth_time };
   } catch (error) {
     if (error instanceof ApiError || error instanceof InvalidAuthTokenError) {
       throw error;
@@ -103,3 +105,5 @@ export const verifyFirebaseAuthToken: AuthTokenVerifier = async (idToken) => {
     );
   }
 };
+
+export const verifyFirebaseAuthToken = firebaseTokenVerifier(() => getAuth(getFirebaseApp()));

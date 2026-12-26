@@ -10,6 +10,7 @@ import { environment } from "./config/environment.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 import { createRequestLogger } from "./middleware/request-logger.js";
 import { areaRouter } from "./modules/areas/area.routes.js";
+import { createAccountDeletionRouter } from "./modules/deletion/account-deletion.js";
 import { healthRouter } from "./modules/health/health.routes.js";
 import { createPersonalRouteRouter } from "./modules/personal-routes/personal-route.routes.js";
 import { createProfileRouter } from "./modules/profile/profile.routes.js";
@@ -44,9 +45,9 @@ export const createApp = (
   expressApp.use("/api/v1", areaRouter);
   expressApp.use("/api/v1", routeRouter);
   expressApp.use("/api/v1", searchRouter);
-  expressApp.use("/api/v1", createProfileRouter(
-    dependencies.verifyAuthToken, dependencies.avatarStorage ?? createAvatarStorage(),
-  ));
+  const avatars = dependencies.avatarStorage ?? createAvatarStorage();
+  expressApp.use("/api/v1", createAccountDeletionRouter(dependencies.verifyAuthToken, avatars));
+  expressApp.use("/api/v1", createProfileRouter(dependencies.verifyAuthToken, avatars));
   expressApp.use(
     "/api/v1",
     createPersonalRouteRouter(dependencies.verifyAuthToken),

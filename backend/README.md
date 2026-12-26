@@ -46,6 +46,16 @@ Use `PUT /api/v1/me/profile/preferences` to replace the signed-in user's styles 
 }
 ```
 
+## Account deletion
+
+The profile response advertises `supportsAccountDeletion: true`. The app confirms the user's identity and sends `DELETE /api/v1/me/account-data` with a Firebase bearer token and exactly `{"confirm":true}`. The server verifies revocation and requires a sign-in within the last five minutes. It takes the account ID only from the verified token.
+
+The endpoint removes the account's avatar from the configured avatar folder, saved routes, ticks, preferences, onboarding choice and profile. It leaves the climbing catalogue and topo images intact. The response `{"data":{"erased":true}}` confirms **server data cleanup only**. After local cleanup the app deletes the Firebase identity with the user's own credentials. The backend needs no Firebase permission to delete users.
+
+MongoDB tracks private writes during each operation. A deletion blocks new writes for that UID and returns 409 if another save is in progress. Repeat the same deletion request after the save finishes or a connection fails. A short-lived record keyed by a digest of the UID blocks queued writes with old tokens for two hours. Abandoned writes expire after five minutes. A new account with the same email has a different UID.
+
+The delivery limits still apply across registrations. Verification and address changes share a 30-second cooldown and a limit of five messages per address per UTC day on each server process.
+
 ## Email verification
 
 Private endpoints require a verified email on password sign-ins. Apple and Google sign-ins can continue directly. The check runs on the claims from a Firebase Admin verified ID token. Public climbing data stays available.

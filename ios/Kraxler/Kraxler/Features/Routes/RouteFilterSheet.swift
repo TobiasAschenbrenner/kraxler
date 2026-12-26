@@ -94,19 +94,30 @@ struct RouteFilterSheet: View {
         } label: {
             Text(canClear ? "Clear filters" : result.title)
                 .font(.headline)
-                .foregroundStyle(enabled ? KraxlerDesign.filterLabel : .secondary)
                 .frame(maxWidth: .infinity, minHeight: 56)
                 .contentShape(Capsule())
-                .glassEffect(
-                    .regular.tint(enabled ? KraxlerDesign.filterFill.opacity(0.84) : nil)
-                        .interactive(enabled),
-                    in: .capsule
-                )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(FilterActionStyle())
         .disabled(!enabled)
         .accessibilityIdentifier("filters-apply")
         .padding(.horizontal, KraxlerDesign.pagePadding)
         .padding(.vertical, KraxlerDesign.controlSpacing)
+    }
+}
+
+private struct FilterActionStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        if isEnabled {
+            configuration.label
+                .foregroundStyle(KraxlerDesign.filterLabel)
+                .glassEffect(.regular.tint(KraxlerDesign.filterFill.opacity(0.84)).interactive(), in: .capsule)
+        } else {
+            // A disabled glass surface lets chip labels show through in half mode.
+            configuration.label
+                .foregroundStyle(KraxlerDesign.inactiveFilterLabel)
+                .background(KraxlerDesign.inactiveFilterFill, in: .capsule)
+        }
     }
 }

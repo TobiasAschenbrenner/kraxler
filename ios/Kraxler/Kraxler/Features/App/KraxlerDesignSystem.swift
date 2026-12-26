@@ -8,6 +8,8 @@ enum KraxlerDesign {
     static let filterIcon = "slider.horizontal.3"
     static let filterFill = adaptive(light: 0x007AAA, dark: 0x65CDFB)
     static let filterLabel = adaptive(light: 0xFFFFFF, dark: 0x02263A)
+    static let inactiveFilterFill = adaptive(light: 0xDDE6EB, dark: 0x35434F)
+    static let inactiveFilterLabel = adaptive(light: 0x4F5C68, dark: 0xD2DAE2)
     static let selectedChipFill = adaptive(light: 0xD5F1FF, dark: 0x074568)
     static let selectedChipLabel = adaptive(light: 0x005E87, dark: 0x9DE6FF)
     static let selectedTileFill = adaptive(light: 0xE2F4FF, dark: 0x0B3046)

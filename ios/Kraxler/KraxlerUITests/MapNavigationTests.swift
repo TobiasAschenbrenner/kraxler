@@ -152,6 +152,33 @@ final class MapNavigationTests: XCTestCase {
         XCTAssertTrue(close.isHittable)
     }
 
+    func testEmptyFilterPreviewOnHalfCard() {
+        for appearance in ["light", "dark"] {
+            let app = launchApp(appearance: appearance)
+            app.buttons["map-filter-button"].tap()
+            let handle = app.buttons["filters-grabber"]
+            handle.tap()
+            waitForStablePosition(of: handle)
+            let apply = app.buttons["filters-apply"]
+            app.buttons["style-roof"].tap()
+            expectation(for: NSPredicate(format: "label == %@", "No matches"), evaluatedWith: apply)
+            waitForExpectations(timeout: 5)
+            let top = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            top.press(forDuration: 0.1, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 180)))
+            waitForStablePosition(of: handle)
+            XCTAssertEqual(handle.value as? String, "Collapsed")
+            XCTAssertEqual(apply.label, "No matches")
+            XCTAssertFalse(apply.isEnabled)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "\(appearance)-empty-filter-preview"
+            shot.lifetime = .keepAlways
+            add(shot)
+            app.buttons["filters-clear"].tap()
+            XCTAssertTrue(apply.isEnabled)
+            app.terminate()
+        }
+    }
+
     func testMapFilterSelectionCarriesIntoArea() {
         let app = launchMap()
         let filters = app.buttons["map-filter-button"]

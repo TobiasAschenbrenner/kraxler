@@ -3,16 +3,25 @@ import { z } from "zod";
 
 import { ApiError } from "../errors/api-error.js";
 
+const template = readFileSync(new URL("../../emails/account.html", import.meta.url), "utf8");
 const messages = {
   verifyEmail: {
     subject: "Verify your Kraxler email",
     text: "Verify your email address to finish setting up Kraxler.",
-    html: readFileSync(new URL("../../emails/verify-email.html", import.meta.url), "utf8"),
+    button: "Verify email",
+    footer: "If you didn’t create a Kraxler account, you can ignore this email.",
   },
   verifyAndChangeEmail: {
     subject: "Confirm your new email",
     text: "Confirm this address to use it to sign in to Kraxler.",
-    html: readFileSync(new URL("../../emails/confirm-new-email.html", import.meta.url), "utf8"),
+    button: "Confirm new email",
+    footer: "If you didn’t request this change, you can ignore this email.",
+  },
+  resetPassword: {
+    subject: "Reset your Kraxler password",
+    text: "Choose a new password for your Kraxler account.",
+    button: "Reset password",
+    footer: "If you didn’t request a reset, you can ignore this email. Your password won’t change.",
   },
 };
 
@@ -28,12 +37,16 @@ function renderVerificationEmail(origin: string, mode: EmailMode, link: string) 
   const action = new URL("/account/action", origin);
   action.hash = new URLSearchParams({ mode, oobCode: code }).toString();
   const message = messages[mode];
-  const html = message.html.replaceAll("{{assetOrigin}}", origin)
+  const html = template.replaceAll("{{assetOrigin}}", origin)
+    .replaceAll("{{subject}}", message.subject)
+    .replaceAll("{{message}}", message.text)
+    .replaceAll("{{button}}", message.button)
+    .replaceAll("{{footer}}", message.footer)
     .replaceAll("{{actionUrl}}", action.href.replaceAll("&", "&amp;"));
   return {
     subject: message.subject,
     html,
-    text: message.text + "\n\n" + action.href + "\n\nIf you didn’t request this, ignore this email.",
+    text: message.text + "\n\n" + action.href + "\n\n" + message.footer,
   };
 }
 

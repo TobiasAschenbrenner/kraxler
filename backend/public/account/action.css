@@ -61,3 +61,30 @@ button {
   font-weight: 600;
   cursor: pointer;
 }
+[hidden] { display: none !important; }
+#reset {
+  text-align: left;
+  width: min(21rem, calc(100vw - 3rem));
+  margin: 0 auto;
+}
+#reset label { display: block; font-size: .94rem; font-weight: 600; margin: 1.25rem 0 .45rem; }
+#reset input {
+  width: 100%;
+  box-sizing: border-box;
+  background: light-dark(#fff, #12293b);
+  color: inherit;
+  font: inherit;
+  border: 1px solid light-dark(#c2d6e0, #354f62);
+  border-radius: .95rem;
+  padding: .95rem 1rem;
+}
+#reset small { display: block; color: var(--muted); margin-top: .5rem; }
+#reset button { display: block; width: 100%; margin-top: 1.5rem; }
+#warning { color: light-dark(#b51b28, #ff969d); text-wrap: initial; margin-inline: 0; }
+button:disabled { opacity: .63; cursor: wait; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+@media (max-height: 700px) {
+  header { top: 1.5rem; }
+  main { padding-block: 6rem 3rem; }
+  #badge { width: 3.25rem; margin-bottom: 1rem; }
+}

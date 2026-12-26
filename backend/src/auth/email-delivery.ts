@@ -7,9 +7,10 @@ import { ApiError } from "../errors/api-error.js";
 import { getFirebaseApp } from "./auth-token.js";
 import { createResendSender, type EmailMode } from "./verification-email.js";
 
-type VerificationAuth = Pick<Auth, "verifyIdToken" | "getUser" |
+type VerificationAuth = Pick<Auth, "verifyIdToken" | "getUser" | "getUserByEmail" | "generatePasswordResetLink" |
   "generateEmailVerificationLink" | "generateVerifyAndChangeEmailLink">;
 type SendEmail = (to: string, mode: EmailMode, link: string) => Promise<void>;
+const resetBody = z.object({ email: z.string().trim().pipe(z.email().max(254)) }).strict();
 const body = z.object({ newEmail: z.email().max(254).optional() }).strict();
 
 // Leave headroom below Resend Free's 100/day and 3,000/month. These local
@@ -17,6 +18,7 @@ const body = z.object({ newEmail: z.email().max(254).optional() }).strict();
 function createAllowance() {
   let day = -1;
   let attempts = 0;
+  let resetAttempts = 0;
   const recent = new Map<string, { last: number; count: number }>();
   return (uid: string, to: string, mode: EmailMode) => {
     const now = Date.now();
@@ -24,26 +26,77 @@ function createAllowance() {
     if (day !== today) {
       day = today;
       attempts = 0;
+      resetAttempts = 0;
       recent.clear();
     }
     // A just-verified user may immediately request a change to a new address.
-    const keys = [mode + ":" + uid, "email:" + to.toLowerCase()];
+    // A public reset request must never block registration or address changes.
+    const reset = mode === "resetPassword";
+    const keys = [mode + ":" + uid, (reset ? "reset:" : "email:") + to.toLowerCase()];
     const limited = keys.some(key => {
       const entry = recent.get(key);
       return entry && (now - entry.last < 30_000 || entry.count >= 5);
     });
-    if (attempts >= 90 || limited) {
+    if (attempts >= 90 || (reset && resetAttempts >= 30) || limited) {
       throw new ApiError(429, "throttled", "Please try again later.");
     }
     // Reserve synchronously before generating a link, including concurrent requests.
     for (const key of keys) recent.set(key, { last: now, count: (recent.get(key)?.count ?? 0) + 1 });
+    if (reset) resetAttempts++;
     attempts++;
+  };
+}
+
+// Limit unauthenticated lookups independently of the delivery budget. This
+// doesn't depend on proxy headers or on whether an address is registered.
+function createResetGate() {
+  const recent = new Map<string, number>();
+  let windowStart = 0;
+  let requests = 0;
+  return (email: string) => {
+    const now = Date.now();
+    if (now - windowStart >= 60_000) {
+      windowStart = now;
+      requests = 0;
+      for (const [key, time] of recent) if (now - time >= 30_000) recent.delete(key);
+    }
+    const key = email.toLowerCase();
+    const previous = recent.get(key);
+    if (requests >= 30 || (previous !== undefined && now - previous < 30_000)) return false;
+    recent.set(key, now);
+    requests++;
+    return true;
   };
 }
 
 export function createDeliveryRouter(auth: VerificationAuth, send: SendEmail) {
   const router = Router();
   const reserve = createAllowance();
+  const allowReset = createResetGate();
+
+  async function deliverReset(email: string) {
+    const user = await auth.getUserByEmail(email);
+    if (user.disabled || !user.email || !user.providerData.some(p => p.providerId === "password")) return;
+    reserve(user.uid, user.email, "resetPassword");
+    const link = await auth.generatePasswordResetLink(user.email);
+    await send(user.email, "resetPassword", link);
+  }
+
+  router.post("/password-reset", json({ limit: "1kb" }), (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const input = resetBody.safeParse(req.body);
+    if (!input.success) throw new ApiError(400, "invalid_email", "Enter a valid email address.");
+    // Finish the response before the lookup, including unknown and throttled
+    // addresses. No account-specific status or delivery timing reaches the caller.
+    res.status(202).end();
+    if (!allowReset(input.data.email)) return;
+    void deliverReset(input.data.email).catch((error: unknown) => {
+      if (error instanceof ApiError && error.statusCode === 429) return;
+      if (error && typeof error === "object" && "code" in error && error.code === "auth/user-not-found") return;
+      console.warn("Password reset delivery unavailable");
+    });
+  });
+
   router.post("/send", json({ limit: "1kb" }), async (req, res) => {
     res.set("Cache-Control", "no-store");
     const token = /^Bearer (\S+)$/i.exec(req.header("authorization") ?? "")?.[1];
@@ -108,7 +161,9 @@ export function createDeliveryRouter(auth: VerificationAuth, send: SendEmail) {
 export function configuredDeliveryRouter() {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) {
-    return Router().post("/send", (_req, res) => {
+    const fallback = Router();
+    fallback.post("/password-reset", (_req, res) => { res.sendStatus(503); });
+    return fallback.post("/send", (_req, res) => {
       res.set("Cache-Control", "no-store").json({ provider: "firebase" });
     });
   }

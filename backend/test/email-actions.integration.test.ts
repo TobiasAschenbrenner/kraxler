@@ -14,6 +14,8 @@ describe("email action pages", () => {
     expect(page.headers["cache-control"]).toContain("no-store");
     expect(page.headers["referrer-policy"]).toBe("no-referrer");
     expect(page.text).toContain("Kraxler");
+    expect(page.headers["content-security-policy"]).toContain("connect-src 'self' https://identitytoolkit.googleapis.com");
+    expect(page.headers["content-security-policy"]).toContain("form-action 'none'");
     expect(page.text).not.toContain(input.oobCode);
     for (const asset of ["action.js", "action.css", "mark.png", "terrain.svg"]) {
       expect((await request(app).get("/account/" + asset)).status).toBe(200);
@@ -79,6 +81,17 @@ describe("email action pages", () => {
       .mockResolvedValueOnce(Response.json({ requestType: "VERIFY_EMAIL" }))
       .mockResolvedValueOnce(failure());
     expect(await confirmEmail(input, "key", send)).toBe(result);
+  });
+
+  it("inspects reset links without applying them or accepting passwords at the server", async () => {
+    const reset = { ...input, mode: "resetPassword" };
+    const send = vi.fn<typeof fetch>(async () => Response.json({ requestType: "PASSWORD_RESET" }));
+    expect(await confirmEmail(reset, "key", send)).toBe("resetReady");
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({ oobCode: reset.oobCode }));
+    const response = await request(app).post("/account/confirm").send({ ...reset, newPassword: "rejected" });
+    expect(response.body).toEqual({ result: "invalid" });
+    expect(await confirmEmail(reset, "key", async () => Response.json({ requestType: "VERIFY_EMAIL" }))).toBe("invalid");
   });
 
   it("treats a network interruption as retryable", async () => {

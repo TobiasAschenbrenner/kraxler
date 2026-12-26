@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Confirm your new email</title>
+  <title>{{subject}}</title>
 </head>
 <body style="margin:0;background:#f3f8fb;color:#102a3a;font-family:-apple-system,Arial,sans-serif">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
@@ -12,12 +12,12 @@
         <tr><td align="center" style="padding:40px 24px 30px;font-size:28px;font-weight:700">
           Kraxler&nbsp;<img src="{{assetOrigin}}/account/mark.png" width="42" alt="" style="vertical-align:middle">
         </td></tr>
-        <tr><td align="center" style="padding:0 24px 20px;font-size:17px">Use this address to sign in to Kraxler.</td></tr>
+        <tr><td align="center" style="padding:0 24px 20px;font-size:17px">{{message}}</td></tr>
         <tr><td align="center">
-          <a href="{{actionUrl}}" style="display:inline-block;background:#65cdfb;color:#08283e;font-size:17px;font-weight:600;line-height:24px;padding:13px 32px;border-radius:30px;text-decoration:none">Confirm new email</a>
+          <a href="{{actionUrl}}" style="display:inline-block;background:#65cdfb;color:#08283e;font-size:17px;font-weight:600;line-height:24px;padding:13px 32px;border-radius:30px;text-decoration:none">{{button}}</a>
         </td></tr>
         <tr><td align="center" style="padding:28px 28px 36px;color:#516775;font-size:14px;line-height:20px">
-          If you didn’t request this change, you can ignore this email.
+          {{footer}}
         </td></tr>
       </table>
     </td></tr>

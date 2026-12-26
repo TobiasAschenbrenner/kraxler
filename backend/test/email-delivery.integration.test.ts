@@ -27,6 +27,8 @@ function fixture(verified = false) {
   const auth = {
     verifyIdToken: vi.fn(async () => claims),
     getUser: vi.fn(async () => account),
+    getUserByEmail: vi.fn(async () => ({ ...account, providerData: [{ providerId: "password" }] })),
+    generatePasswordResetLink: vi.fn(async () => sample("resetPassword")),
     generateEmailVerificationLink: vi.fn(async () => sample()),
     generateVerifyAndChangeEmailLink: vi.fn(async () => sample("verifyAndChangeEmail")),
   };
@@ -71,6 +73,47 @@ describe("branded delivery", () => {
     vi.stubEnv("RESEND_API_KEY", "fake");
     vi.stubEnv("KRAXLER_EMAIL_ORIGIN", "");
     expect(configuredDeliveryRouter).toThrow();
+  });
+
+  it("returns the same response for missing, disabled, provider-only and throttled accounts", async () => {
+    const { app, auth, account, send } = fixture(true);
+    const reset = (email: string) => request(app).post("/account/password-reset").send({ email });
+    auth.getUserByEmail.mockRejectedValueOnce({ code: "auth/user-not-found" })
+      .mockResolvedValueOnce({ ...account, disabled: true, providerData: [{ providerId: "password" }] })
+      .mockResolvedValueOnce({ ...account, providerData: [{ providerId: "apple.com" }] });
+    for (const address of ["unknown@example.test", "disabled@example.test", other, current, current.toUpperCase()]) {
+      const result = await reset(address);
+      expect(result.status).toBe(202);
+      expect(result.text).toBe("");
+      expect(result.headers["cache-control"]).toContain("no-store");
+    }
+    expect(auth.getUserByEmail).toHaveBeenCalledTimes(4);
+    expect(auth.generatePasswordResetLink).toHaveBeenCalledExactlyOnceWith(current);
+    expect(send).toHaveBeenCalledExactlyOnceWith(current, "resetPassword", sample("resetPassword"));
+  });
+
+  it("does not accept reset overrides, malformed addresses or passwords", async () => {
+    const { app, auth } = fixture();
+    for (const body of [{ email: "@" }, { email: current, to: other }, { email: current, newPassword: "secret" }]) {
+      expect((await request(app).post("/account/password-reset").send(body)).status).toBe(400);
+    }
+    expect(auth.getUserByEmail).not.toHaveBeenCalled();
+  });
+
+  it("reserves capacity for verification independently of public resets", async () => {
+    const { app, auth, post, send } = fixture();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const base = Date.now();
+    for (let n = 0; n < 31; n++) {
+      vi.setSystemTime(base - base % 86_400_000 + n * 61_000);
+      const email = n + "@example.test";
+      auth.getUserByEmail.mockResolvedValueOnce({
+        uid: String(n), email, emailVerified: true, disabled: false, providerData: [{ providerId: "password" }],
+      });
+      expect((await request(app).post("/account/password-reset").send({ email })).status).toBe(202);
+    }
+    expect(send).toHaveBeenCalledTimes(30);
+    expect((await post()).status).toBe(204);
   });
 
   it("requires a current password session and forbids recipient or content overrides", async () => {
@@ -141,6 +184,7 @@ describe("branded delivery", () => {
   });
 
   it.each([
+    ["resetPassword", "Reset your Kraxler password", "Reset password"],
     ["verifyEmail", "Verify your Kraxler email", "Verify email"],
     ["verifyAndChangeEmail", "Confirm your new email", "Confirm new email"],
   ] as const)("renders %s with a trusted, untracked link and a plain-text alternative", async (mode, subject, button) => {
@@ -180,7 +224,7 @@ describe("branded delivery", () => {
   });
 });
 
-it.skipIf(process.env.KRAXLER_AUTH_EMULATOR !== "1")("uses both branded links with real local Firebase codes", async () => {
+it.skipIf(process.env.KRAXLER_AUTH_EMULATOR !== "1")("uses all three branded links with real local Firebase codes", async () => {
   const host = "127.0.0.1:9515";
   vi.stubEnv("FIREBASE_AUTH_EMULATOR_HOST", host);
   const firebase = initializeApp({ projectId: "demo-kraxler-phase15" }, randomUUID());
@@ -195,12 +239,12 @@ it.skipIf(process.env.KRAXLER_AUTH_EMULATOR !== "1")("uses both branded links wi
     const password = randomUUID();
     const original = randomUUID() + "@example.test";
     const updated = "new-" + original;
-    const login = async (method: string, email: string) => {
+    const login = async (method: string, email: string, secret = password, status = 200) => {
       const response = await local(new URL("https://identitytoolkit.googleapis.com/v1/accounts:" + method + "?key=demo"), {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, returnSecureToken: true }),
+        body: JSON.stringify({ email, password: secret, returnSecureToken: true }),
       });
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(status);
       return response.json();
     };
     const registered = await login("signUp", original);
@@ -224,6 +268,27 @@ it.skipIf(process.env.KRAXLER_AUTH_EMULATOR !== "1")("uses both branded links wi
     const changed = await login("signInWithPassword", updated);
     expect(changed.localId).toBe(registered.localId);
     expect(transport).toHaveBeenCalledTimes(2);
+    const reset = await request(app).post("/account/password-reset").send({ email: updated });
+    expect(reset.status).toBe(202);
+    await vi.waitFor(() => expect(transport).toHaveBeenCalledTimes(3), { timeout: 5000 });
+    const message = JSON.parse(String(transport.mock.calls.at(-1)?.[1]?.body));
+    expect(message.to).toEqual([updated]);
+    const link = new URL(message.html.match(/href="([^"]+)"/)[1].replaceAll("&amp;", "&"));
+    const action = Object.fromEntries(new URLSearchParams(link.hash.slice(1)));
+    expect(await confirmEmail({ ...action, mode: "verifyEmail" }, "demo", local)).toBe("invalid");
+    expect(await confirmEmail(action, "demo", local)).toBe("resetReady");
+    expect(await confirmEmail(action, "demo", local)).toBe("resetReady");
+    await login("signInWithPassword", updated);
+    const newPassword = randomUUID();
+    const response = await local(new URL("https://identitytoolkit.googleapis.com/v1/accounts:resetPassword?key=demo"), {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ oobCode: action.oobCode, newPassword }),
+    });
+    expect(response.ok).toBe(true);
+    expect(await response.json()).toMatchObject({ requestType: "PASSWORD_RESET" });
+    expect(await confirmEmail(action, "demo", local)).toBe("invalid");
+    await login("signInWithPassword", updated, password, 400);
+    expect((await login("signInWithPassword", updated, newPassword)).localId).toBe(registered.localId);
     await auth.deleteUser(registered.localId);
   } finally { await deleteApp(firebase); }
 });

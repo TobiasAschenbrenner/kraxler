@@ -1,4 +1,5 @@
 import { Router, json, static as serveStatic } from "express";
+import helmet from "helmet";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
@@ -7,11 +8,11 @@ import { environment } from "../config/environment.js";
 
 const assets = fileURLToPath(new URL("../../public/account/", import.meta.url));
 const action = z.object({
-  mode: z.enum(["verifyEmail", "verifyAndChangeEmail"]),
+  mode: z.enum(["verifyEmail", "verifyAndChangeEmail", "resetPassword"]),
   oobCode: z.string().min(1).max(2048).regex(/^[A-Za-z0-9_-]+$/),
 }).strict();
 
-type Result = "verified" | "updated" | "expired" | "invalid" | "unavailable";
+type Result = "resetReady" | "verified" | "updated" | "expired" | "invalid" | "unavailable";
 
 // Use the project's configured Firebase endpoint, never a key or host from the link.
 export async function confirmEmail(
@@ -43,6 +44,9 @@ export async function confirmEmail(
     // Firebase's code inspection endpoint is named resetPassword. Without a
     // newPassword it only checks the code and reports its operation.
     const { requestType } = await request("resetPassword");
+    // Only inspect a reset link here. The browser sends the new password
+    // directly to Firebase when the user explicitly submits the form.
+    if (mode === "resetPassword") return requestType === "PASSWORD_RESET" ? "resetReady" : "invalid";
     const registering = mode === "verifyEmail";
     if (requestType !== (registering ? "VERIFY_EMAIL" : "VERIFY_AND_CHANGE_EMAIL")) return "invalid";
     await request("update");
@@ -71,10 +75,17 @@ export function createEmailActionRouter() {
 
   // Firebase uses one handler URL for all templates. Leave unrelated actions
   // on the trusted Firebase page, without forwarding arbitrary return URLs.
-  router.get("/action", (request, response) => {
+  const pagePolicy = helmet.contentSecurityPolicy({
+    directives: {
+      "connect-src": ["'self'", "https://identitytoolkit.googleapis.com"],
+      "form-action": ["'none'"],
+      "frame-ancestors": ["'none'"],
+    },
+  });
+  router.get("/action", pagePolicy, (request, response) => {
     const { mode, oobCode } = request.query;
     const { firebaseProjectId, firebaseWebApiKey } = environment;
-    if (typeof mode === "string" && ["resetPassword", "recoverEmail", "revertSecondFactorAddition", "signIn"].includes(mode)
+    if (typeof mode === "string" && ["recoverEmail", "revertSecondFactorAddition", "signIn"].includes(mode)
         && typeof oobCode === "string" && /^[A-Za-z0-9_-]{1,2048}$/.test(oobCode)
         && firebaseProjectId && /^[a-z0-9-]+$/.test(firebaseProjectId) && firebaseWebApiKey) {
       const url = new URL(`https://${firebaseProjectId}.firebaseapp.com/__/auth/action`);
@@ -87,6 +98,11 @@ export function createEmailActionRouter() {
 
   router.post("/confirm", json({ limit: "4kb" }), async (request, response) => {
     const result = await confirmEmail(request.body, environment.firebaseWebApiKey);
+    if (result === "resetReady") {
+      // Firebase's public web app identifier, never the service-account key.
+      response.json({ result, webKey: environment.firebaseWebApiKey });
+      return;
+    }
     response.status(result === "unavailable" ? 503 : 200).json({ result });
   });
 

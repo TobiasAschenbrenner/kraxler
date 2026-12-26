@@ -5,21 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="light dark">
-  <title>Confirm email · Kraxler</title>
+  <title>Kraxler account</title>
   <link rel="stylesheet" href="/account/action.css">
   <script defer src="/account/action.js"></script>
 </head>
 <body>
   <header>Kraxler <img src="/account/mark.png" alt="" width="44"></header>
-  <main aria-live="polite" aria-atomic="true">
+  <main>
     <div id="badge" aria-hidden="true">
       <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
         <path id="icon" d="M7 18h22"/>
       </svg>
     </div>
-    <h1>Checking your link…</h1>
+    <h1 aria-live="polite">Checking your link…</h1>
     <p id="caption"></p>
-    <button hidden type="button">Try again</button>
+    <button id="retry" hidden type="button">Try again</button>
+    <form id="reset" hidden method="post">
+      <label for="password">New password</label>
+      <input type="password" id="password" required autocomplete="new-password" aria-describedby="hint">
+      <small id="hint">Use at least 15 characters</small>
+      <label for="confirmation">Confirm password</label>
+      <input type="password" id="confirmation" required autocomplete="new-password">
+      <p role="alert" id="warning" hidden></p>
+      <button type="submit">Reset password</button>
+    </form>
     <noscript>Open the link in a browser with JavaScript enabled.</noscript>
   </main>
 </body>

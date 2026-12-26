@@ -18,6 +18,7 @@ final class CardBackNavigationTests: XCTestCase {
         edit.tap()
         let save = app.buttons["profile-save"]
         XCTAssertTrue(save.waitForExistence(timeout: 5))
+        checkHeaderAction(save, in: app)
         swipeRight(app, from: 125)
         XCTAssertTrue(save.isHittable)
         swipeRight(app, distance: 18)
@@ -29,12 +30,25 @@ final class CardBackNavigationTests: XCTestCase {
         grabber.swipeUp()
         waitForStablePosition(of: grabber)
         app.buttons["profile-preferences"].tap()
-        XCTAssertTrue(app.buttons["preferences-save"].waitForExistence(timeout: 5))
+        let preferencesSave = app.buttons["preferences-save"]
+        XCTAssertTrue(preferencesSave.waitForExistence(timeout: 5))
+        checkHeaderAction(preferencesSave, in: app)
         swipeRight(app)
         XCTAssertTrue(edit.waitForExistence(timeout: 5))
         XCTAssertEqual(grabber.value as? String, "Expanded")
         swipeRight(app)
         XCTAssertTrue(edit.isHittable)
+    }
+
+    private func checkHeaderAction(_ action: XCUIElement, in app: XCUIApplication) {
+        let back = app.buttons["Back"]
+        assertCardButton(back)
+        XCTAssertEqual(action.frame.height, back.frame.height, accuracy: 1)
+        XCTAssertEqual(action.frame.midY, back.frame.midY, accuracy: 1)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = action.identifier + " header"
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 
     func testEdgeReturnsFromSearchRouteFiltersAndAreaRoute() {
@@ -64,6 +78,7 @@ final class CardBackNavigationTests: XCTestCase {
         app.buttons["route-filter-button"].tap()
         let apply = app.buttons["filters-apply"]
         XCTAssertTrue(apply.waitForExistence(timeout: 5))
+        checkHeaderAction(app.buttons["filters-clear"], in: app)
         swipeRight(app)
         XCTAssertTrue(route.waitForExistence(timeout: 5))
         let close = app.buttons["area-detail-close"]

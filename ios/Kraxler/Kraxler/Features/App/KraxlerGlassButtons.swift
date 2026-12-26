@@ -24,7 +24,7 @@ struct KraxlerPillButtonStyle: ButtonStyle {
             .font(.body.weight(.semibold))
             .foregroundStyle(isEnabled ? KraxlerDesign.actionColor : Color.secondary)
             .padding(.horizontal, KraxlerDesign.sectionSpacing)
-            .frame(minWidth: KraxlerDesign.pillWidth, minHeight: KraxlerDesign.cardPillHeight)
+            .frame(minWidth: KraxlerDesign.pillWidth, minHeight: KraxlerDesign.cardButtonDiameter)
             .glassEffect(.regular.interactive(isEnabled), in: .capsule)
             .frame(minHeight: KraxlerDesign.controlSize)
             .contentShape(Capsule())

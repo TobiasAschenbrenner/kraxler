@@ -5,6 +5,7 @@ struct AreaSummaryHeader: View {
     let routes: [ClimbingRoute]?
     let totalCount: Int?
 
+    @Environment(\.isMapCardExpanded) private var expanded
     let compact: Bool
     let closeCard: () -> Void
     @Environment(\.cardBackAction) private var onBack
@@ -20,35 +21,50 @@ struct AreaSummaryHeader: View {
                         .accessibilityLabel("Back to Downloads")
                         .accessibilityIdentifier("area-downloads-back")
                 }
-                title
-                    .frame(maxWidth: .infinity, minHeight: KraxlerDesign.controlSize,
-                           alignment: onBack == nil ? .leading : .center)
+                VStack(alignment: onBack == nil ? .leading : .center, spacing: 1) {
+                    title
+                    if compact {
+                        if let issue {
+                            warning(issue).lineLimit(1).minimumScaleFactor(0.82)
+                        } else {
+                            metadata
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: KraxlerDesign.controlSize,
+                       alignment: onBack == nil ? .leading : .center)
                 CardCloseButton(action: closeCard)
                     .accessibilityLabel("Close area")
                     .accessibilityIdentifier("area-detail-close")
             }
 
-            summary
-
-            if !filters.isEmpty {
-                AppliedRouteFilters(filters: $filters)
-                    .padding(.horizontal, KraxlerDesign.pagePadding)
-                    .padding(.bottom, 8)
+            if !compact {
+                summary
+                if !filters.isEmpty {
+                    AppliedRouteFilters(filters: $filters)
+                        .padding(.horizontal, KraxlerDesign.pagePadding)
+                        .padding(.bottom, KraxlerDesign.cardContentGap)
+                }
+                routesHeading
             }
-
-            if !compact { routesHeading }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
     private var title: some View {
-        Text(area.name)
-            .font(compact ? .title2.bold() : titleFont)
-            .multilineTextAlignment(onBack == nil ? .leading : .center)
-            .lineLimit(compact ? 1 : 2)
-            .minimumScaleFactor(0.82)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier("area-detail-name")
+        Group {
+            if expanded && !compact {
+                Text(area.name)
+                    .multilineTextAlignment(onBack == nil ? .leading : .center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.82)
+            } else {
+                CardName(name: area.name)
+            }
+        }
+        .font(compact ? KraxlerDesign.navigationTitle : titleFont)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("area-detail-name")
     }
 
     private var summary: some View {
@@ -56,7 +72,7 @@ struct AreaSummaryHeader: View {
             metadata
                 .opacity(useSummaryLine ? 0 : 1)
                 .accessibilityHidden(useSummaryLine)
-            if compact || width < warningWidth {
+            if width < warningWidth {
                 // Reserve the longest warning at this text size before it
                 // appears. Wrapped text must not shift a scrolled route.
                 Text(DownloadIssue.mobileDisabled.rawValue)
@@ -68,7 +84,7 @@ struct AreaSummaryHeader: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, KraxlerDesign.pagePadding)
-        .padding(.bottom, compact ? 10 : 16)
+        .padding(.bottom, KraxlerDesign.sectionSpacing)
     }
 
     private var routesHeading: some View {
@@ -90,7 +106,7 @@ struct AreaSummaryHeader: View {
     @ScaledMetric(relativeTo: .footnote) private var warningWidth: CGFloat = 350
 
     private var useSummaryLine: Bool {
-        issue != nil && (compact || width < warningWidth)
+        issue != nil && width < warningWidth
     }
 
     private func warning(_ issue: DownloadIssue) -> some View {
@@ -102,7 +118,7 @@ struct AreaSummaryHeader: View {
     }
 
     private var metadata: some View {
-        HStack(spacing: 13) {
+        HStack(spacing: compact ? 8 : 13) {
             if let routes {
                 metadataItem(countLabel(routes.count), systemImage: "square.stack.3d.up")
                     .layoutPriority(1)
@@ -117,7 +133,7 @@ struct AreaSummaryHeader: View {
                 metadataItem(countLabel(0), systemImage: "square.stack.3d.up").hidden()
             }
         }
-        .font(.subheadline.weight(.medium))
+        .font(compact ? KraxlerDesign.cardSubtitle : .subheadline.weight(.medium))
         .foregroundStyle(.secondary)
         .lineLimit(1)
         .minimumScaleFactor(0.78)
@@ -135,7 +151,7 @@ struct AreaSummaryHeader: View {
     }
 
     private func metadataItem(_ title: String, systemImage: String) -> some View {
-        HStack(spacing: 5) {
+        HStack(spacing: compact ? 3 : 5) {
             Image(systemName: systemImage).accessibilityHidden(true)
             Text(title)
         }

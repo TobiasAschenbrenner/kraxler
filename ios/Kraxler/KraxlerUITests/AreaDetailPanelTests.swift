@@ -100,8 +100,8 @@ final class AreaDetailPanelTests: XCTestCase {
             XCTAssertTrue(item.exists)
             XCTAssertGreaterThan(item.frame.height, 0)
             XCTAssertTrue(app.frame.contains(item.frame))
-            XCTAssertGreaterThanOrEqual(item.frame.minY, close.frame.maxY)
-            XCTAssertLessThan(item.frame.minY - close.frame.maxY, 20)
+            XCTAssertGreaterThanOrEqual(item.frame.minY, title.frame.maxY - 1)
+            XCTAssertLessThanOrEqual(item.frame.maxY, originalClose.maxY + 1)
         }
         XCTAssertEqual(title.label, "Cuvier")
         XCTAssertLessThan(title.frame.height, originalTitle.height)
@@ -133,6 +133,7 @@ final class AreaDetailPanelTests: XCTestCase {
         let app = launchApp(appearance: "dark", extra: ["-ui-test-wrapped-area"])
         app.buttons["map-search-button"].tap()
         let field = app.textFields["map-search-field"]
+        waitForStablePosition(of: field)
         field.tap()
         field.typeText("richard\n")
         let result = app.buttons["search-area-cuvier"]
@@ -141,7 +142,8 @@ final class AreaDetailPanelTests: XCTestCase {
         let count = app.staticTexts["10 routes"]
         XCTAssertTrue(count.waitForExistence(timeout: 6))
         let grabber = app.buttons["area-detail-grabber"]
-        grabber.tap()
+        waitForStablePosition(of: grabber)
+        grabber.swipeUp()
         waitForStablePosition(of: grabber)
         let list = app.collectionViews.firstMatch
         let title = app.staticTexts["area-detail-name"]
@@ -161,8 +163,8 @@ final class AreaDetailPanelTests: XCTestCase {
             XCTAssertTrue(heading.waitForNonExistence(timeout: 3))
             XCTAssertLessThan(title.frame.height, expandedHeight)
             XCTAssertTrue(count.exists)
-            XCTAssertGreaterThan(count.frame.minY, title.frame.maxY)
-            XCTAssertLessThan(count.frame.minY - title.frame.maxY, 40)
+            XCTAssertGreaterThanOrEqual(count.frame.minY, title.frame.maxY - 1)
+            XCTAssertLessThanOrEqual(count.frame.maxY, app.buttons["area-detail-close"].frame.maxY + 1)
             XCTAssertTrue(end.isHittable)
             capture("Wrapped title at bottom \(pass)")
             list.swipeDown()
@@ -195,8 +197,12 @@ final class AreaDetailPanelTests: XCTestCase {
         XCTAssertFalse(route.isHittable)
         XCTAssertTrue(pinned.waitForExistence(timeout: 3))
         XCTAssertEqual(pinned.label, "La Marie-Rose")
-        XCTAssertFalse(area.exists)
-        XCTAssertEqual(close.frame.midY, original.midY, accuracy: 1)
+        XCTAssertEqual(area.label, "Cuvier")
+        XCTAssertGreaterThanOrEqual(area.frame.minY, pinned.frame.maxY - 1)
+        XCTAssertLessThan(area.frame.height, pinned.frame.height)
+        XCTAssertGreaterThanOrEqual(pinned.frame.minY, original.minY - 1)
+        XCTAssertLessThanOrEqual(area.frame.maxY, original.maxY + 1)
+        XCTAssertEqual(close.frame, original)
         capture("Route description under pinned route name")
         for _ in 0..<4 {
             if route.isHittable { break }
@@ -206,6 +212,30 @@ final class AreaDetailPanelTests: XCTestCase {
         XCTAssertTrue(area.waitForExistence(timeout: 3))
         XCTAssertFalse(pinned.exists)
         XCTAssertEqual(area.frame, areaFrame)
+    }
+
+    @MainActor
+    func testOverflowingRouteNameKeepsOneLabelAndStableButtons() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark", extra: ["-ui-test-long-route", "-ui-test-long-name"])
+        _ = openCuvierFromSearch(in: app)
+        let grabber = app.buttons["area-detail-grabber"]
+        grabber.swipeUp()
+        waitForStablePosition(of: grabber)
+        app.buttons["route-link-marie-rose"].tap()
+        let close = app.buttons["area-route-close"]
+        waitForStablePosition(of: close)
+        let bounds = close.frame
+        app.scrollViews["route-detail-screen"].firstMatch.swipeUp()
+        let names = app.staticTexts.matching(identifier: "route-header-name")
+        XCTAssertTrue(names.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(names.count, 1)
+        XCTAssertEqual(names.firstMatch.label, "La Marie-Rose par la traversée de Cuvier")
+        XCTAssertEqual(app.staticTexts["route-area-name"].label, "Cuvier")
+        capture("Overflowing route name")
+        XCTAssertEqual(close.frame, bounds)
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
     }
 
     @MainActor

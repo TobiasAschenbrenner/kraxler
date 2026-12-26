@@ -63,13 +63,15 @@ struct RouteDetailContent<Actions: View>: View {
                 }
             }
             .padding(.horizontal, KraxlerDesign.pagePadding)
+            .padding(.top, isInCard ? KraxlerDesign.cardContentGap : 0)
             .padding(.bottom, isInCard ? AreaActionPill.bottomClearance : 32)
         }
         .cardScrolling()
         // The title is the first item. Measure it so wrapped names and larger
         // text hand off to the bar only when their last line leaves the page.
         .onScrollGeometryChange(for: Bool.self) { geometry in
-            titleHeight > 0 && geometry.contentOffset.y + geometry.contentInsets.top >= titleHeight
+            isInCard && titleHeight > 0
+                && geometry.contentOffset.y + geometry.contentInsets.top >= titleHeight + KraxlerDesign.cardContentGap
         } action: { _, hidden in
             titleUnderHeader = hidden
         }
@@ -79,10 +81,16 @@ struct RouteDetailContent<Actions: View>: View {
 
     private var routeHeader: some View {
         VStack(alignment: .leading, spacing: KraxlerDesign.controlSpacing) {
-            Text(route.name)
-                .font(KraxlerDesign.cardTitle)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { titleHeight = $0 }
-                .accessibilityIdentifier("route-detail-name")
+            Group {
+                if compact {
+                    CardName(name: route.name)
+                } else {
+                    Text(route.name)
+                }
+            }
+            .font(KraxlerDesign.cardTitle)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { titleHeight = $0 }
+            .accessibilityIdentifier("route-detail-name")
 
             HStack(spacing: 8) {
                 Text(route.grade.value)

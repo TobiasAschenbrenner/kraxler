@@ -14,6 +14,7 @@ struct RouteDetailScreen: View {
     private let personalRoutesStore: PersonalRoutesStore?
     private let areaName: String?
     private let climbingAreaID: String?
+    @Environment(\.isMapCardExpanded) private var expanded
     private let header: RouteCardHeader?
     @State private var area: ClimbingArea?
 
@@ -85,7 +86,7 @@ struct RouteDetailScreen: View {
     private func namedHeader(_ header: RouteCardHeader) -> RouteCardHeader {
         var result = header
         result.areaName = area?.name ?? areaName
-        if titleUnderHeader, case .loaded(let route, _) = routeState {
+        if expanded, titleUnderHeader, case .loaded(let route, _) = routeState {
             result.routeName = route.name
         }
         return result

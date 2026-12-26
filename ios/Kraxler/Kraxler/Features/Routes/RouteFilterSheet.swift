@@ -40,7 +40,7 @@ struct RouteFilterSheet: View {
                 }
             }
             .padding(.horizontal, KraxlerDesign.pagePadding)
-            .padding(.vertical, 8)
+            .padding(.vertical, KraxlerDesign.cardContentGap)
         }
         .cardScrolling()
         .scrollingCardHeader {

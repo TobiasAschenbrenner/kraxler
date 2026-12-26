@@ -116,7 +116,8 @@
 
         private var routes: [[String: Any]] {
             [
-                route("marie-rose", "La Marie-Rose", "6A", 22, "overhang", 5),
+                route("marie-rose", ProcessInfo.processInfo.arguments.contains("-ui-test-long-name")
+                    ? "La Marie-Rose par la traversée de Cuvier" : "La Marie-Rose", "6A", 22, "overhang", 5),
                 route("dernier-jeu", "Le Dernier Jeu", "6A", 22, "slab", 4),
                 route("scampi-fritti", "Scampi Fritti", "6C", 26, "vertical", 5),
                 route("dalle-marbre", "La Dalle de Marbre", "6C+", 27, "slab", 6),

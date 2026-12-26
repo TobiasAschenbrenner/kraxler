@@ -37,11 +37,15 @@ enum KraxlerDesign {
     static let controlSpacing: CGFloat = 12
     static let pillWidth: CGFloat = 76
     static let sectionSpacing: CGFloat = 16
+    // Extra space before the first item in a custom scroll view.
+    // The native lists already include a row or section inset.
+    static let cardContentGap: CGFloat = 8
     static let sectionHeadingGap: CGFloat = 10
     static let sectionGroupSpacing: CGFloat = 24
     static let grabberHeight = pagePadding
     static let cardTopRadius = pagePadding + controlSize / 2
     static let cardTitle: Font = .largeTitle.bold()
+    static let cardSubtitle: Font = .footnote.weight(.medium)
     static let navigationTitle: Font = .title3.weight(.semibold)
 
     // Native sheets elevate system colors in dark mode. Keep the same palette

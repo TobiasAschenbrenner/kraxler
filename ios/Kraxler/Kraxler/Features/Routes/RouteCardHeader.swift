@@ -17,18 +17,22 @@ struct RouteCardHeader: View {
             } else {
                 Color.clear.frame(width: KraxlerDesign.controlSize, height: 1)
             }
-            HStack(spacing: 7) {
-                if routeName == nil, areaName != nil {
-                    KraxlerBrandMark(size: 24)
-                }
-                if let title = routeName ?? areaName {
-                    Text(title)
+            VStack(spacing: 1) {
+                if let routeName {
+                    CardName(name: routeName)
                         .font(KraxlerDesign.navigationTitle)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.82)
                         .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier(routeName == nil ? "route-area-name" : "route-header-name")
-                        .contentTransition(.opacity)
+                        .accessibilityIdentifier("route-header-name")
+                }
+                if let areaName {
+                    HStack(spacing: 7) {
+                        if routeName == nil { KraxlerBrandMark(size: 24) }
+                        CardName(name: areaName)
+                            .font(routeName == nil ? KraxlerDesign.navigationTitle : KraxlerDesign.cardSubtitle)
+                            .foregroundStyle(routeName == nil ? .primary : .secondary)
+                            .accessibilityAddTraits(routeName == nil ? .isHeader : [])
+                            .accessibilityIdentifier("route-area-name")
+                    }
                 }
             }
             .frame(maxWidth: .infinity)

@@ -44,14 +44,19 @@ firebase emulators:start --only auth --project demo-kraxler-phase15 --config fir
 
 With the emulator running, use `KRAXLER_AUTH_EMULATOR=1 npm test` to include the full registration and address change test. The [iOS simulator test](../ios/README.md#account-verification) uses the same emulator. A normal test run skips the two opt-in tests in their respective suites.
 
-### Activate the branded confirmation page after approval
+### Enable branded email on the existing server
 
-1. Deploy the API with `public/account` alongside `dist`. Set `FIREBASE_PROJECT_ID` and `FIREBASE_WEB_API_KEY` for the same Firebase project as the iOS app. The key must allow Identity Toolkit requests from the server. Keep service account credentials on the server.
-2. Exclude query strings for `/account` from hosting and proxy logs. Treat action links as single-use credentials. Test the HTTPS path `/account/action` with a disposable account. A bare URL should show an invalid link. A GET alone cannot confirm an address. The page removes the query from history and posts the code to `/account/confirm`.
-3. Configure the [Firebase email action URL](https://firebase.google.com/docs/auth/custom-email-handler) to use the deployed HTTPS origin plus `/account/action`. The setting is shared across templates. Check registration, an address change and recovery before releasing. Recovery and password resets are forwarded to the project's standard handler. To roll back, restore the standard handler in Firebase and keep the new endpoint available while previously issued links remain valid.
+The iPhone sends a Firebase ID token to `POST /account/send`. Registration uses the authenticated account’s address. A change request also supplies `newEmail` and requires a verified password account with a sign-in within the last five minutes. Passwords stay with Firebase.
 
-### Email delivery
+With `RESEND_API_KEY` unset, the server selects Firebase's built-in sender. The app also recognizes the older Kraxler API's explicit missing-route response. A timeout, ambiguous response or quota error never triggers a second delivery through Firebase.
 
-Firebase Authentication sends both messages. Use **Kraxler** as the sender name and **Verify your Kraxler email** for registration. Use **Confirm your new email** for the replacement address where supported. Keep the security notice to the old address distinct.
+Before enabling delivery on a deployment:
 
-[Firebase limits changes to managed email bodies](https://support.google.com/firebase/answer/7000714?hl=en). The [registration](emails/verify-email.html) and [new address](emails/confirm-new-email.html) HTML designs are prepared for a custom sender. They are outside the public directory and are not sent by Firebase. If a custom sender is adopted, supply an HTML-escaped, trusted HTTPS asset origin without a trailing slash as `{{assetOrigin}}` and the HTML-escaped Firebase confirmation link as `{{actionUrl}}`. Disable link tracking and send each message only once.
+1. Include `emails/` and `public/account/` alongside `dist/`. Serve `/account/action`, `/account/mark.png`, and `/account/confirm` from the API’s public HTTPS origin. Set `KRAXLER_EMAIL_ORIGIN` to that origin without a trailing slash. Check that the bare action URL shows an invalid link.
+2. Set `FIREBASE_PROJECT_ID` and `FIREBASE_WEB_API_KEY` for the iOS app's project. The web key must allow server-side Identity Toolkit calls. The [Admin SDK](https://firebase.google.com/docs/admin/setup) needs credentials with permission to read users and [generate email links](https://docs.cloud.google.com/identity-platform/docs/reference/rest/v1/accounts/sendOobCode). Use application default credentials or supply `FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY` together through the host's private settings. Never include a service account file in the app, repository or deployment archive.
+3. In Resend, verify `auth.kraxler.app`, leave click and open tracking off, and use a [sending-only key](https://resend.com/docs/api-reference/api-keys/create-api-key) restricted to that subdomain. Set `RESEND_API_KEY` only in the server's secret settings. Keep the Free plan and leave pay-as-you-go disabled.
+4. After restarting, register with an inbox you control. Check the message from **Kraxler <accounts@auth.kraxler.app>**, the branded page, reopening the app, and a change to a second inbox. Reopen a used link to check rejection. Leave the existing Firebase handler for recovery, reset and older clients in place.
+
+The API inserts only the mode and single-use code into the link fragment. The page clears browser history for that URL and posts the code to the same origin. Legacy query links remain supported. Exclude account request bodies, authorization headers and query strings from logs. Never log the rendered emails or provider response bodies.
+
+The sender allows up to 90 attempts per UTC day per server process, with five attempts per recipient or account operation and a 30-second cooldown. Those counters reset on restart. The [Resend Free limits](https://resend.com/pricing) apply across the account. To revert to Firebase delivery, remove `RESEND_API_KEY` and restart. Keep the confirmation page and its Firebase configuration available for outstanding links.

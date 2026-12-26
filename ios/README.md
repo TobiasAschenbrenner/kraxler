@@ -41,4 +41,4 @@ TEST_RUNNER_KRAXLER_AUTH_EMULATOR=1 xcodebuild test \
 - Open Profile → Edit Profile, start a name edit and tap the email row. Request a new address and confirm the current password if prompted. The original email should work until the link is opened. Check the update message and preserved name draft, or sign back in with the new email if Firebase ended the session.
 - Check that saved routes and ticks still belong to the same account. Relaunch offline with a verified account and open a downloaded area.
 - Check Apple and Google sign-in separately. Each should open the map without a verification prompt and display a provider-managed address.
-- Check invalid, expired and reused links on the deployed confirmation page once enabled. Until activation the app works with the standard Firebase pages.
+- Check invalid, expired and reused links once [branded delivery](../backend/README.md#enable-branded-email-on-the-existing-server) is enabled. Until then, the current server uses Firebase's standard messages. No Resend key belongs in the iPhone app.

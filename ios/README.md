@@ -24,3 +24,21 @@ corresponding capability and an active Apple Developer Program membership.
 The initial target is iPhone only. Location access is configured for showing the
 user's position and nearby climbing areas on the map.
 
+## Account verification
+
+With the [Auth emulator running](../backend/README.md#test-locally), use the following command from this directory with an installed simulator name. The opt-in test uses an isolated Firebase app. The UI tests use local fixtures.
+
+```sh
+TEST_RUNNER_KRAXLER_AUTH_EMULATOR=1 xcodebuild test \
+  -project Kraxler/Kraxler.xcodeproj -scheme Kraxler \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+  -only-testing:KraxlerTests -only-testing:KraxlerUITests/EmailVerificationUITests
+```
+
+### Device checks before merging
+
+- Register with email and password. Confirm the map stays closed, including after relaunch. Check that resend unlocks after 30 seconds. Open the link on a second device and return to Kraxler. The map should open automatically.
+- Open Profile → Edit Profile, start a name edit and tap the email row. Request a new address and confirm the current password if prompted. The original email should work until the link is opened. Check the update message and preserved name draft, or sign back in with the new email if Firebase ended the session.
+- Check that saved routes and ticks still belong to the same account. Relaunch offline with a verified account and open a downloaded area.
+- Check Apple and Google sign-in separately. Each should open the map without a verification prompt and display a provider-managed address.
+- Check invalid, expired and reused links on the deployed confirmation page once enabled. Until activation the app works with the standard Firebase pages.

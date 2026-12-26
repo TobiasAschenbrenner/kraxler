@@ -3,7 +3,8 @@ import PhotosUI
 import SwiftUI
 
 struct EditProfileScreen: View {
-    let account: AuthenticatedAccount?
+    @Environment(AuthSession.self) private var session
+    private var account: AuthenticatedAccount? { session.account }
     let apiClient: APIClient
     let onSave: (UserProfile) -> Void
 
@@ -24,7 +25,6 @@ struct EditProfileScreen: View {
         apiClient: APIClient,
         onSave: @escaping (UserProfile) -> Void
     ) {
-        self.account = account
         self.apiClient = apiClient
         self.onSave = onSave
         _displayName = State(initialValue: profile?.displayName ?? account?.displayName ?? "")
@@ -58,9 +58,29 @@ struct EditProfileScreen: View {
             .listRowBackground(sections.group)
 
             Section("Email") {
-                Text(account?.email ?? "Not available")
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("profile-email")
+                if let account, account.provider == .password, let email = account.email {
+                    NavigationLink {
+                        ChangeEmailScreen(current: email)
+                    } label: {
+                        Text(email)
+                            .foregroundStyle(.primary)
+                            .accessibilityIdentifier("profile-email")
+                    }
+                    .disabled(isSaving || isLoadingPhoto)
+                    .accessibilityLabel("Change email")
+                    .accessibilityValue(email)
+                    .accessibilityIdentifier("profile-change-email")
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(account?.email ?? "Not available")
+                            .accessibilityIdentifier("profile-email")
+                        if let provider = account?.provider, provider != .password {
+                            Text(provider == .apple ? "Managed by Apple" : "Managed by Google")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
             }
             .listRowBackground(sections.group)
 
@@ -82,6 +102,21 @@ struct EditProfileScreen: View {
         .cardBackNavigation()
         .containerBackground(.clear, for: .navigation)
         .toolbar(.hidden, for: .navigationBar)
+        .safeAreaInset(edge: .bottom) {
+            if session.emailUpdated {
+                Label("Email updated", systemImage: "checkmark.circle.fill")
+                    .font(.headline)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
+                    .glassEffect(in: .capsule)
+                    .padding(.bottom)
+                    .accessibilityIdentifier("profile-email-updated")
+                    .task {
+                        do { try await Task.sleep(for: .seconds(3)) } catch { return }
+                        session.clearEmailFeedback()
+                    }
+            }
+        }
         .photosPicker(isPresented: $choosingPhoto, selection: $selectedPhoto, matching: .images)
         .task(id: selectedPhoto) { await loadPhoto() }
         .onChange(of: editingName) { if editingName { cardActions?.expand() } }

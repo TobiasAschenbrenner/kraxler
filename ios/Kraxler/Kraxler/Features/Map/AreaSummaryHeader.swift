@@ -7,6 +7,8 @@ struct AreaSummaryHeader: View {
 
     @Environment(\.isMapCardExpanded) private var expanded
     let compact: Bool
+    let scroll: AreaHeaderScroll
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let closeCard: () -> Void
     @Environment(\.cardBackAction) private var onBack
     @Binding var filters: RouteFilters
@@ -14,6 +16,7 @@ struct AreaSummaryHeader: View {
     @ScaledMetric(relativeTo: .title2) private var nestedTitleSize: CGFloat = 24
 
     var body: some View {
+        let travel = expanded ? scroll.distance : 0
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(alignment: .top) {
                 if onBack != nil {
@@ -31,6 +34,10 @@ struct AreaSummaryHeader: View {
                         }
                     }
                 }
+                // Transition the text as a unit. The controls and the list inset stay fixed.
+                .offset(y: compact || reduceMotion ? 0 : -travel / 3)
+                .id(compact)
+                .transition(.opacity)
                 .frame(maxWidth: .infinity, minHeight: KraxlerDesign.controlSize,
                        alignment: onBack == nil ? .leading : .center)
                 CardCloseButton(action: closeCard)
@@ -39,16 +46,44 @@ struct AreaSummaryHeader: View {
             }
 
             if !compact {
-                summary
-                if !filters.isEmpty {
-                    AppliedRouteFilters(filters: $filters)
-                        .padding(.horizontal, KraxlerDesign.pagePadding)
-                        .padding(.bottom, KraxlerDesign.cardContentGap)
-                }
-                routesHeading
+                summary.offset(y: -travel * 0.6)
+                routeControls.offset(y: -travel)
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onGeometryChange(for: CGSize?.self) { compact ? nil : $0.size } action: { size in
+            if let size { expandedSize = size }
+        }
+        .overlay {
+            if compact {
+                // A wrapped title or active filters can leave space before the
+                // first row. Keep the section heading with that row until it
+                // passes under the glass, without changing the list's inset.
+                GeometryReader { bar in
+                    let room = expandedSize.height - bar.size.height - travel
+                    if room >= headingHeight {
+                        routeControls
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(height: room, alignment: .bottom)
+                            .clipped()
+                            .opacity(min(1, (room - headingHeight) / KraxlerDesign.cardContentGap))
+                            .contentShape(Rectangle())
+                            .offset(y: bar.size.height)
+                    }
+                }
+            }
+        }
+    }
+
+    private var routeControls: some View {
+        VStack(spacing: 0) {
+            if !filters.isEmpty {
+                AppliedRouteFilters(filters: $filters)
+                    .padding(.horizontal, KraxlerDesign.pagePadding)
+                    .padding(.bottom, KraxlerDesign.cardContentGap)
+            }
+            routesHeading
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headingHeight = $0 }
+        }
     }
 
     private var title: some View {
@@ -92,7 +127,7 @@ struct AreaSummaryHeader: View {
             CardSectionHeading(title: "Routes")
                 .accessibilityIdentifier("area-routes-heading")
             Spacer(minLength: 0)
-            if !useSummaryLine, let issue {
+            if !compact, !useSummaryLine, let issue {
                 warning(issue)
                     .lineLimit(1)
                     .minimumScaleFactor(0.82)
@@ -102,7 +137,9 @@ struct AreaSummaryHeader: View {
         .padding(.horizontal, KraxlerDesign.pagePadding)
     }
 
-    @State private var width: CGFloat = 0
+    @State private var headingHeight: CGFloat = 0
+    @State private var expandedSize: CGSize = .zero
+    private var width: CGFloat { expandedSize.width }
     @ScaledMetric(relativeTo: .footnote) private var warningWidth: CGFloat = 350
 
     private var useSummaryLine: Bool {

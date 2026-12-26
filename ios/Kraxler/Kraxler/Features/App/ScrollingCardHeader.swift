@@ -2,15 +2,16 @@ import SwiftUI
 
 extension View {
     func scrollingCardHeader<Header: View>(
-        compact: Bool? = nil, @ViewBuilder _ header: () -> Header
+        compact: Bool? = nil, showsMaterial: Bool = true, @ViewBuilder _ header: () -> Header
     ) -> some View {
-        modifier(ScrollingCardHeader(header: header(), compact: compact))
+        modifier(ScrollingCardHeader(header: header(), compact: compact, showsMaterial: showsMaterial))
     }
 }
 
 private struct ScrollingCardHeader<Header: View>: ViewModifier {
     let header: Header
     let compact: Bool?
+    let showsMaterial: Bool
     @State private var expandedHeight: CGFloat?
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.isMapCardExpanded) private var expanded
@@ -29,13 +30,14 @@ private struct ScrollingCardHeader<Header: View>: ViewModifier {
                     .background {
                         // Allow drags in gaps without enlarging the close button.
                         Color.clear.contentShape(Rectangle()).accessibilityHidden(true)
-                        if expanded && contentUnderBar {
+                        if expanded && showsMaterial && contentUnderBar {
                             Rectangle()
                                 .fill(.ultraThinMaterial)
                                 .opacity(0.9)
                                 .overlay(KraxlerDesign.cardBackground.opacity(reduceTransparency ? 1 : 0.1))
                                 .overlay(alignment: .bottom) { Divider() }
                                 .allowsHitTesting(false)
+                                .transition(.opacity)
                         }
                     }
                     // A collapsing header must keep the original list inset.

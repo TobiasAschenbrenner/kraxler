@@ -128,6 +128,41 @@ final class AreaDetailPanelTests: XCTestCase {
     }
 
     @MainActor
+    func testAreaTitleMovesBeforeTheCompactHandoffWhileControlsStayFixed() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark", extra: ["-ui-test-long-area"])
+        _ = openCuvierFromSearch(in: app)
+        let handle = app.buttons["area-detail-grabber"]
+        handle.swipeUp()
+        waitForStablePosition(of: handle)
+        let close = app.buttons["area-detail-close"]
+        let originalClose = close.frame
+        let name = app.staticTexts["area-detail-name"]
+        let originalTitle = name.frame
+        let heading = app.staticTexts["area-routes-heading"]
+        let list = app.collectionViews.firstMatch
+        func dragUp(_ distance: CGFloat) {
+            let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.6))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
+                        withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        dragUp(28)
+        capture("Area title lifting before the handoff")
+        XCTAssertTrue(heading.exists)
+        XCTAssertLessThan(name.frame.minY, originalTitle.minY)
+        XCTAssertEqual(name.frame.height, originalTitle.height, accuracy: 1)
+        XCTAssertEqual(close.frame, originalClose)
+        dragUp(42)
+        capture("Area title just after the handoff")
+        XCTAssertTrue(heading.waitForNonExistence(timeout: 3))
+        XCTAssertLessThan(name.frame.height, originalTitle.height)
+        XCTAssertEqual(close.frame, originalClose)
+        list.swipeDown()
+        XCTAssertTrue(heading.waitForExistence(timeout: 4))
+        XCTAssertEqual(name.frame, originalTitle)
+    }
+
+    @MainActor
     func testWrappedAreaTitleSurvivesShortDragsAndRepeatedScrolling() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-wrapped-area"])

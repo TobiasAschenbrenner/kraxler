@@ -54,6 +54,7 @@ struct LibraryScreen: View {
                 CardTitleHeader(title: "Library", identifier: "library", closeCard: closeCard)
                 if !compact {
                     sectionPicker
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -10)))
                     if case .loaded = personalRoutesStore.loadState {
                         LibrarySyncStatus(store: personalRoutesStore)
                     }
@@ -83,7 +84,7 @@ struct LibraryScreen: View {
             guard offset >= 48, offset - scrollExtreme >= 24 else { return }
         }
         scrollExtreme = offset
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) {
+        withAnimation(KraxlerDesign.headerAnimation(compacting: !hidePicker, reduceMotion: reduceMotion)) {
             hidePicker.toggle()
         }
     }

@@ -48,6 +48,10 @@ enum KraxlerDesign {
     static let sectionGroupSpacing: CGFloat = 24
     static let grabberHeight = pagePadding
     static let cardTopRadius = pagePadding + controlSize / 2
+    static func headerAnimation(compacting: Bool, reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .easeOut(duration: compacting ? 0.19 : 0.13)
+    }
+
     static let cardTitle: Font = .largeTitle.bold()
     static let cardSubtitle: Font = .footnote.weight(.medium)
     static let navigationTitle: Font = .title3.weight(.semibold)

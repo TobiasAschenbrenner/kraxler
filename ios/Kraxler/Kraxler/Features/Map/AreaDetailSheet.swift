@@ -12,7 +12,7 @@ struct AreaDetailSheet: View {
 
     @State private var routeLoader = AreaRouteLoader()
     @State private var showsFilters = false
-    @State private var compactHeader = false
+    @State private var headerScroll = AreaHeaderScroll()
     @Environment(\.isMapCardExpanded) private var expanded
 
     var body: some View {
@@ -32,22 +32,22 @@ struct AreaDetailSheet: View {
                     AccessibilityNotification.Announcement(downloadNotice.issue.rawValue).post()
                 }
             }
-            .onChange(of: expanded) { if !expanded { compactHeader = false } }
-            .onChange(of: filters) { compactHeader = false }
-            .onChange(of: routeLoader.routes?.count) { compactHeader = false }
+            .onChange(of: expanded) { if !expanded { headerScroll.reset() } }
+            .onChange(of: filters) { headerScroll.reset() }
+            .onChange(of: routeLoader.routes?.count) { headerScroll.reset() }
     }
 
     private var navigationContent: some View {
         let matches = routeLoader.routes.map { routes in
             filters.isEmpty ? routes : routes.filter { $0.matches(filters) }
         }
-        let compact = expanded && compactHeader
+        let compact = expanded && headerScroll.compact
         return routeContent(routes: matches ?? [])
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .scrollingCardHeader(compact: compact) {
+            .scrollingCardHeader(compact: compact, showsMaterial: compact || !headerScroll.canCollapse) {
                 AreaSummaryHeader(
                     area: area, routes: matches, totalCount: filters.isEmpty ? nil : routeLoader.routes?.count,
-                    compact: compact, closeCard: closeCard,
+                    compact: compact, scroll: headerScroll, closeCard: closeCard,
                     filters: $filters, issue: downloadNotice?.issue
                 )
             }
@@ -107,7 +107,7 @@ struct AreaDetailSheet: View {
         case .loaded:
             AreaRouteList(
                 routes: routes, personalRoutesStore: personalRoutesStore, filters: $filters,
-                compactHeader: $compactHeader, destination: routeDetail
+                headerScroll: headerScroll, destination: routeDetail
             )
             .id(filters)
 

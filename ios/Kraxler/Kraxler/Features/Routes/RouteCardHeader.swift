@@ -35,8 +35,11 @@ struct RouteCardHeader: View {
                     }
                 }
             }
+            .id(routeName != nil)
+            .transition(.opacity)
             .frame(maxWidth: .infinity)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: routeName)
+            .animation(KraxlerDesign.headerAnimation(compacting: routeName != nil, reduceMotion: reduceMotion),
+                       value: routeName != nil)
             CardCloseButton(action: closeCard)
                 .accessibilityLabel("Close route")
                 .accessibilityIdentifier(origin + "-route-close")

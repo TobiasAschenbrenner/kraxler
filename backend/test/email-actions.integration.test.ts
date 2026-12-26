@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 
@@ -19,6 +20,22 @@ describe("email action pages", () => {
     expect(page.text).not.toContain(input.oobCode);
     for (const asset of ["action.js", "action.css", "mark.png", "terrain.svg"]) {
       expect((await request(app).get("/account/" + asset)).status).toBe(200);
+    }
+  });
+
+  it("bypasses previously cached account scripts and styles even for existing email links", async () => {
+    const page = await request(app).get("/account/action");
+    for (const ext of ["js", "css"]) {
+      const current = await request(app).get("/account/action." + ext);
+      const version = createHash("sha256").update(current.text).digest("hex").slice(0, 16);
+      const path = `/account/action.${version}.${ext}`;
+      expect(page.text).toContain(`"${path}"`);
+      expect(page.text).not.toContain(`"/account/action.${ext}"`);
+      const asset = await request(app).get(path);
+      expect(asset.status).toBe(200);
+      expect(asset.headers["content-type"]).toContain(ext === "js" ? "javascript" : "text/css");
+      expect(asset.text).toBe(current.text);
+      if (ext === "js") expect(asset.text).toContain("resetPassword");
     }
   });
 

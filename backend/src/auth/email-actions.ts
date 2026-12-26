@@ -1,5 +1,8 @@
 import { Router, json, static as serveStatic } from "express";
 import helmet from "helmet";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
@@ -73,6 +76,20 @@ export function createEmailActionRouter() {
 
   router.use(configuredDeliveryRouter());
 
+  // The host can cache JS and CSS for a week even when the HTML is no-store.
+  // Change each asset URL with its contents so old clients load matching files.
+  let page = readFileSync(join(assets, "action.html"), "utf8");
+  for (const extension of ["js", "css"]) {
+    const filename = "action." + extension;
+    const content = readFileSync(join(assets, filename));
+    const version = createHash("sha256").update(content).digest("hex").slice(0, 16);
+    const path = `/action.${version}.${extension}`;
+    page = page.replace("/account/" + filename, "/account" + path);
+    router.get(path, (_request, response) => {
+      response.type(extension).send(content);
+    });
+  }
+
   // Firebase uses one handler URL for all templates. Leave unrelated actions
   // on the trusted Firebase page, without forwarding arbitrary return URLs.
   const pagePolicy = helmet.contentSecurityPolicy({
@@ -82,7 +99,7 @@ export function createEmailActionRouter() {
       "frame-ancestors": ["'none'"],
     },
   });
-  router.get("/action", pagePolicy, (request, response) => {
+  router.get(["/action", "/action.html"], pagePolicy, (request, response) => {
     const { mode, oobCode } = request.query;
     const { firebaseProjectId, firebaseWebApiKey } = environment;
     if (typeof mode === "string" && ["recoverEmail", "revertSecondFactorAddition", "signIn"].includes(mode)
@@ -93,7 +110,7 @@ export function createEmailActionRouter() {
       response.redirect(303, url.href);
       return;
     }
-    response.sendFile("action.html", { root: assets });
+    response.type("html").send(page);
   });
 
   router.post("/confirm", json({ limit: "4kb" }), async (request, response) => {

@@ -11,6 +11,8 @@ extension AuthenticationClient {
 @MainActor
 private final class UITestAuthenticationState {
     private var account: AuthenticatedAccount?
+    private var replacement: String?
+    private var checks = 0
     private var observer: AuthenticationClient.AccountObserver?
 
     init(account: AuthenticatedAccount?) {
@@ -36,7 +38,7 @@ private final class UITestAuthenticationState {
                 updateAccount(
                     AuthenticatedAccount(
                         id: "ui-test-apple-account",
-                        email: "climber@icloud.com"
+                        email: "climber@icloud.com", provider: .apple
                     )
                 )
             },
@@ -44,15 +46,34 @@ private final class UITestAuthenticationState {
                 updateAccount(
                     AuthenticatedAccount(
                         id: "ui-test-google-account",
-                        email: "climber@gmail.com"
+                        email: "climber@gmail.com", provider: .google
                     )
                 )
             },
             createAccount: { [self] email, _ in
-                updateAccount(
-                    AuthenticatedAccount(id: "ui-test-account", email: email)
-                )
+                let created = AuthenticatedAccount(id: "ui-test-account", email: email, emailVerified: false)
+                updateAccount(created)
+                return created
             },
+            verification: EmailVerificationClient(
+                send: { [self] _, address, password in
+                    if ProcessInfo.processInfo.arguments.contains("-ui-test-reauth"), password == nil {
+                        throw VerificationFailure.recentLogin
+                    }
+                    replacement = address
+                    checks = 0
+                },
+                refresh: { [self] previous in
+                    guard ProcessInfo.processInfo.arguments.contains("-ui-test-confirm-email"),
+                          previous.requiresVerification || replacement != nil else { return previous }
+                    checks += 1
+                    guard checks >= 2 else { return previous }
+                    let result = AuthenticatedAccount(id: previous.id, email: replacement ?? previous.email)
+                    account = result
+                    replacement = nil
+                    return result
+                }
+            ),
             signOut: { [self] in
                 updateAccount(nil)
             },

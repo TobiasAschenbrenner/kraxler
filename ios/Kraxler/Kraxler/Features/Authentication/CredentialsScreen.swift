@@ -147,6 +147,7 @@ struct CredentialsScreen: View {
 
         defer { isSubmitting = false }
 
+        let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             switch mode {
             case .signIn:

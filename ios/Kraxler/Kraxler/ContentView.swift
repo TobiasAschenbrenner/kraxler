@@ -53,9 +53,33 @@ struct ContentView: View {
         let networkRevision: Int
     }
 
+    private struct EmailCheck: Equatable {
+        let id: String?
+        let pending: Bool
+        let online: Bool
+        let active: Bool
+    }
+
     var body: some View {
         let accountID = authSession.account?.id
+        let check = EmailCheck(
+            id: authSession.registration?.id ?? accountID,
+            pending: authSession.registration != nil ||
+                (authSession.confirmingChange && authSession.verification.replacement != nil),
+            online: !climbingRepository.isOffline, active: scenePhase == .active
+        )
         authenticatedContent
+            .task(id: check) {
+                guard check.id != nil, check.online, check.active else { return }
+                // Refresh on return to the app. Poll only while a confirmation is on screen.
+                await authSession.refreshIdentity()
+                var delay = 3
+                while check.pending && !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+                    await authSession.refreshIdentity()
+                    delay = min(delay + 1, 15)
+                }
+            }
             .onChange(of: accountID, initial: true) { _, id in
                 personalRoutesStore.selectAccount(id)
             }
@@ -92,6 +116,9 @@ struct ContentView: View {
                 }
             }
             .accessibilityIdentifier("authentication-loading")
+
+        case .ready where authSession.registration != nil:
+            RegistrationVerificationScreen()
 
         case .ready where authSession.isAuthenticated:
             MapScreen(

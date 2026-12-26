@@ -1,0 +1,102 @@
+import FirebaseAuth
+import Foundation
+
+extension AuthenticatedAccount {
+    init(firebaseUser user: FirebaseAuth.User) {
+        let providers = Set(user.providerData.map(\.providerID))
+        let provider: Provider
+        if providers.contains("password") {
+            provider = .password
+        } else if providers.contains("apple.com") {
+            provider = .apple
+        } else if providers.contains("google.com") {
+            provider = .google
+        } else {
+            // An incomplete provider list must never bypass verification.
+            provider = .password
+        }
+        self.init(
+            id: user.uid, email: user.email, displayName: user.displayName,
+            photoURL: user.photoURL, provider: provider, emailVerified: user.isEmailVerified
+        )
+    }
+}
+
+enum VerificationFailure: LocalizedError, Equatable {
+    case recentLogin, wrongPassword, unavailable, invalidEmail, duplicateEmail, throttled, offline, expiredSession
+
+    var errorDescription: String? {
+        switch self {
+        case .recentLogin: "Confirm your password to change your email."
+        case .wrongPassword: "Check your password and try again."
+        case .invalidEmail: "Enter a valid email address."
+        case .duplicateEmail: "That email can’t be used. Try a different address."
+        case .throttled: "Too many requests. Please try again later."
+        case .offline: "Check your connection and try again."
+        case .expiredSession: "Please sign in again."
+        case .unavailable: "Something went wrong. Please try again."
+        }
+    }
+
+    init(_ error: Error) {
+        let underlying = error as NSError
+        guard underlying.domain == AuthErrors.domain else { self = .unavailable; return }
+        switch AuthErrorCode(rawValue: underlying.code) {
+        case .requiresRecentLogin: self = .recentLogin
+        case .wrongPassword, .invalidCredential: self = .wrongPassword
+        case .invalidEmail: self = .invalidEmail
+        case .emailAlreadyInUse: self = .duplicateEmail
+        case .tooManyRequests: self = .throttled
+        case .networkError: self = .offline
+        case .invalidUserToken, .userTokenExpired, .userDisabled, .userNotFound: self = .expiredSession
+        default: self = .unavailable
+        }
+    }
+}
+
+@MainActor
+struct EmailVerificationClient {
+    let send: (_ id: String, _ replacement: String?, _ password: String?) async throws -> Void
+    let refresh: (_ previous: AuthenticatedAccount) async throws -> AuthenticatedAccount
+
+    static let firebase = forFirebase { Auth.auth().currentUser }
+
+    static func forFirebase(userForSession: @escaping () -> FirebaseAuth.User?) -> Self {
+        func currentUser(_ id: String) throws -> FirebaseAuth.User {
+            guard let user = userForSession(), user.uid == id else {
+                throw VerificationFailure.expiredSession
+            }
+            return user
+        }
+
+        return EmailVerificationClient(
+            send: { id, replacement, password in
+                let user = try currentUser(id)
+                do {
+                    if let replacement {
+                        if let password, let email = user.email {
+                            let credential = EmailAuthProvider.credential(withEmail: email, password: password)
+                            _ = try await user.reauthenticate(with: credential)
+                        }
+                        try await currentUser(id).sendEmailVerification(beforeUpdatingEmail: replacement)
+                    } else {
+                        try await user.sendEmailVerification()
+                    }
+                } catch let error as VerificationFailure { throw error }
+                catch { throw VerificationFailure(error) }
+            },
+            refresh: { previous in
+                let user = try currentUser(previous.id)
+                do {
+                    try await user.reload()
+                    let refreshed = AuthenticatedAccount(firebaseUser: user)
+                    if previous.requiresVerification != refreshed.requiresVerification || previous.email != refreshed.email {
+                        // The cached token may still carry the old email_verified claim.
+                        _ = try await user.getIDToken(forcingRefresh: true)
+                    }
+                    return refreshed
+                } catch { throw VerificationFailure(error) }
+            }
+        )
+    }
+}

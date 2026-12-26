@@ -76,6 +76,11 @@ struct AuthenticationScreen: View {
                     }
                     .accessibilityIdentifier("authentication-google")
 
+                    if authSession.needsSignIn {
+                        Text("Please sign in again. If you confirmed a new email, use it here.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
                     if let errorMessage {
                         Text(errorMessage)
                             .font(.subheadline)

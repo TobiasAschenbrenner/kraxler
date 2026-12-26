@@ -117,6 +117,8 @@ final class AuthenticationClientSpy {
     private var account: AuthenticatedAccount?
     private var observer: AuthenticationClient.AccountObserver?
     var tokenError: Error?
+    var onSend: (String, String?, String?) async throws -> Void = { _, _, _ in }
+    var onRefresh: (AuthenticatedAccount) async throws -> AuthenticatedAccount = { $0 }
     private(set) var signOutCallCount = 0
     private(set) var appleSignInCallCount = 0
     private(set) var googleSignInCallCount = 0
@@ -159,10 +161,14 @@ final class AuthenticationClientSpy {
                 )
             },
             createAccount: { [self] email, _ in
-                updateAccount(
-                    AuthenticatedAccount(id: "created-account", email: email)
-                )
+                let user = AuthenticatedAccount(id: "created-account", email: email, emailVerified: false)
+                updateAccount(user)
+                return user
             },
+            verification: EmailVerificationClient(
+                send: { [self] in try await onSend($0, $1, $2) },
+                refresh: { [self] in try await onRefresh($0) }
+            ),
             signOut: { [self] in
                 signOutCallCount += 1
                 updateAccount(nil)

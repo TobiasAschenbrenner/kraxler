@@ -25,7 +25,8 @@ struct AuthenticationClient {
     let signIn: (_ email: String, _ password: String) async throws -> Void
     let signInWithApple: (_ presentationAnchor: ASPresentationAnchor) async throws -> Void
     let signInWithGoogle: (_ presentingViewController: UIViewController) async throws -> Void
-    let createAccount: (_ email: String, _ password: String) async throws -> Void
+    let createAccount: (_ email: String, _ password: String) async throws -> AuthenticatedAccount
+    let verification: EmailVerificationClient
     let signOut: () throws -> Void
     let idToken: (_ accountID: String?) async throws -> String?
 }
@@ -37,17 +38,9 @@ extension AuthenticationClient {
         },
         observeAccount: { observer in
             let handle = Auth.auth().addStateDidChangeListener { _, user in
-                let account = user.map {
-                    AuthenticatedAccount(
-                        id: $0.uid,
-                        email: $0.email,
-                        displayName: $0.displayName,
-                        photoURL: $0.photoURL
-                    )
-                }
-
                 Task { @MainActor in
-                    observer(account)
+                    guard user?.uid == Auth.auth().currentUser?.uid else { return }
+                    observer(user.map { AuthenticatedAccount(firebaseUser: $0) })
                 }
             }
 
@@ -108,8 +101,10 @@ extension AuthenticationClient {
             try await Auth.auth().signIn(with: credential)
         },
         createAccount: { email, password in
-            try await Auth.auth().createUser(withEmail: email, password: password)
+            let result = try await Auth.auth().createUser(withEmail: email, password: password)
+            return AuthenticatedAccount(firebaseUser: result.user)
         },
+        verification: .firebase,
         signOut: {
             GIDSignIn.sharedInstance.signOut()
             try Auth.auth().signOut()

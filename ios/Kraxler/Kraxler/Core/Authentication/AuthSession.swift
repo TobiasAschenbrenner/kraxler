@@ -4,10 +4,18 @@ import Observation
 import UIKit
 
 struct AuthenticatedAccount: Equatable, Sendable {
+    enum Provider: Equatable, Sendable {
+        case password, apple, google
+    }
+
     let id: String
     let email: String?
     var displayName: String? = nil
     var photoURL: URL? = nil
+    var provider: Provider = .password
+    var emailVerified = true
+
+    var requiresVerification: Bool { provider == .password && !emailVerified }
 }
 
 enum AuthSessionError: Error {
@@ -24,18 +32,32 @@ final class AuthSession {
         case notConfigured
     }
 
-    private(set) var account: AuthenticatedAccount?
+    // Keep an unverified Firebase identity out of the map, private cache and sync queue.
+    private var identity: AuthenticatedAccount?
+    var account: AuthenticatedAccount? { identity?.requiresVerification == false ? identity : nil }
+    var registration: AuthenticatedAccount? { identity?.requiresVerification == true ? identity : nil }
+    private(set) var verification = EmailVerificationState()
+    private(set) var sendingLink = false
+    private(set) var verificationError: VerificationFailure?
+    private(set) var emailUpdated = false
+    private(set) var needsSignIn = false
+    private(set) var confirmingChange = false
+    private var generation = 0
+    private let defaults: UserDefaults?
+    private let now: () -> Date
     private(set) var configurationState: ConfigurationState = .loading
 
     private let client: AuthenticationClient
     private var stopObservingAccount: (() -> Void)?
 
-    init(client: AuthenticationClient) {
+    init(client: AuthenticationClient, defaults: UserDefaults? = nil, now: @escaping () -> Date = { Date() }) {
         self.client = client
+        self.defaults = defaults
+        self.now = now
     }
 
     convenience init() {
-        self.init(client: .firebase)
+        self.init(client: .firebase, defaults: .standard)
     }
 
     var isAuthenticated: Bool {
@@ -53,7 +75,9 @@ final class AuthSession {
         }
 
         stopObservingAccount = client.observeAccount { [weak self] account in
-            self?.account = account
+            // Firebase can revoke a session as part of applying a new address.
+            if account == nil, self?.verification.replacement != nil { self?.needsSignIn = true }
+            self?.receive(account)
             self?.configurationState = .ready
         }
     }
@@ -91,7 +115,12 @@ final class AuthSession {
             throw AccountCreationError.passwordTooShort
         }
 
-        try await client.createAccount(email, password)
+        let request = generation
+        let created = try await client.createAccount(email, password)
+        // The Firebase listener may arrive first. Never restore a signed-out identity.
+        if generation == request { receive(created) }
+        guard registration?.id == created.id else { return }
+        await sendVerification()
     }
 
     func signOut() throws {
@@ -100,6 +129,97 @@ final class AuthSession {
         }
 
         try client.signOut()
+        needsSignIn = false
+        receive(nil)
+    }
+
+    private func receive(_ user: AuthenticatedAccount?) {
+        if identity?.id != user?.id {
+            generation += 1
+            // Keep only an unexpired registration cooldown across sign-out. A
+            // pending replacement address must never persist beyond the session.
+            if let identity, !identity.requiresVerification || verification.remaining(at: now()) == 0 {
+                defaults?.removeObject(forKey: EmailVerificationState.key(identity.id))
+            }
+            verification = EmailVerificationState.restore(for: user, defaults: defaults, now: now())
+            sendingLink = false
+            verificationError = nil
+            emailUpdated = false
+            confirmingChange = false
+            if user != nil { needsSignIn = false }
+        }
+        if let user, let previous = identity, user.id == previous.id,
+           user.email != previous.email || (previous.requiresVerification && !user.requiresVerification) {
+            if user.email != previous.email && !user.requiresVerification { emailUpdated = true }
+            generation += 1
+            verification = EmailVerificationState()
+            verificationError = nil
+            sendingLink = false
+            defaults?.removeObject(forKey: EmailVerificationState.key(user.id))
+        }
+        identity = user
+    }
+
+    func showChangeScreen(_ visible: Bool) {
+        confirmingChange = visible
+    }
+
+    func clearEmailFeedback() {
+        verificationError = nil
+        emailUpdated = false
+    }
+
+    func sendVerification(to newAddress: String? = nil, password: String? = nil) async {
+        guard let user = identity, user.provider == .password, !sendingLink,
+              verification.remaining(at: now()) == 0 else { return }
+        let replacement = newAddress?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if user.requiresVerification {
+            guard replacement == nil else { return }
+        } else {
+            guard let replacement, EmailVerificationState.isNewAddress(replacement, current: user.email) else {
+                verificationError = .invalidEmail
+                return
+            }
+        }
+        let request = generation
+        sendingLink = true
+        clearEmailFeedback()
+        defer { if generation == request { sendingLink = false } }
+        do {
+            try await client.verification.send(user.id, replacement, password)
+            guard request == generation else { return }
+            verification = EmailVerificationState(replacement: replacement, sentAt: now())
+            verification.save(for: user.id, defaults: defaults)
+        } catch {
+            guard request == generation else { return }
+            handleVerificationError(error)
+        }
+    }
+
+    func refreshIdentity() async {
+        guard let user = identity, !sendingLink else { return }
+        let request = generation
+        do {
+            let refreshed = try await client.verification.refresh(user)
+            guard !Task.isCancelled, generation == request, refreshed.id == user.id else { return }
+            receive(refreshed)
+        } catch {
+            // A network failure must not lock a verified user out of offline areas.
+            guard !Task.isCancelled, generation == request,
+                  error as? VerificationFailure == .expiredSession else { return }
+            handleVerificationError(error)
+        }
+    }
+
+    private func handleVerificationError(_ error: Error) {
+        let failure = error as? VerificationFailure ?? .unavailable
+        if failure == .expiredSession {
+            needsSignIn = true
+            try? client.signOut()
+            receive(nil)
+        } else {
+            verificationError = failure
+        }
     }
 
     func idTokenIfAvailable() async throws -> String? {
@@ -107,7 +227,9 @@ final class AuthSession {
             return nil
         }
 
-        return try await client.idToken(account?.id)
+        guard let id = account?.id else { return nil }
+        let token = try await client.idToken(id)
+        return account?.id == id ? token : nil
     }
 }
 

@@ -140,6 +140,7 @@ struct MapSearchSheet: View {
                         .foregroundStyle(.secondary)
                         .listRowBackground(sections.tint)
                         .accessibilityIdentifier("offline-search-indicator")
+                        .id("offline-search-indicator")
                 }
 
                 if !results.areas.isEmpty {
@@ -156,6 +157,7 @@ struct MapSearchSheet: View {
                         }
                     }
                     .listRowBackground(sections.result)
+                    .id("area-results")
                 }
 
                 if !results.routes.isEmpty {
@@ -173,9 +175,11 @@ struct MapSearchSheet: View {
                         }
                     }
                     .listRowBackground(sections.result)
+                    .id("route-results")
                 }
             }
-            .cardScrolling()
+            .cardScrolling(firstRow: source == .offline ? "offline-search-indicator"
+                : results.areas.isEmpty ? "route-results" : "area-results")
             .listStyle(.insetGrouped)
             .listSectionSpacing(.compact)
             .scrollDismissesKeyboard(.interactively)

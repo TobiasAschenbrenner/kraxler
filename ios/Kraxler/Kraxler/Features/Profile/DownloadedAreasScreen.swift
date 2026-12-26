@@ -91,7 +91,7 @@ struct DownloadedAreasScreen: View {
                         }
                     }
                 }
-                .cardScrolling()
+                .cardScrolling(firstRow: downloads.first?.id)
                 .listStyle(.plain)
                 .contentMargins(.top, 0, for: .scrollContent)
                 .scrollContentBackground(.hidden)

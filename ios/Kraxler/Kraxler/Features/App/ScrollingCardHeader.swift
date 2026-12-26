@@ -13,6 +13,7 @@ private struct ScrollingCardHeader<Header: View>: ViewModifier {
     let compact: Bool?
     @State private var expandedHeight: CGFloat?
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.isMapCardExpanded) private var expanded
     @State private var contentUnderBar = false
 
     func body(content: Content) -> some View {
@@ -28,7 +29,7 @@ private struct ScrollingCardHeader<Header: View>: ViewModifier {
                     .background {
                         // Allow drags in gaps without enlarging the close button.
                         Color.clear.contentShape(Rectangle()).accessibilityHidden(true)
-                        if contentUnderBar {
+                        if expanded && contentUnderBar {
                             Rectangle()
                                 .fill(.ultraThinMaterial)
                                 .opacity(0.9)

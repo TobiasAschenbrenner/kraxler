@@ -144,12 +144,38 @@ extension EnvironmentValues {
 
 private struct CardScrolling: ViewModifier {
     @Environment(\.isMapCardExpanded) private var expanded
+    let firstRow: String?
+    @State private var position = ScrollPosition(edge: .top)
 
     func body(content: Content) -> some View {
-        content.scrollDisabled(!expanded)
+        // Lists and forms are backed by collection views. They need a row
+        // target, while a regular scroll view supports an absolute edge.
+        ScrollViewReader { reader in
+            content
+                .scrollPosition($position)
+                .scrollDisabled(!expanded)
+                // A parent may be offscreen when a detail card collapses.
+                // Recheck its current height when navigating back to it.
+                .onChange(of: expanded, initial: true) { _, isFull in
+                    guard !isFull else { return }
+                    var transaction = Transaction(animation: nil)
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) {
+                        if let firstRow {
+                            // Centering the first item clamps to the start, including
+                            // any section title and its margin above the row.
+                            reader.scrollTo(firstRow, anchor: .center)
+                        } else {
+                            position.scrollTo(edge: .top)
+                        }
+                    }
+                }
+        }
     }
 }
 
 extension View {
-    func cardScrolling() -> some View { modifier(CardScrolling()) }
+    func cardScrolling(firstRow: String? = nil) -> some View {
+        modifier(CardScrolling(firstRow: firstRow))
+    }
 }

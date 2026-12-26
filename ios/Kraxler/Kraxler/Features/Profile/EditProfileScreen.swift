@@ -47,6 +47,7 @@ struct EditProfileScreen: View {
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
             .listSectionSpacing(KraxlerDesign.controlSpacing)
+            .id("edit-portrait")
 
             Section("Name") {
                 TextField("Name", text: $displayName)
@@ -67,7 +68,7 @@ struct EditProfileScreen: View {
                 Text(errorMessage).foregroundStyle(.red).font(.subheadline)
             }
         }
-        .cardScrolling()
+        .cardScrolling(firstRow: "edit-portrait")
         .listSectionSpacing(.compact)
         .contentMargins(.top, 0, for: .scrollContent)
         .scrollContentBackground(.hidden)

@@ -32,6 +32,7 @@ struct AreaDetailSheet: View {
                     AccessibilityNotification.Announcement(downloadNotice.issue.rawValue).post()
                 }
             }
+            .onChange(of: expanded) { if !expanded { compactHeader = false } }
             .onChange(of: filters) { compactHeader = false }
             .onChange(of: routeLoader.routes?.count) { compactHeader = false }
     }

@@ -155,7 +155,7 @@ struct LibraryScreen: View {
                 .listRowBackground(sections.group)
             }
         }
-        .cardScrolling()
+        .cardScrolling(firstRow: groups.first?.id)
         .listStyle(.insetGrouped)
         .listSectionSpacing(.compact)
         .contentMargins(.top, 0, for: .scrollContent)

@@ -25,7 +25,7 @@ struct AreaRouteList<Destination: View>: View {
                 }
                 .listRowBackground(sections.group)
             }
-            .cardScrolling()
+            .cardScrolling(firstRow: routes.first?.id)
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .contentMargins(.top, 0, for: .scrollContent)

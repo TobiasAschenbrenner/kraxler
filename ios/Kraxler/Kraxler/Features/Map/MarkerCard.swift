@@ -25,8 +25,10 @@ struct MarkerCard: View {
     }
 
     private func selection(areas: [ClimbingArea], routes: [MapRoute]) -> some View {
-        List {
-            ForEach(areas.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) { area in
+        let sortedAreas = areas.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        let sortedRoutes = routes.sorted { $0.route.name.localizedStandardCompare($1.route.name) == .orderedAscending }
+        return List {
+            ForEach(sortedAreas) { area in
                 Button { openArea(area) } label: {
                     Label(area.name, systemImage: "mountain.2.fill")
                         .font(.headline)
@@ -35,7 +37,7 @@ struct MarkerCard: View {
                 .accessibilityIdentifier("open-area-\(area.id)")
             }
             .listRowBackground(sections.tint)
-            ForEach(routes.sorted { $0.route.name.localizedStandardCompare($1.route.name) == .orderedAscending }) { entry in
+            ForEach(sortedRoutes) { entry in
                 NavigationLink(value: entry) {
                     RouteSummaryRow(
                         route: entry.route, personalState: personalRoutesStore.cachedState(for: entry.id)
@@ -45,7 +47,7 @@ struct MarkerCard: View {
             }
             .listRowBackground(sections.tint)
         }
-        .cardScrolling()
+        .cardScrolling(firstRow: sortedAreas.first?.id ?? sortedRoutes.first?.id)
         .listStyle(.plain)
         .scrollContentBackground(sections.tint == nil ? .automatic : .hidden)
         .task(id: climbingRepository.connectionRevision) {

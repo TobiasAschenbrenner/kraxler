@@ -123,6 +123,51 @@ final class AreaDetailPanelTests: XCTestCase {
     }
 
     @MainActor
+    func testWrappedAreaTitleSurvivesShortDragsAndRepeatedScrolling() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark", extra: ["-ui-test-wrapped-area"])
+        app.buttons["map-search-button"].tap()
+        let field = app.textFields["map-search-field"]
+        field.tap()
+        field.typeText("richard\n")
+        let result = app.buttons["search-area-cuvier"]
+        XCTAssertTrue(result.waitForExistence(timeout: 8))
+        result.tap()
+        let count = app.staticTexts["10 routes"]
+        XCTAssertTrue(count.waitForExistence(timeout: 6))
+        let grabber = app.buttons["area-detail-grabber"]
+        grabber.tap()
+        waitForStablePosition(of: grabber)
+        let list = app.collectionViews.firstMatch
+        let title = app.staticTexts["area-detail-name"]
+        let expandedHeight = title.frame.height
+        XCTAssertEqual(title.label, "Richard-Wagner-Fels")
+        let heading = app.staticTexts["area-routes-heading"]
+        let end = app.buttons["route-link-long-6"]
+        for pass in 1...2 {
+            let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.7))
+            // Stop at the reported position, then cross the full two-line header on the next pass.
+            let distance: CGFloat = pass == 1 ? 78 : 130
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
+                        withVelocity: .slow, thenHoldForDuration: 0.3)
+            if pass == 2 { XCTAssertFalse(heading.exists) }
+            capture("Wrapped title after a short drag \(pass)")
+            list.swipeUp()
+            XCTAssertTrue(heading.waitForNonExistence(timeout: 3))
+            XCTAssertLessThan(title.frame.height, expandedHeight)
+            XCTAssertFalse(count.exists)
+            XCTAssertTrue(end.isHittable)
+            capture("Wrapped title at bottom \(pass)")
+            list.swipeDown()
+            XCTAssertTrue(count.waitForExistence(timeout: 3))
+            XCTAssertEqual(title.frame.height, expandedHeight, accuracy: 1)
+            XCTAssertEqual(grabber.value as? String, "Expanded")
+        }
+        app.buttons["area-detail-close"].tap()
+        XCTAssertTrue(count.waitForNonExistence(timeout: 3))
+    }
+
+    @MainActor
     func testRouteScrollKeepsTheOriginalAreaHeader() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-long-route"])

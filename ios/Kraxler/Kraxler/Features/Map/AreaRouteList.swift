@@ -4,6 +4,7 @@ struct AreaRouteList<Destination: View>: View {
     let routes: [ClimbingRoute]
     let personalRoutesStore: PersonalRoutesStore?
     @Binding var filters: RouteFilters
+    let expandedHeaderHeight: CGFloat
     @Binding var compactHeader: Bool
     @ViewBuilder let destination: (ClimbingRoute) -> Destination
 
@@ -31,7 +32,7 @@ struct AreaRouteList<Destination: View>: View {
             .contentMargins(.top, 0, for: .scrollContent)
             .contentMargins(.bottom, AreaActionPill.bottomClearance, for: .scrollContent)
             .onScrollGeometryChange(for: HeaderPosition.self) { geometry in
-                HeaderPosition(geometry)
+                HeaderPosition(geometry, headerHeight: expandedHeaderHeight)
             } action: { _, position in
                 guard position != .between else { return }
                 let compact = position == .scrolled
@@ -56,18 +57,20 @@ struct AreaRouteList<Destination: View>: View {
         }
     }
 
-    // Leave enough travel between thresholds for the header to change size
-    // without immediately triggering the reverse change on short lists.
+    // Let the first route reach the compact bar before hiding the summary.
+    // The small gap between thresholds prevents flicker on direction changes.
     private enum HeaderPosition: Equatable {
         case top, between, scrolled
 
-        init(_ geometry: ScrollGeometry) {
+        init(_ geometry: ScrollGeometry, headerHeight: CGFloat) {
             let distance = geometry.contentOffset.y + geometry.contentInsets.top
             let travel = geometry.contentSize.height + geometry.contentInsets.top
                 + geometry.contentInsets.bottom - geometry.containerSize.height
-            if distance <= 2 {
+            let summaryHeight = headerHeight - AreaSummaryHeader.compactBarHeight
+            let threshold = max(54, min(summaryHeight - KraxlerDesign.controlSpacing, travel - 8))
+            if distance <= threshold - 8 {
                 self = .top
-            } else if distance > 54 && travel > 76 {
+            } else if distance >= threshold && travel > 76 {
                 self = .scrolled
             } else {
                 self = .between

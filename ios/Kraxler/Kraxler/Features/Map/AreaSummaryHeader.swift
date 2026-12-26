@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct AreaSummaryHeader: View {
+    private static let compactPadding: CGFloat = 12
+    static let compactBarHeight = KraxlerDesign.grabberHeight + KraxlerDesign.controlSize + compactPadding
+
     let area: ClimbingArea
     let routes: [ClimbingRoute]?
     let totalCount: Int?
@@ -28,7 +31,7 @@ struct AreaSummaryHeader: View {
                     .accessibilityIdentifier("area-detail-close")
             }
             .padding(.horizontal, KraxlerDesign.pagePadding)
-            .padding(.bottom, compact ? 12 : 14)
+            .padding(.bottom, compact ? Self.compactPadding : 14)
 
             if !compact { summary }
 

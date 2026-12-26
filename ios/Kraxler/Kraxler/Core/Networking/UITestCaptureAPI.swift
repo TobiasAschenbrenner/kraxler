@@ -67,7 +67,9 @@
 
         private let areas: [[String: Any]] = [
             [
-                "id": "cuvier", "name": "Cuvier", "type": "climbingArea",
+                "id": "cuvier", "type": "climbingArea",
+                "name": ProcessInfo.processInfo.arguments.contains("-ui-test-wrapped-area")
+                    ? "Richard-Wagner-Fels" : "Cuvier",
                 "location": ["type": "Point", "coordinates": [2.63823, 48.44704]],
             ],
             [
@@ -166,8 +168,11 @@
                 if path.hasSuffix("/routes"), path.contains("/areas/") {
                     let areaID = String(path.split(separator: "/")[3])
                     var matches = routes.filter { ($0["areaId"] as? String) == areaID }
-                    if areaID == "cuvier", ProcessInfo.processInfo.arguments.contains("-ui-test-long-area") {
-                        matches += (1...18).map { route("long-\($0)", "Traverse \($0)", "6A", 22, "slab", 4) }
+                    if areaID == "cuvier" {
+                        let arguments = ProcessInfo.processInfo.arguments
+                        let extra = arguments.contains("-ui-test-wrapped-area") ? 6
+                            : arguments.contains("-ui-test-long-area") ? 18 : 0
+                        matches += (0..<extra).map { route("long-\($0 + 1)", "Traverse \($0 + 1)", "6A", 22, "slab", 4) }
                     }
                     return matches
                 }

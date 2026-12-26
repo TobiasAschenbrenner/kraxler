@@ -1,13 +1,16 @@
 import SwiftUI
 
 extension View {
-    func scrollingCardHeader<Header: View>(@ViewBuilder _ header: () -> Header) -> some View {
-        modifier(ScrollingCardHeader(header: header()))
+    func scrollingCardHeader<Header: View>(
+        reserving height: CGFloat? = nil, @ViewBuilder _ header: () -> Header
+    ) -> some View {
+        modifier(ScrollingCardHeader(header: header(), reservedHeight: height))
     }
 }
 
 private struct ScrollingCardHeader<Header: View>: ViewModifier {
     let header: Header
+    let reservedHeight: CGFloat?
     @State private var contentUnderBar = false
 
     func body(content: Content) -> some View {
@@ -31,6 +34,7 @@ private struct ScrollingCardHeader<Header: View>: ViewModifier {
                                 .allowsHitTesting(false)
                         }
                     }
+                    .frame(height: reservedHeight, alignment: .top)
             }
             .scrollEdgeEffectHidden(for: .top)
     }

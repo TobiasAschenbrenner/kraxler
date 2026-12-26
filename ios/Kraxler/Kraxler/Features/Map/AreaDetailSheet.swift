@@ -13,6 +13,7 @@ struct AreaDetailSheet: View {
     @State private var routeLoader = AreaRouteLoader()
     @State private var showsFilters = false
     @State private var compactHeader = false
+    @State private var expandedHeaderHeight: CGFloat?
     @Environment(\.isMapCardExpanded) private var expanded
 
     var body: some View {
@@ -40,15 +41,21 @@ struct AreaDetailSheet: View {
         let matches = routeLoader.routes.map { routes in
             filters.isEmpty ? routes : routes.filter { $0.matches(filters) }
         }
+        let compact = expanded && compactHeader
         return routeContent(routes: matches ?? [])
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .scrollingCardHeader {
+            // Keep the list's top inset constant. Changing that inset while
+            // scrolling can send the list back to the expansion threshold.
+            .scrollingCardHeader(reserving: compact ? expandedHeaderHeight : nil) {
                 AreaSummaryHeader(
                     area: area, routes: matches, totalCount: filters.isEmpty ? nil : routeLoader.routes?.count,
-                    compact: expanded && compactHeader, closeCard: closeCard, onBack: onBack,
+                    compact: compact, closeCard: closeCard, onBack: onBack,
                     filters: $filters, issue: downloadNotice?.issue
                 )
                 .padding(.top, KraxlerDesign.grabberHeight)
+                .onGeometryChange(for: CGFloat?.self) { compact ? nil : $0.size.height } action: { height in
+                    if let height { expandedHeaderHeight = height }
+                }
             }
             .fadeBehindCardActions()
             .overlay(alignment: .bottomTrailing) {
@@ -105,6 +112,7 @@ struct AreaDetailSheet: View {
         case .loaded:
             AreaRouteList(
                 routes: routes, personalRoutesStore: personalRoutesStore, filters: $filters,
+                expandedHeaderHeight: expandedHeaderHeight ?? 0,
                 compactHeader: $compactHeader, destination: routeDetail
             )
             .id(filters)

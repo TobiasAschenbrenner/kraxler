@@ -99,7 +99,7 @@ struct MapSearchSheet: View {
             }
             .padding(.leading, 16)
             .padding(.trailing, query.isEmpty ? 16 : 4)
-            .frame(minHeight: KraxlerDesign.controlSize)
+            .frame(minHeight: KraxlerDesign.cardPillHeight)
             .contentShape(Capsule())
             .onTapGesture { isSearchFocused = true }
             .glassEffect(.regular.interactive(), in: .capsule)

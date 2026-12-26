@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct AreaActionPill: View {
-    static let bottomClearance: CGFloat = 88
+    static let bottomClearance = KraxlerDesign.controlSize + KraxlerDesign.sectionSpacing + 10
 
     let area: ClimbingArea
     let downloads: OfflineDownloadsStore?
@@ -13,8 +13,8 @@ struct AreaActionPill: View {
             if let downloads {
                 OfflineDownloadControl(area: area, store: downloads)
                 Divider()
-                    .frame(height: 30)
-                    .padding(.horizontal, 6)
+                    .frame(height: 22)
+                    .padding(.horizontal, 5)
             }
 
             Button(action: showFilters) {
@@ -39,9 +39,9 @@ struct AreaActionPill: View {
             .accessibilityIdentifier("route-filter-button")
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 5)
-        .padding(.vertical, 3)
+        .frame(height: KraxlerDesign.cardPillHeight)
         .glassEffect(.regular, in: .capsule)
+        .frame(height: KraxlerDesign.controlSize)
         .padding(.trailing, KraxlerDesign.pagePadding)
         .padding(.bottom, KraxlerDesign.sectionSpacing)
     }
@@ -49,8 +49,8 @@ struct AreaActionPill: View {
 
 extension View {
     func areaActionTarget() -> some View {
-        font(KraxlerDesign.controlIcon)
-            .frame(width: 56, height: 56)
+        font(.system(size: KraxlerDesign.cardIconSize, weight: .medium))
+            .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)
             .contentShape(Rectangle())
     }
 }

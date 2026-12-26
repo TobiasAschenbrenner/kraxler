@@ -35,7 +35,11 @@ enum KraxlerDesign {
     static let controlSize: CGFloat = 48
     static let controlIcon: Font = .system(size: 24, weight: .medium)
     static let controlSpacing: CGFloat = 12
-    static let pillWidth: CGFloat = 76
+    // Keep the 48 pt touch area and the map controls at their original size.
+    static let cardButtonDiameter: CGFloat = 43
+    static let cardIconSize: CGFloat = 21
+    static let cardPillHeight: CGFloat = 46
+    static let pillWidth: CGFloat = 72
     static let sectionSpacing: CGFloat = 16
     // Extra space before the first item in a custom scroll view.
     // The native lists already include a row or section inset.

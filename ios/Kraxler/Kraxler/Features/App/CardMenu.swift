@@ -4,16 +4,14 @@ import UIKit
 enum CardMenuAnchor {
     case camera, area, row
 
-    var targetSize: CGFloat {
-        self == .area ? 56 : KraxlerDesign.controlSize
-    }
+    var targetSize: CGFloat { KraxlerDesign.controlSize }
 
     var diameter: CGFloat { self == .area ? targetSize : 32 }
 
     var iconSize: CGFloat {
         switch self {
         case .camera: 10
-        case .area: 24
+        case .area: KraxlerDesign.cardIconSize
         case .row: 16
         }
     }

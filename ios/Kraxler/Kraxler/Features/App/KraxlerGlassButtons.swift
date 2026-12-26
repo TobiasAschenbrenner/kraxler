@@ -2,14 +2,17 @@ import SwiftUI
 
 struct KraxlerIconButtonStyle: ButtonStyle {
     var foregroundStyle: Color = KraxlerDesign.actionColor
+    var inCard = false
 
     func makeBody(configuration: Configuration) -> some View {
+        let diameter = inCard ? KraxlerDesign.cardButtonDiameter : KraxlerDesign.controlSize
         configuration.label
-            .font(KraxlerDesign.controlIcon)
+            .font(inCard ? .system(size: KraxlerDesign.cardIconSize, weight: .medium) : KraxlerDesign.controlIcon)
             .foregroundStyle(foregroundStyle)
+            .frame(width: diameter, height: diameter)
+            .glassEffect(.regular.interactive(), in: .circle)
             .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)
             .contentShape(Circle())
-            .glassEffect(.regular.interactive(), in: .circle)
     }
 }
 
@@ -21,9 +24,10 @@ struct KraxlerPillButtonStyle: ButtonStyle {
             .font(.body.weight(.semibold))
             .foregroundStyle(isEnabled ? KraxlerDesign.actionColor : Color.secondary)
             .padding(.horizontal, KraxlerDesign.sectionSpacing)
-            .frame(minWidth: KraxlerDesign.pillWidth, minHeight: KraxlerDesign.controlSize)
-            .contentShape(Capsule())
+            .frame(minWidth: KraxlerDesign.pillWidth, minHeight: KraxlerDesign.cardPillHeight)
             .glassEffect(.regular.interactive(isEnabled), in: .capsule)
+            .frame(minHeight: KraxlerDesign.controlSize)
+            .contentShape(Capsule())
     }
 }
 
@@ -34,7 +38,7 @@ struct CardBackButton: View {
         Button { back?() } label: {
             Image(systemName: "chevron.backward")
         }
-        .buttonStyle(KraxlerIconButtonStyle())
+        .buttonStyle(KraxlerIconButtonStyle(inCard: true))
         .accessibilityLabel("Back")
     }
 }
@@ -46,7 +50,7 @@ struct CardCloseButton: View {
         Button(action: action) {
             Image(systemName: "xmark")
         }
-        .buttonStyle(KraxlerIconButtonStyle())
+        .buttonStyle(KraxlerIconButtonStyle(inCard: true))
         .accessibilityLabel("Close")
     }
 }

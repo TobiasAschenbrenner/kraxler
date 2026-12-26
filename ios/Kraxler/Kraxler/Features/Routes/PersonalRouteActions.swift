@@ -9,8 +9,8 @@ struct PersonalRouteActions: View {
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
-            GlassEffectContainer(spacing: KraxlerDesign.controlSpacing) {
-                HStack(spacing: KraxlerDesign.controlSpacing) {
+            GlassEffectContainer(spacing: KraxlerDesign.cardContentGap) {
+                HStack(spacing: KraxlerDesign.cardContentGap) {
                     routeButton(
                         title: state.isSaved ? "Saved" : "Save",
                         symbol: state.isSaved ? "bookmark.fill" : "bookmark",
@@ -44,7 +44,9 @@ struct PersonalRouteActions: View {
             Image(systemName: symbol)
         }
         .buttonStyle(
-            KraxlerIconButtonStyle(foregroundStyle: isActive ? KraxlerDesign.actionColor : .secondary)
+            KraxlerIconButtonStyle(
+                foregroundStyle: isActive ? KraxlerDesign.actionColor : .secondary, inCard: true
+            )
         )
         .accessibilityLabel(title)
         .accessibilityValue(isActive ? "Selected" : "Not selected")

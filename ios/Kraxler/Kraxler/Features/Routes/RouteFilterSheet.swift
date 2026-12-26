@@ -82,7 +82,7 @@ struct RouteFilterSheet: View {
         } label: {
             Text(canClear ? "Clear filters" : result.title)
                 .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 56)
+                .frame(maxWidth: .infinity, minHeight: KraxlerDesign.cardPillHeight)
                 .contentShape(Capsule())
         }
         .buttonStyle(FilterActionStyle())

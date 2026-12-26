@@ -34,12 +34,16 @@ struct EditProfileScreen: View {
     }
 
     @State private var choosingPhoto = false
+    @State private var showingPhotoMenu = false
     @FocusState private var editingName: Bool
     @Environment(\.mapCardActions) private var cardActions
 
     var body: some View {
         Form {
-            ProfilePortrait(data: avatarData, photoURL: usesDefaultAvatar ? nil : avatarURL ?? account?.photoURL) {
+            ProfilePortrait(
+                data: avatarData, photoURL: usesDefaultAvatar ? nil : avatarURL ?? account?.photoURL,
+                showingPhotoMenu: showingPhotoMenu
+            ) {
                 photoMenu
             }
             .listRowInsets(EdgeInsets())
@@ -85,7 +89,7 @@ struct EditProfileScreen: View {
     private var photoMenu: some View {
         CardMenu(
             anchor: .camera, name: "Change photo", identifier: "profile-change-photo",
-            actions: photoActions, symbol: "camera"
+            actions: photoActions, symbol: "camera", isPresented: $showingPhotoMenu
         )
         .disabled(isSaving || isLoadingPhoto)
     }

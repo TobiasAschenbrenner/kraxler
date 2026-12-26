@@ -20,7 +20,7 @@
 
     nonisolated private final class CaptureURLProtocol: URLProtocol, @unchecked Sendable {
         private static let fixtures = CaptureFixtures()
-        private static let topoImage = Data(
+        fileprivate static let topoImage = Data(
             base64Encoded:
                 "iVBORw0KGgoAAAANSUhEUgAAAFAAAAA8CAIAAAB+RarbAAAA5ElEQVR4nO3YwQ2DQAxEUYpIsdSwpaS1NJFDpCgCbBDKjGPyV3scrf0uCM00B2cE52D+dn+8ruj90/kJMOCzA3IzYMDtwLkZsAssHfwG+2FRXgtOzIABNwWPj08XYMDXAG+ay8Cewes/EDUsygOWLbQwAwbcHbwwAwYsApsHl7eZgAF/faHaNhMwYMVChfXt/4GlsChf2FfXgBMzYMBNwaOozQQMWAfeNMvBHliU99e3gL3gtRkw4O7g2dtmAr482AlL8rY2EzBgD3jXDBhwO3BuBnwWXAKL8oa++rfAiRkw4GP5J3pWcNGS+ivzAAAAAElFTkSuQmCC"
         )!
@@ -59,7 +59,9 @@
         private let lock = NSLock()
         private var climbLog = UITestClimbLog()
         private var profile: [String: Any] = [
-            "displayName": "Tobias Aschenbrenner", "avatarBase64": NSNull(),
+            "displayName": "Tobias Aschenbrenner",
+            "avatarBase64": ProcessInfo.processInfo.arguments.contains("-ui-test-profile-photo")
+                ? CaptureURLProtocol.topoImage.base64EncodedString() as Any : NSNull(),
             "usesDefaultAvatar": false,
         ]
 

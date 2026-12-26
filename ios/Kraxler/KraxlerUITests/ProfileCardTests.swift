@@ -5,7 +5,8 @@ final class ProfileCardTests: XCTestCase {
     func testPortraitControlsKeepTheirTapAreaAndOpenThePhotoMenu() {
         continueAfterFailure = false
         for appearance in ["light", "dark"] {
-            let app = launchApp(appearance: appearance)
+            let hasPhoto = appearance == "dark"
+            let app = launchApp(appearance: appearance, extra: hasPhoto ? ["-ui-test-profile-photo"] : [])
             app.buttons["map-profile-button"].tap()
             let pencil = app.buttons["profile-edit"]
             let camera = app.buttons["profile-change-photo"]
@@ -24,20 +25,23 @@ final class ProfileCardTests: XCTestCase {
                 assertCardButton(camera)
                 XCTAssertEqual(camera.frame.midX, pencilCenter, accuracy: 1)
                 capturePortrait(appearance + "-" + height + "-camera")
+                let originalFrame = camera.frame
+                let choose = app.buttons["Choose photo"]
+                camera.tap()
+                XCTAssertTrue(choose.waitForExistence(timeout: 5))
+                let remove = app.buttons["Remove photo"]
+                XCTAssertEqual(remove.exists, hasPhoto)
+                capturePortrait(appearance + "-" + height + "-camera-menu")
+                // The preview ends above the top of the original tap target.
+                // Leave room for the glass inset around the first action.
+                XCTAssertGreaterThanOrEqual(choose.frame.minY, originalFrame.minY + 12)
+                XCTAssertEqual(choose.frame.midX, originalFrame.midX, accuracy: 1)
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.40)).tap()
+                XCTAssertTrue(choose.waitForNonExistence(timeout: 5))
+                assertCardButton(camera)
+                XCTAssertEqual(camera.frame, originalFrame)
+                capturePortrait(appearance + "-" + height + "-camera-restored")
             }
-
-            let originalFrame = camera.frame
-            camera.tap()
-            XCTAssertTrue(app.buttons["Choose photo"].waitForExistence(timeout: 5))
-            XCTAssertTrue(app.buttons["Choose photo"].frame.intersects(originalFrame))
-            capturePortrait(appearance + "-camera-menu")
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.6)).tap()
-            XCTAssertTrue(app.buttons["Choose photo"].waitForNonExistence(timeout: 5))
-            assertCardButton(camera)
-            XCTAssertEqual(camera.frame, originalFrame)
-            capturePortrait(appearance + "-camera-restored")
-            camera.tap()
-            XCTAssertTrue(app.buttons["Choose photo"].waitForExistence(timeout: 5))
             app.terminate()
         }
     }

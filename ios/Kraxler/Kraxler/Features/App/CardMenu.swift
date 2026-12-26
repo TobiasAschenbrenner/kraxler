@@ -29,6 +29,7 @@ struct CardMenu: UIViewRepresentable {
     let actions: [UIAction]
     let symbol: String
     var tint: Color = KraxlerDesign.actionColor
+    var isPresented: Binding<Bool>?
     @Environment(\.isEnabled) private var isEnabled
 
     func makeUIView(context: Context) -> CardMenuTarget {
@@ -51,6 +52,7 @@ struct CardMenu: UIViewRepresentable {
             button.configuration = config
             button.symbol = symbol
         }
+        button.isPresented = isPresented
         button.accessibilityLabel = name
         button.accessibilityValue = value
         button.accessibilityIdentifier = identifier
@@ -95,6 +97,31 @@ final class CardMenuTarget: UIView {
 
 final class CardMenuButton: UIButton {
     var symbol: String?
+    var isPresented: Binding<Bool>?
+
+    // Aim the photo menu below the camera in both card positions.
+    override func menuAttachmentPoint(for configuration: UIContextMenuConfiguration) -> CGPoint {
+        guard let target = superview as? CardMenuTarget, target.anchor == .camera else {
+            return super.menuAttachmentPoint(for: configuration)
+        }
+        return CGPoint(x: bounds.midX, y: bounds.maxY)
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction, willDisplayMenuFor configuration: UIContextMenuConfiguration,
+        animator: UIContextMenuInteractionAnimating?
+    ) {
+        super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
+        isPresented?.wrappedValue = true
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration,
+        animator: UIContextMenuInteractionAnimating?
+    ) {
+        super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
+        isPresented?.wrappedValue = false
+    }
 
     override var accessibilityFrame: CGRect {
         get {

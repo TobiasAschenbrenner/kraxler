@@ -1,9 +1,19 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Kraxler
 
 @MainActor
 struct ClimbingPreferencesTests {
+    @Test func areaSummariesUseThePreferenceIconOfTheLeadingDiscipline() {
+        typealias Discipline = ClimbingRoute.Discipline
+        #expect(Discipline.dominant(in: [.sport, .bouldering, .bouldering])?.icon == .boulder)
+        #expect(Discipline.dominant(in: [.sport, .trad, .sport])?.icon == .quickdraw)
+        #expect(Discipline.dominant(in: [.trad])?.icon == .wiredNut)
+        #expect(Discipline.dominant(in: [.sport, .trad]) == nil)
+        #expect(Discipline.dominant(in: [Discipline]()) == nil)
+    }
+
     @Test func storesAccountSpecificStylesAndResetsBoundsWhenTheScaleChanges() throws {
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))

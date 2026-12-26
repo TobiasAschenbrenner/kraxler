@@ -61,7 +61,7 @@ struct ClimbingPreferencesScreen: View {
         } label: {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
-                    Image(icon(style))
+                    Image(style.icon)
                         .resizable()
                         .scaledToFit()
                         .frame(width: 26, height: 26)
@@ -88,14 +88,6 @@ struct ClimbingPreferencesScreen: View {
         .accessibilityLabel(style.shortName)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("preference-\(style.rawValue)")
-    }
-
-    private func icon(_ style: Discipline) -> String {
-        switch style {
-        case .bouldering: "Boulder"
-        case .sport: "Quickdraw"
-        case .trad: "WiredNut"
-        }
     }
 
     private func gradeSection(_ style: Discipline, range: ClimbingPreferences.GradeRange) -> some View {

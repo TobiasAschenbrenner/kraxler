@@ -14,6 +14,7 @@ struct AreaSummaryHeader: View {
     @Binding var filters: RouteFilters
     let issue: DownloadIssue?
     @ScaledMetric(relativeTo: .title2) private var nestedTitleSize: CGFloat = 24
+    @ScaledMetric(relativeTo: .subheadline) private var disciplineIconSize: CGFloat = 18
 
     var body: some View {
         let travel = expanded ? scroll.distance : 0
@@ -157,17 +158,21 @@ struct AreaSummaryHeader: View {
     private var metadata: some View {
         HStack(spacing: compact ? 8 : 13) {
             if let routes {
-                metadataItem(countLabel(routes.count), systemImage: "square.stack.3d.up")
+                metadataItem(countLabel(routes.count), icon: Image(systemName: "square.stack.3d.up"))
                     .layoutPriority(1)
                 if let gradeRange = gradeRange(for: routes) {
-                    metadataItem(gradeRange, systemImage: "chart.bar")
+                    metadataItem(gradeRange, icon: Image(systemName: "chart.bar"))
                 }
-                if let discipline = dominantDiscipline(in: routes) {
-                    metadataItem(discipline, systemImage: "figure.climbing")
+                if let discipline = ClimbingRoute.Discipline.dominant(in: routes.lazy.map(\.discipline)) {
+                    let size = compact ? disciplineIconSize * 0.88 : disciplineIconSize
+                    metadataItem(
+                        "Mostly \(discipline.shortName.lowercased())",
+                        icon: Image(discipline.icon).resizable().scaledToFit().frame(width: size, height: size)
+                    )
                 }
             } else {
                 // Reserve the same Dynamic Type line while the count loads.
-                metadataItem(countLabel(0), systemImage: "square.stack.3d.up").hidden()
+                metadataItem(countLabel(0), icon: Image(systemName: "square.stack.3d.up")).hidden()
             }
         }
         .font(compact ? KraxlerDesign.cardSubtitle : .subheadline.weight(.medium))
@@ -187,9 +192,9 @@ struct AreaSummaryHeader: View {
         return count == 1 ? "1 route" : "\(count) routes"
     }
 
-    private func metadataItem(_ title: String, systemImage: String) -> some View {
+    private func metadataItem(_ title: String, icon: some View) -> some View {
         HStack(spacing: compact ? 3 : 5) {
-            Image(systemName: systemImage).accessibilityHidden(true)
+            icon.accessibilityHidden(true)
             Text(title)
         }
     }
@@ -202,16 +207,5 @@ struct AreaSummaryHeader: View {
 
         return easiest.grade.value == hardest.grade.value
             ? easiest.grade.value : "\(easiest.grade.value)–\(hardest.grade.value)"
-    }
-
-    private func dominantDiscipline(in routes: [ClimbingRoute]) -> String? {
-        let discipline = Dictionary(grouping: routes, by: \.discipline)
-            .max(by: { $0.value.count < $1.value.count })?.key
-        guard let discipline else { return nil }
-        return switch discipline {
-        case .sport: "Mostly sport"
-        case .trad: "Mostly trad"
-        case .bouldering: "Mostly bouldering"
-        }
     }
 }

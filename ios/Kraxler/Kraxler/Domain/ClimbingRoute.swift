@@ -90,6 +90,15 @@ nonisolated struct ClimbingRoute: Codable, Hashable, Identifiable, Sendable {
 }
 
 extension ClimbingRoute.Discipline {
+    /// A tie has no leading discipline, regardless of dictionary iteration order.
+    static func dominant(in disciplines: some Sequence<Self>) -> Self? {
+        var counts: [Self: Int] = [:]
+        for discipline in disciplines { counts[discipline, default: 0] += 1 }
+        guard let highest = counts.values.max() else { return nil }
+        let leaders = counts.filter { $0.value == highest }
+        return leaders.count == 1 ? leaders.first?.key : nil
+    }
+
     var displayName: String {
         switch self {
         case .sport:

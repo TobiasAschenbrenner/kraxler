@@ -25,7 +25,7 @@ struct KraxlerCard<Content: View>: View {
         let half = height * heightFraction
         let travel = (isExpanded ? height : half) - translation
         let progress = min(1, max(0, (travel - half) / max(1, height - half)))
-        let margin = 8 * (1 - progress)
+        let margin = KraxlerDesign.halfCardInset * (1 - progress)
         let shape = ConcentricRectangle(
             uniformTopCorners: .fixed(KraxlerDesign.cardTopRadius),
             uniformBottomCorners: CardCorners.bottom(progress: progress)
@@ -54,7 +54,7 @@ struct KraxlerCard<Content: View>: View {
                 if let actions {
                     actions
                         .transition(.identity)
-                        .padding(.bottom, max(8, bottomInset))
+                        .padding(.bottom, max(KraxlerDesign.halfCardInset, bottomInset))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 }
             }

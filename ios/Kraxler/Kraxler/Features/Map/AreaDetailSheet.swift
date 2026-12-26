@@ -56,7 +56,17 @@ struct AreaDetailSheet: View {
             .fadeBehindCardActions()
             .onAppear { isVisible = true }
             .onDisappear { isVisible = false }
-            .preference(key: AreaActionPreference.self, value: areaActions)
+            // During Back, travel with the area behind the departing screen.
+            // Once it leaves, the outer card anchors the pill through live resizes.
+            .overlay(alignment: .bottomTrailing) {
+                if isVisible && destinationVisible {
+                    areaActions
+                        .padding(.trailing, expanded ? 0 : -KraxlerDesign.halfCardInset)
+                        .transition(.identity)
+                }
+            }
+            .preference(key: AreaActionPreference.self,
+                        value: isVisible && !destinationVisible && !showsFilters ? areaActions : nil)
             .cardBackNavigation(enabled: onBack != nil, action: onBack)
             .containerBackground(.clear, for: .navigation)
             .toolbar(.hidden, for: .navigationBar)
@@ -65,16 +75,18 @@ struct AreaDetailSheet: View {
                     filters: filters, preview: filterPreview, retry: loadRoutes,
                     onBack: { showsFilters = false }
                 ) { filters = $0 }
-                .onAppear { destinationVisible = true }
+                .onAppear(perform: hideAreaActions)
                 .onDisappear { destinationVisible = false }
             }
     }
 
-    // Both screens are visible during a push or pop. Give the destination
-    // the whole transition so its controls never overlap the pinned pill.
-    private var areaActions: AreaActionPill? {
-        guard isVisible, !destinationVisible, !showsFilters else { return nil }
-        return AreaActionPill(
+    private func hideAreaActions() {
+        isVisible = false
+        destinationVisible = true
+    }
+
+    private var areaActions: AreaActionPill {
+        AreaActionPill(
             area: area, downloads: offlineDownloadsStore,
             filterCount: filters.activeTags.count, showFilters: { showsFilters = true }
         )
@@ -92,7 +104,7 @@ struct AreaDetailSheet: View {
             personalRoutesStore: personalRoutesStore
         )
         .toolbar(.hidden, for: .navigationBar)
-        .onAppear { destinationVisible = true }
+        .onAppear(perform: hideAreaActions)
         .onDisappear { destinationVisible = false }
     }
 

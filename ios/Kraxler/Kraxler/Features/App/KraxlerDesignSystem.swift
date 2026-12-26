@@ -30,6 +30,7 @@ enum KraxlerDesign {
     static let cardBackground = cardColor(.systemBackground)
     static let sectionBackground = cardColor(.secondarySystemBackground)
     static let pagePadding: CGFloat = 20
+    static let halfCardInset: CGFloat = 8
     static let cardRadius: CGFloat = 22
     static let compactRadius: CGFloat = 16
     static let controlSize: CGFloat = 48

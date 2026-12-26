@@ -150,8 +150,13 @@
 
         private func topos(for id: String) -> [[String: Any]] {
             let arguments = ProcessInfo.processInfo.arguments
-            if arguments.contains("-ui-test-gallery"), ["marie-rose", "dernier-jeu"].contains(id) {
-                let numbers = id == "marie-rose" ? ["14", "14", "14"] : ["14", "15"]
+            if arguments.contains("-ui-test-gallery") {
+                let numbers: [String] = switch id {
+                case "marie-rose": ["14", "14", "14"]
+                case "dernier-jeu": ["14", "15"]
+                case "scampi-fritti": ["16"]
+                default: []
+                }
                 return numbers.enumerated().map { index, number in
                     [
                         "id": "\(id)-\(index)",

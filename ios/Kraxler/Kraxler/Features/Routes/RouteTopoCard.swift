@@ -4,28 +4,18 @@ struct RouteTopoSection: View {
     let topos: [ClimbingRoute.Topo]
     let localImageURLs: [String: URL]
 
-    private var commonNumber: String? {
-        guard topos.count > 1, let first = topos.first,
-              topos.allSatisfy({ $0.routeNumber == first.routeNumber }) else { return nil }
-        return first.routeNumber
-    }
-
     var body: some View {
-        let number = commonNumber
-        VStack(alignment: .leading, spacing: KraxlerDesign.sectionHeadingGap) {
-            HStack {
-                CardSectionHeading(title: "Route topo")
-                if let number {
-                    Spacer()
-                    TopoNumber(number: number)
-                        .padding(.trailing, KraxlerDesign.pagePadding)
-                }
-            }
+        // Caption the gallery once at the end unless the number varies by image.
+        let last = topos.last
+        let sameNumber = topos.allSatisfy { $0.routeNumber == last?.routeNumber }
+        CardSection(title: "Route topo") {
             ForEach(topos) { topo in
-                RouteTopoCard(topo: topo, showNumber: number == nil, localImageURL: localImageURLs[topo.id])
+                RouteTopoCard(
+                    topo: topo, showNumber: !sameNumber || topo.id == last?.id,
+                    localImageURL: localImageURLs[topo.id]
+                )
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -45,7 +35,7 @@ private struct RouteTopoCard: View {
     var localImageURL: URL? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: KraxlerDesign.sectionHeadingGap) {
             Group {
                 if let localImageURL {
                     LocalTopoImage(url: localImageURL, routeNumber: topo.routeNumber)

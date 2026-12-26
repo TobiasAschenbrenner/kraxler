@@ -263,25 +263,44 @@ final class AreaDetailPanelTests: XCTestCase {
         let grabber = app.buttons["area-detail-grabber"]
         grabber.swipeUp()
         waitForStablePosition(of: grabber)
+        let filter = app.buttons["route-filter-button"]
+        XCTAssertTrue(filter.isHittable)
+        capture("Area before opening a route")
         app.buttons["route-link-marie-rose"].tap()
+        XCTAssertFalse(filter.exists)
         let save = app.buttons["route-save-button"]
         waitForStablePosition(of: save)
-        capture("Route summary and shared topo number")
+        capture("Route summary and continuous topo gallery")
         let title = app.staticTexts["route-detail-name"]
         XCTAssertEqual(save.frame.minY - title.frame.maxY, 4, accuracy: 1)
         XCTAssertEqual(save.frame.midY, app.staticTexts["route-detail-grade"].frame.midY, accuracy: 1)
         XCTAssertEqual(app.buttons["route-show-area"].frame.height, 46, accuracy: 1)
         let captions = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Route number 14"))
         XCTAssertEqual(captions.count, 1)
-        XCTAssertEqual(captions.firstMatch.frame.midY, app.staticTexts["Route topo"].frame.midY, accuracy: 2)
-        XCTAssertTrue(app.otherElements["route-topo-marie-rose-2"].exists)
+        func checkCaption(_ number: String, on topo: String) {
+            let card = app.otherElements["route-topo-" + topo]
+            let caption = card.staticTexts["Route number " + number]
+            XCTAssertTrue(caption.waitForExistence(timeout: 3))
+            XCTAssertEqual(caption.frame.maxY, card.frame.maxY, accuracy: 2)
+            XCTAssertGreaterThan(caption.frame.minY, card.frame.minY + 100)
+        }
+        checkCaption("14", on: "marie-rose-2")
+        let scroll = app.scrollViews["route-detail-screen"].firstMatch
+        for _ in 0..<3 where !captions.firstMatch.isHittable { scroll.swipeUp() }
+        XCTAssertTrue(captions.firstMatch.isHittable)
+        capture("Shared route number below the final topo")
         app.buttons["area-route-back"].tap()
         app.buttons["route-link-dernier-jeu"].tap()
         XCTAssertTrue(app.otherElements["route-topo-dernier-jeu-1"].waitForExistence(timeout: 4))
         capture("Route with separate topo numbers")
         XCTAssertEqual(captions.count, 1)
-        XCTAssertTrue(app.staticTexts["Route number 15"].exists)
-        XCTAssertGreaterThan(captions.firstMatch.frame.minY, app.staticTexts["Route topo"].frame.maxY)
+        checkCaption("14", on: "dernier-jeu-0")
+        checkCaption("15", on: "dernier-jeu-1")
+        app.buttons["area-route-back"].tap()
+        XCTAssertTrue(filter.waitForExistence(timeout: 3))
+        app.buttons["route-link-scampi-fritti"].tap()
+        checkCaption("16", on: "scampi-fritti-0")
+        capture("Route with one topo image")
     }
 
     @MainActor

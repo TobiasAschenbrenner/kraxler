@@ -53,6 +53,7 @@ struct KraxlerCard<Content: View>: View {
             .overlayPreferenceValue(AreaActionPreference.self) { actions in
                 if let actions {
                     actions
+                        .transition(.identity)
                         .padding(.bottom, max(8, bottomInset))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 }

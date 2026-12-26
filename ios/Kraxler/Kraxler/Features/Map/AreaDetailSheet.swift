@@ -11,6 +11,7 @@ struct AreaDetailSheet: View {
     var onBack: (() -> Void)?
 
     @State private var routeLoader = AreaRouteLoader()
+    @State private var destinationVisible = false
     @State private var showsFilters = false
     @State private var isVisible = false
     @State private var headerScroll = AreaHeaderScroll()
@@ -53,13 +54,9 @@ struct AreaDetailSheet: View {
                 )
             }
             .fadeBehindCardActions()
-            // NavigationStack retains the parent while a route or filters are open.
             .onAppear { isVisible = true }
             .onDisappear { isVisible = false }
-            .preference(key: AreaActionPreference.self, value: isVisible && !showsFilters ? AreaActionPill(
-                area: area, downloads: offlineDownloadsStore,
-                filterCount: filters.activeTags.count, showFilters: { showsFilters = true }
-            ) : nil)
+            .preference(key: AreaActionPreference.self, value: areaActions)
             .cardBackNavigation(enabled: onBack != nil, action: onBack)
             .containerBackground(.clear, for: .navigation)
             .toolbar(.hidden, for: .navigationBar)
@@ -68,11 +65,21 @@ struct AreaDetailSheet: View {
                     filters: filters, preview: filterPreview, retry: loadRoutes,
                     onBack: { showsFilters = false }
                 ) { filters = $0 }
+                .onAppear { destinationVisible = true }
+                .onDisappear { destinationVisible = false }
             }
     }
 
-    // Downloads also pushes this area inside Profile. Keep the route on that
-    // same view-based stack so Back can retrace the entire path.
+    // Both screens are visible during a push or pop. Give the destination
+    // the whole transition so its controls never overlap the pinned pill.
+    private var areaActions: AreaActionPill? {
+        guard isVisible, !destinationVisible, !showsFilters else { return nil }
+        return AreaActionPill(
+            area: area, downloads: offlineDownloadsStore,
+            filterCount: filters.activeTags.count, showFilters: { showsFilters = true }
+        )
+    }
+
     private func routeDetail(_ route: ClimbingRoute) -> some View {
         RouteDetailScreen(
             routeID: route.id,
@@ -85,6 +92,8 @@ struct AreaDetailSheet: View {
             personalRoutesStore: personalRoutesStore
         )
         .toolbar(.hidden, for: .navigationBar)
+        .onAppear { destinationVisible = true }
+        .onDisappear { destinationVisible = false }
     }
 
     private var downloadNotice: DownloadNotice? {

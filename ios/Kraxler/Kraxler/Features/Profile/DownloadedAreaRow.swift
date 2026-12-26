@@ -2,7 +2,6 @@ import SwiftUI
 
 struct DownloadedAreaRow: View {
     let area: ClimbingArea
-    let isLastRow: Bool
     let store: OfflineDownloadsStore
     let open: () -> Void
     let remove: () -> Void
@@ -80,16 +79,10 @@ struct DownloadedAreaRow: View {
             title: "Remove", image: UIImage(systemName: "trash"), attributes: .destructive
         ) { _ in remove() }
         return CardMenu(
-            anchor: isLastRow ? .lastRow : .row, name: "Manage \(area.name)",
-            identifier: "download-actions-\(area.id)", actions: [update, delete]
-        ) {
-            Image(systemName: "ellipsis")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .frame(width: CardMenuAnchor.row.diameter, height: CardMenuAnchor.row.diameter)
-                .glassEffect(.regular, in: .circle)
-                .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)
-        }
+            anchor: .row, name: "Manage \(area.name)",
+            identifier: "download-actions-\(area.id)", actions: [update, delete],
+            symbol: "ellipsis", tint: .secondary
+        )
     }
 
     private func actionButton(_ title: String, id: String) -> some View {

@@ -64,7 +64,7 @@ struct DownloadedAreasScreen: View {
             } else {
                 List(downloads) { area in
                     DownloadedAreaRow(
-                        area: area, isLastRow: downloads.count > 1 && area.id == downloads.last?.id,
+                        area: area,
                         store: offlineDownloadsStore,
                         open: { selectedArea = area },
                         remove: { remove(area) }

@@ -1,19 +1,24 @@
-import CoreGraphics
 import Testing
+import UIKit
 @testable import Kraxler
 
+@MainActor
 struct MenuPlacementTests {
-    @MainActor
-    @Test func eightPointsFromEitherEdgeOfThePressedControl() {
-        let bounds = CGRect(x: 0, y: 0, width: 48, height: 48)
-        func point(above: CGFloat, below: CGFloat, last: Bool = false) -> CGPoint {
-            MenuPlacement.attachment(in: bounds, diameter: CardMenuAnchor.row.diameter, below: below, above: above,
-                                     preferAbove: last, menuHeight: 112)
-        }
-        #expect(point(above: 50, below: 500) == CGPoint(x: 24, y: 48))
-        #expect(point(above: 250, below: 250) == CGPoint(x: 24, y: 48))
-        #expect(point(above: 250, below: 250, last: true) == CGPoint(x: 24, y: 0))
-        #expect(point(above: 500, below: 40) == CGPoint(x: 24, y: 0))
-        #expect(point(above: 20, below: 500, last: true) == CGPoint(x: 24, y: 48))
+    @Test(arguments: [CardMenuAnchor.row, .camera, .area])
+    func nativeMenuStartsAtCenterAndKeepsTheEntireHitArea(_ anchor: CardMenuAnchor) {
+        let target = CardMenuTarget(anchor: anchor)
+        let side = anchor.targetSize
+        target.frame = CGRect(x: 0, y: 0, width: side, height: side)
+        target.layoutIfNeeded()
+
+        let source = target.button
+        #expect(source.showsMenuAsPrimaryAction)
+        #expect(source.frame.midX == side / 2)
+        #expect(source.frame.midY == side / 2)
+        #expect(source.frame.width == (anchor == .area ? 56 : 32))
+        #expect(source.frame.width == source.frame.height)
+        #expect(side >= 48)
+        #expect(target.hitTest(CGPoint(x: 1, y: side / 2), with: nil) === source)
+        #expect(target.hitTest(CGPoint(x: side, y: side / 2), with: nil) == nil)
     }
 }

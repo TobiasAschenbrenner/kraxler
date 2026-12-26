@@ -84,10 +84,9 @@ struct EditProfileScreen: View {
 
     private var photoMenu: some View {
         CardMenu(
-            anchor: .camera, name: "Change photo", identifier: "profile-change-photo", actions: photoActions
-        ) {
-            PortraitIcon(symbol: "camera", size: 10)
-        }
+            anchor: .camera, name: "Change photo", identifier: "profile-change-photo",
+            actions: photoActions, symbol: "camera"
+        )
         .disabled(isSaving || isLoadingPhoto)
     }
 

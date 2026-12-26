@@ -2,135 +2,110 @@ import SwiftUI
 import UIKit
 
 enum CardMenuAnchor {
-    case camera, area, row, lastRow
+    case camera, area, row
 
-    // Measure from the visible circle or pill, independent of the hit area.
-    var diameter: CGFloat {
+    var targetSize: CGFloat {
+        self == .area ? 56 : KraxlerDesign.controlSize
+    }
+
+    var diameter: CGFloat { self == .area ? targetSize : 32 }
+
+    var iconSize: CGFloat {
         switch self {
-        case .camera, .row, .lastRow: 32
-        case .area: 62
+        case .camera: 10
+        case .area: 24
+        case .row: 16
         }
     }
 }
 
-enum MenuPlacement {
-    static let spacing: CGFloat = 8
-
-    static func attachment(
-        in bounds: CGRect, diameter: CGFloat, below: CGFloat, above: CGFloat,
-        preferAbove: Bool, menuHeight: CGFloat
-    ) -> CGPoint {
-        let inset = diameter / 2 + spacing
-        let needed = menuHeight + inset
-        let opensAbove = above >= needed ? (preferAbove || below < needed)
-            : below < needed && above > below
-        return CGPoint(x: bounds.midX, y: bounds.midY + (opensAbove ? -inset : inset))
-    }
-}
-
-/// The visible label is the source of the system menu transition. A transparent
-/// control over a separate glass button leaves both visible during dismissal.
-struct CardMenu<Label: View>: UIViewRepresentable {
+/// Let UIKit transition the button itself into its menu. An extra glass
+/// background or a simultaneous fade leaves a second circle on dismissal.
+struct CardMenu: UIViewRepresentable {
     let anchor: CardMenuAnchor
     let name: String
     let identifier: String
     var value: String?
     let actions: [UIAction]
-    @ViewBuilder let label: () -> Label
+    let symbol: String
+    var tint: Color = KraxlerDesign.actionColor
     @Environment(\.isEnabled) private var isEnabled
 
-    func makeUIView(context: Context) -> CardMenuButton {
-        let button = CardMenuButton(frame: .zero)
-        button.showsMenuAsPrimaryAction = true
-        button.isContextMenuInteractionEnabled = true
-        button.accessibilityTraits = .button
-        button.isAccessibilityElement = true
-        return button
+    func makeUIView(context: Context) -> CardMenuTarget {
+        CardMenuTarget(anchor: anchor)
     }
 
-    func updateUIView(_ button: CardMenuButton, context: Context) {
-        button.anchor = anchor
-        button.setLabel(UIHostingConfiguration { label() }.margins(.all, 0))
+    func updateUIView(_ target: CardMenuTarget, context: Context) {
+        let button = target.button
+        if button.symbol != symbol || target.anchor != anchor {
+            target.anchor = anchor
+            // The download cloud already shares the area action pill's glass.
+            var config: UIButton.Configuration = anchor == .area ? .plain() : .glass()
+            config.contentInsets = .zero
+            config.cornerStyle = .capsule
+            config.image = UIImage(systemName: symbol)
+            config.baseForegroundColor = UIColor(tint)
+            config.preferredSymbolConfigurationForImage = .init(
+                pointSize: anchor.iconSize, weight: anchor == .area ? .medium : .semibold
+            )
+            button.configuration = config
+            button.symbol = symbol
+        }
         button.accessibilityLabel = name
         button.accessibilityValue = value
         button.accessibilityIdentifier = identifier
         button.isEnabled = isEnabled
-        button.menu = UIMenu(children: actions)
+        if !button.isHeld {
+            button.menu = UIMenu(children: actions)
+        }
     }
 
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: CardMenuButton, context: Context) -> CGSize? {
-        let side = anchor == .area ? 56 : KraxlerDesign.controlSize
-        return CGSize(width: side, height: side)
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: CardMenuTarget, context: Context) -> CGSize? {
+        CGSize(width: anchor.targetSize, height: anchor.targetSize)
     }
 }
 
-// UIButton's primary menu covers its label on iOS 26. A direct UIControl
-// retains the system interaction and honors the custom attachment point.
-final class CardMenuButton: UIControl {
-    var anchor: CardMenuAnchor = .row
-    var menu: UIMenu?
-    private var source: (UIView & UIContentView)?
+/// Keep a 48 pt touch target around a 32 pt circle without stretching
+/// the glass that the system uses as the transition source.
+final class CardMenuTarget: UIView {
+    let button = CardMenuButton(frame: .zero)
 
-    func setLabel(_ configuration: some UIContentConfiguration) {
-        if let source {
-            source.configuration = configuration
-            return
+    var anchor: CardMenuAnchor {
+        didSet { setNeedsLayout() }
+    }
+
+    init(anchor: CardMenuAnchor) {
+        self.anchor = anchor
+        super.init(frame: .zero)
+        button.showsMenuAsPrimaryAction = true
+        button.preferredMenuElementOrder = .fixed
+        addSubview(button)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let diameter = min(anchor.diameter, bounds.width, bounds.height)
+        button.frame = CGRect(x: bounds.midX - diameter / 2, y: bounds.midY - diameter / 2,
+                              width: diameter, height: diameter)
+    }
+}
+
+final class CardMenuButton: UIButton {
+    var symbol: String?
+
+    override var accessibilityFrame: CGRect {
+        get {
+            guard let superview else { return super.accessibilityFrame }
+            return UIAccessibility.convertToScreenCoordinates(superview.bounds, in: superview)
         }
-        let view = configuration.makeContentView()
-        view.frame = bounds
-        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.isUserInteractionEnabled = false
-        view.accessibilityElementsHidden = true
-        addSubview(view)
-        source = view
+        set { super.accessibilityFrame = newValue }
     }
 
-    override func contextMenuInteraction(
-        _ interaction: UIContextMenuInteraction, willDisplayMenuFor configuration: UIContextMenuConfiguration,
-        animator: UIContextMenuInteractionAnimating?
-    ) {
-        super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
-        setSourceVisible(false, with: animator)
-    }
-
-    override func contextMenuInteraction(
-        _ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration,
-        animator: UIContextMenuInteractionAnimating?
-    ) {
-        super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
-        setSourceVisible(true, with: animator)
-    }
-
-    private func setSourceVisible(_ visible: Bool, with animator: UIContextMenuInteractionAnimating?) {
-        guard let source else { return }
-        let alpha: CGFloat = visible ? 1 : 0
-        if let animator {
-            animator.addAnimations { source.alpha = alpha }
-        } else {
-            source.alpha = alpha
-        }
-    }
-
-    override func contextMenuInteraction(
-        _ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint
-    ) -> UIContextMenuConfiguration? {
-        guard let menu else { return nil }
-        let configuration = UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in menu }
-        configuration.preferredMenuElementOrder = .fixed
-        return configuration
-    }
-
-    override func menuAttachmentPoint(for configuration: UIContextMenuConfiguration) -> CGPoint {
-        guard let window else { return super.menuAttachmentPoint(for: configuration) }
-        let visible = window.bounds.inset(by: window.safeAreaInsets)
-        let center = convert(CGPoint(x: bounds.midX, y: bounds.midY), to: window)
-        let line = max(44, UIFont.preferredFont(forTextStyle: .body).lineHeight + 20)
-        let lowRow = anchor == .lastRow && center.y > visible.midY
-        return MenuPlacement.attachment(
-            in: bounds, diameter: anchor.diameter,
-            below: visible.maxY - center.y, above: center.y - visible.minY,
-            preferAbove: anchor == .area || lowRow,
-            menuHeight: CGFloat(menu?.children.count ?? 2) * line + 24
-        )
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        guard let superview else { return super.point(inside: point, with: event) }
+        return superview.bounds.contains(convert(point, to: superview))
     }
 }

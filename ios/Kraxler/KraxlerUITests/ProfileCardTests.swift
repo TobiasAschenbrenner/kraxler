@@ -26,14 +26,15 @@ final class ProfileCardTests: XCTestCase {
                 capturePortrait(appearance + "-" + height + "-camera")
             }
 
-            let cameraCenter = camera.frame.midY
+            let originalFrame = camera.frame
             camera.tap()
             XCTAssertTrue(app.buttons["Choose photo"].waitForExistence(timeout: 5))
-            XCTAssertGreaterThan(app.buttons["Choose photo"].frame.minY, cameraCenter + 16)
+            XCTAssertTrue(app.buttons["Choose photo"].frame.intersects(originalFrame))
             capturePortrait(appearance + "-camera-menu")
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.6)).tap()
             XCTAssertTrue(app.buttons["Choose photo"].waitForNonExistence(timeout: 5))
             assertCardButton(camera)
+            XCTAssertEqual(camera.frame, originalFrame)
             capturePortrait(appearance + "-camera-restored")
             camera.tap()
             XCTAssertTrue(app.buttons["Choose photo"].waitForExistence(timeout: 5))
@@ -90,29 +91,30 @@ final class ProfileCardTests: XCTestCase {
         app.buttons["profile-grabber"].tap()
         app.buttons["profile-downloads"].tap()
 
-        var firstGap: CGFloat?
         func inspect(_ index: Int, above: Bool) {
             let trigger = app.buttons["download-actions-sample-\(index)"]
             XCTAssertTrue(trigger.waitForExistence(timeout: 5))
             waitForStablePosition(of: trigger)
-            let center = trigger.frame.midY
+            let originalFrame = trigger.frame
             trigger.tap()
             let update = app.buttons["Update"]
             let remove = app.buttons["Remove"]
             XCTAssertTrue(update.waitForExistence(timeout: 5))
             capturePortrait("Menu at row \(index)")
             XCTAssertLessThan(update.frame.midY, remove.frame.midY)
-            // The accessibility frame omits the native menu's padding.
-            // Compare the distances to the nearest actions on both sides.
-            let gap = above ? center - remove.frame.maxY : update.frame.minY - center
-            XCTAssertGreaterThan(gap, 12)
-            if let firstGap {
-                XCTAssertEqual(gap, firstGap, accuracy: 1)
+            // The native menu expands over the source, towards the available space.
+            let menu = update.frame.union(remove.frame)
+            XCTAssertTrue(app.frame.contains(menu))
+            XCTAssertTrue(menu.intersects(originalFrame))
+            if above {
+                XCTAssertLessThan(menu.midY, originalFrame.midY)
             } else {
-                firstGap = gap
+                XCTAssertGreaterThan(menu.midY, originalFrame.midY)
             }
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
             XCTAssertTrue(update.waitForNonExistence(timeout: 4))
+            XCTAssertTrue(trigger.isHittable)
+            XCTAssertEqual(trigger.frame, originalFrame)
         }
 
         inspect(1, above: false)

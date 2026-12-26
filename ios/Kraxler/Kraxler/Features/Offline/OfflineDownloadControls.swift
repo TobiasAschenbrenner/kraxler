@@ -57,12 +57,10 @@ struct OfflineDownloadControl: View {
         }
         return CardMenu(
             anchor: .area, name: "Offline options", identifier: "offline-download-menu",
-            value: ready ? "Available offline" : "Download incomplete", actions: [update, remove]
-        ) {
-            Image(systemName: ready ? "checkmark.icloud" : "exclamationmark.icloud")
-                .foregroundStyle(ready ? KraxlerDesign.actionColor : KraxlerDesign.warning)
-                .areaActionTarget()
-        }
+            value: ready ? "Available offline" : "Download incomplete", actions: [update, remove],
+            symbol: ready ? "checkmark.icloud" : "exclamationmark.icloud",
+            tint: ready ? KraxlerDesign.actionColor : KraxlerDesign.warning
+        )
     }
 }
 

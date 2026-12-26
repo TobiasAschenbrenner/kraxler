@@ -156,10 +156,13 @@ final class AreaDetailPanelTests: XCTestCase {
         XCTAssertEqual(menu.value as? String, "Available offline")
         XCTAssertFalse(app.staticTexts["Available offline"].exists)
         capture("Area downloaded")
-        let cloudCenter = menu.frame.midY
+        let cloudFrame = menu.frame
         menu.tap()
         XCTAssertTrue(app.buttons["Update download"].waitForExistence(timeout: 5))
-        XCTAssertLessThan(app.buttons["Remove download"].frame.maxY, cloudCenter - 28)
+        let actions = app.buttons["Update download"].frame.union(app.buttons["Remove download"].frame)
+        XCTAssertTrue(actions.intersects(cloudFrame))
+        XCTAssertLessThan(actions.midY, cloudFrame.midY)
+        XCTAssertTrue(app.frame.contains(actions))
         capture("Area menu")
         app.buttons["Update download"].tap()
         XCTAssertTrue(ring.waitForExistence(timeout: 4))

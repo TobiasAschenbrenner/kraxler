@@ -2,6 +2,7 @@ import { Router, json, static as serveStatic } from "express";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
+import { configuredDeliveryRouter } from "./email-delivery.js";
 import { environment } from "../config/environment.js";
 
 const assets = fileURLToPath(new URL("../../public/account/", import.meta.url));
@@ -65,6 +66,8 @@ export function createEmailActionRouter() {
     response.set("Referrer-Policy", "no-referrer");
     next();
   });
+
+  router.use(configuredDeliveryRouter());
 
   // Firebase uses one handler URL for all templates. Leave unrelated actions
   // on the trusted Firebase page, without forwarding arbitrary return URLs.

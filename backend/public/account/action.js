@@ -1,6 +1,8 @@
 "use strict";
 
-const query = new URLSearchParams(location.search);
+// New links keep their code in the fragment, even if a mail client adds a query.
+const fragment = new URLSearchParams(location.hash.slice(1));
+const query = fragment.has("oobCode") ? fragment : new URLSearchParams(location.search);
 const mode = query.get("mode");
 const oobCode = query.get("oobCode");
 history.replaceState(null, "", location.pathname);

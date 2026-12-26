@@ -1,5 +1,6 @@
 import {
   applicationDefault,
+  cert,
   getApps,
   initializeApp,
   type App,
@@ -26,7 +27,7 @@ export class InvalidAuthTokenError extends Error {
 
 let firebaseApp: App | undefined;
 
-const getFirebaseApp = (): App => {
+export const getFirebaseApp = (): App => {
   if (firebaseApp !== undefined) {
     return firebaseApp;
   }
@@ -39,10 +40,20 @@ const getFirebaseApp = (): App => {
     );
   }
 
+  const { FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY } = process.env;
+  if (!!FIREBASE_CLIENT_EMAIL !== !!FIREBASE_PRIVATE_KEY) {
+    throw new Error("Firebase service account configuration is incomplete.");
+  }
   firebaseApp =
     getApps()[0] ??
     initializeApp({
-      credential: applicationDefault(),
+      credential: FIREBASE_CLIENT_EMAIL && FIREBASE_PRIVATE_KEY
+        ? cert({
+          projectId: environment.firebaseProjectId,
+          clientEmail: FIREBASE_CLIENT_EMAIL,
+          privateKey: FIREBASE_PRIVATE_KEY.replaceAll("\\n", "\n"),
+        })
+        : applicationDefault(),
       projectId: environment.firebaseProjectId,
     });
 

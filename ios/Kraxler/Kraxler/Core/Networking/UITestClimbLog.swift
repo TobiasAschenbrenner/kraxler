@@ -9,6 +9,10 @@ nonisolated struct UITestClimbLog {
         "fight-gravity": ["isSaved": true, "isTicked": false],
     ]
 
+    mutating func seedSavedRoute(_ id: String) {
+        if statuses[id] == nil { statuses[id] = ["isSaved": true, "isTicked": false] }
+    }
+
     func entries(for routes: [[String: Any]]) -> [[String: Any]] {
         routes.compactMap { route in
             guard let id = route["id"] as? String, let flags = statuses[id],

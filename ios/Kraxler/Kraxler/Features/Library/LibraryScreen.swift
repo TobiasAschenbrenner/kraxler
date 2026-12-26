@@ -19,6 +19,10 @@ struct LibraryScreen: View {
 
     @Environment(\.cardSections) private var sections
     @Environment(AuthSession.self) private var authSession
+    @Environment(\.isMapCardExpanded) private var expanded
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hidePicker = false
+    @State private var scrollExtreme: CGFloat = 0
     @State private var selectedSection: LibrarySection = .saved
 
     var body: some View {
@@ -43,16 +47,45 @@ struct LibraryScreen: View {
     }
 
     private var libraryContent: some View {
-        routeList
-            .scrollingCardHeader {
+        let groups = groupedRoutes
+        let compact = expanded && hidePicker && !groups.isEmpty
+        return routeList(groups)
+            .scrollingCardHeader(compact: compact) {
                 CardTitleHeader(title: "Library", identifier: "library", closeCard: closeCard)
-                sectionPicker
-                if case .loaded = personalRoutesStore.loadState {
-                    LibrarySyncStatus(store: personalRoutesStore)
+                if !compact {
+                    sectionPicker
+                    if case .loaded = personalRoutesStore.loadState {
+                        LibrarySyncStatus(store: personalRoutesStore)
+                    }
                 }
             }
             .id(selectedSection)
+            .onChange(of: selectedSection) { resetPicker() }
+            .onChange(of: groups.isEmpty) { resetPicker() }
+            .onChange(of: expanded) { resetPicker() }
             .containerBackground(.clear, for: .navigation)
+    }
+
+    private func resetPicker() {
+        hidePicker = false
+        scrollExtreme = 0
+    }
+
+    // Count travel since the last change of direction, not per-frame velocity.
+    // A small reversal should reveal the picker, but finger jitter should not.
+    private func updatePicker(at offset: CGFloat) {
+        guard expanded else { return }
+        if hidePicker {
+            scrollExtreme = max(scrollExtreme, offset)
+            guard offset <= 2 || scrollExtreme - offset >= 14 else { return }
+        } else {
+            scrollExtreme = min(scrollExtreme, offset)
+            guard offset >= 48, offset - scrollExtreme >= 24 else { return }
+        }
+        scrollExtreme = offset
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) {
+            hidePicker.toggle()
+        }
     }
 
     private var sectionPicker: some View {
@@ -73,13 +106,12 @@ struct LibraryScreen: View {
     }
 
     @ViewBuilder
-    private var routeList: some View {
+    private func routeList(_ groups: [LibraryRouteGroup]) -> some View {
         switch personalRoutesStore.loadState {
         case .idle, .loading:
             RouteListPlaceholder(label: "Loading your routes…")
 
         case .loaded:
-            let groups = groupedRoutes
             if groups.isEmpty {
                 ContentUnavailableView(
                     selectedSection == .saved ? "No saved routes" : "No ticked routes",
@@ -108,7 +140,7 @@ struct LibraryScreen: View {
     private func groupedList(_ groups: [LibraryRouteGroup]) -> some View {
         List {
             ForEach(groups) { group in
-                Section {
+                Section(group.areaName) {
                     ForEach(group.routes) { entry in
                         NavigationLink(value: entry) {
                             RouteSummaryRow(
@@ -119,19 +151,23 @@ struct LibraryScreen: View {
                         }
                         .accessibilityIdentifier("library-route-\(entry.routeId)")
                     }
-                } header: {
-                    Text(group.areaName)
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                        .textCase(nil)
                 }
                 .listRowBackground(sections.group)
             }
         }
         .cardScrolling()
         .listStyle(.insetGrouped)
+        .listSectionSpacing(.compact)
         .contentMargins(.top, 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            // Exclude overscroll, especially the bounce at the end of the list.
+            let inset = geometry.contentInsets
+            let end = geometry.contentSize.height + inset.top + inset.bottom - geometry.containerSize.height
+            return max(0, min(end, geometry.contentOffset.y + inset.top))
+        } action: { _, offset in
+            updatePicker(at: offset)
+        }
     }
 
     private func routeDetail(_ entry: PersonalRoute) -> some View {
@@ -148,6 +184,7 @@ struct LibraryScreen: View {
     }
 
     private var groupedRoutes: [LibraryRouteGroup] {
+        guard case .loaded = personalRoutesStore.loadState else { return [] }
         let routes = personalRoutesStore.routes.filter { entry in
             switch selectedSection {
             case .saved: entry.isSaved

@@ -2,6 +2,59 @@ import XCTest
 
 @MainActor
 final class LibraryCardTests: XCTestCase {
+    func testPickerReturnsOnSmallReverseScrollAwayFromTop() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark", extra: ["-ui-test-long-library"])
+        app.buttons["map-library-button"].tap()
+        let picker = app.segmentedControls.firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        let grabber = app.buttons["library-grabber"]
+        waitForStablePosition(of: grabber)
+        grabber.swipeUp()
+        let title = app.staticTexts["library-title"]
+        waitForStablePosition(of: title)
+        XCTAssertEqual(grabber.value as? String, "Expanded")
+        let original = title.frame
+        let list = app.collectionViews.firstMatch
+        XCTAssertTrue(picker.buttons["Saved"].isSelected)
+        let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.7))
+        func drag(_ points: CGFloat) {
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: points)),
+                        withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        drag(-310)
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 3))
+        XCTAssertEqual(title.frame, original)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "Scrolled Library"
+        shot.lifetime = .keepAlways
+        add(shot)
+        let close = app.buttons["library-close"]
+        XCTAssertTrue(close.exists)
+        let row = app.buttons["library-route-saved-6"]
+        XCTAssertTrue(row.isHittable)
+        let before = row.frame
+        drag(38)
+        XCTAssertTrue(picker.waitForExistence(timeout: 3))
+        XCTAssertTrue(picker.buttons["Saved"].isSelected)
+        XCTAssertEqual(row.frame.minY - before.minY, 38, accuracy: 10)
+        XCTAssertEqual(title.frame, original)
+        let first = app.buttons["library-route-marie-rose"]
+        XCTAssertFalse(first.exists && first.isHittable)
+        drag(-80)
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 3))
+        list.swipeDown()
+        XCTAssertTrue(picker.waitForExistence(timeout: 3))
+        picker.buttons["Ticked"].tap()
+        XCTAssertTrue(first.isHittable)
+        picker.buttons["Saved"].tap()
+        list.swipeUp()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 3))
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["map-library-button"].isHittable)
+    }
+
     func testRemovingLastTickKeepsDetailOpenUntilBack() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark")

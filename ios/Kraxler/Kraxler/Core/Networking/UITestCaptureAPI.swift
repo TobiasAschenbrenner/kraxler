@@ -176,7 +176,17 @@
                     }
                     return matches
                 }
-                if path == "/api/v1/me/routes" { return climbLog.entries(for: routes) }
+                if path == "/api/v1/me/routes" {
+                    var library = routes
+                    if ProcessInfo.processInfo.arguments.contains("-ui-test-long-library") {
+                        for i in 1...18 {
+                            let id = "saved-\(i)"
+                            climbLog.seedSavedRoute(id)
+                            library.append(route(id, "Traverse \(i)", "6A", 22, "slab", 4))
+                        }
+                    }
+                    return climbLog.entries(for: library)
+                }
                 if path.contains("/me/routes/") {
                     return try climbLog.status(for: request)
                 }

@@ -66,7 +66,15 @@ struct DownloadedAreasScreen: View {
                         open: { selectedArea = area },
                         remove: { remove(area) }
                     )
-                    .listRowBackground(sections.tint)
+                    // A custom row tint replaces the system's swipe background. Give
+                    // the floating card the same rounded trailing edge as the full list.
+                    .listRowBackground(sections.tint.map { tint in
+                        RoundedRectangle(cornerRadius: KraxlerDesign.cardRadius)
+                            .fill(tint)
+                            // iOS hides the two adjacent separators during a swipe.
+                            .padding(.vertical, 1)
+                    })
+                    .listRowSeparatorTint(.primary.opacity(0.18))
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         if offlineDownloadsStore.operation(for: area.id) != .removing {
                             let label = offlineDownloadsStore.hasTransfer(area.id) ? "Cancel download" : "Remove download"

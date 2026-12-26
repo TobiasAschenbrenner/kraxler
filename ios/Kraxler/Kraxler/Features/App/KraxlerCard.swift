@@ -85,12 +85,15 @@ struct KraxlerCard<Content: View>: View {
                     .onChanged { translation = $0.translation.height }
                     .onEnded { value in
                         let delta = value.translation
-                        if abs(delta.width) >= max(8, abs(delta.height)) {
+                        // A short downward stroke across the slim handle
+                        // should dismiss a half card instead of toggling it up.
+                        let threshold = KraxlerDesign.grabberHeight / 3
+                        if abs(delta.width) >= max(threshold, abs(delta.height)) {
                             snap(expanded: isExpanded)
-                        } else if delta.height > 12 {
+                        } else if delta.height > threshold {
                             collapseOrDismiss()
                         } else {
-                            snap(expanded: delta.height < -12 || !isExpanded)
+                            snap(expanded: delta.height < -threshold || !isExpanded)
                         }
                     }
             )

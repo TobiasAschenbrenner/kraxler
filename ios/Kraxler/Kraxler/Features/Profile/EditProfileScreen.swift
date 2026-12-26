@@ -46,6 +46,7 @@ struct EditProfileScreen: View {
             }
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
+            .listSectionSpacing(KraxlerDesign.controlSpacing)
 
             Section("Name") {
                 TextField("Name", text: $displayName)

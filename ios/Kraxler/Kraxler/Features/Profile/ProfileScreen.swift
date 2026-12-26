@@ -58,6 +58,7 @@ struct ProfileScreen<Downloads: View>: View {
             )
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
+            .listSectionSpacing(KraxlerDesign.controlSpacing)
             if let accountID = authSession.account?.id {
                 preferencesSection(accountID: accountID)
             }
@@ -69,7 +70,7 @@ struct ProfileScreen<Downloads: View>: View {
         }
         .cardScrolling()
         .listSectionSpacing(.compact)
-        .contentMargins(.top, KraxlerDesign.controlSpacing, for: .scrollContent)
+        .contentMargins(.top, 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
     }
 

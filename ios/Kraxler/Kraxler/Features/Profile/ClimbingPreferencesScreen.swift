@@ -38,6 +38,7 @@ struct ClimbingPreferencesScreen: View {
                 if saveFailed { Text("Couldn’t save preferences.").foregroundStyle(.red) }
             }
             .padding(.horizontal, KraxlerDesign.pagePadding)
+            .padding(.top, KraxlerDesign.cardContentGap)
             .padding(.bottom)
         }
         .cardScrolling()

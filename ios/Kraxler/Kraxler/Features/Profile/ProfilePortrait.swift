@@ -11,7 +11,7 @@ struct ProfilePortrait<Control: View>: View {
             .accessibilityLabel(data == nil && photoURL == nil ? "Default profile photo" : "Profile photo")
             .accessibilityIdentifier("profile-portrait")
             .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.bottom, 8)
             .overlay(alignment: .bottomTrailing) {
                 control.buttonStyle(.plain)
             }

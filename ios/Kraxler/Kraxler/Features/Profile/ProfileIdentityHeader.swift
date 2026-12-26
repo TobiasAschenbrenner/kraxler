@@ -10,7 +10,6 @@ struct ProfileIdentityHeader: View {
     var body: some View {
         VStack(spacing: 4) {
             portrait
-                .padding(.bottom, 4)
 
             Text(profile?.displayName ?? account?.displayName ?? "Climber")
                 .font(.title2.bold())

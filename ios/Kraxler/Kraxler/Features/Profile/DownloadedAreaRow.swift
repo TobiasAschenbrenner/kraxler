@@ -83,9 +83,11 @@ struct DownloadedAreaRow: View {
             anchor: isLastRow ? .lastRow : .row, name: "Manage \(area.name)",
             identifier: "download-actions-\(area.id)", actions: [update, delete]
         ) {
-            Image(systemName: "ellipsis.circle")
-                .font(KraxlerDesign.controlIcon)
+            Image(systemName: "ellipsis")
+                .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(.secondary)
+                .frame(width: CardMenuAnchor.row.diameter, height: CardMenuAnchor.row.diameter)
+                .glassEffect(.regular, in: .circle)
                 .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)
         }
     }

@@ -31,6 +31,12 @@ final class ProfileCardTests: XCTestCase {
             XCTAssertTrue(app.buttons["Choose photo"].waitForExistence(timeout: 5))
             XCTAssertGreaterThan(app.buttons["Choose photo"].frame.minY, cameraCenter + 16)
             capturePortrait(appearance + "-camera-menu")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.6)).tap()
+            XCTAssertTrue(app.buttons["Choose photo"].waitForNonExistence(timeout: 5))
+            assertCardButton(camera)
+            capturePortrait(appearance + "-camera-restored")
+            camera.tap()
+            XCTAssertTrue(app.buttons["Choose photo"].waitForExistence(timeout: 5))
             app.terminate()
         }
     }

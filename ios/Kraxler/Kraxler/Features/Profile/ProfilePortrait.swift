@@ -12,15 +12,7 @@ struct ProfilePortrait<Control: View>: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(data == nil && photoURL == nil ? "Default profile photo" : "Profile photo")
             .overlay(alignment: .bottomTrailing) {
-                // Keep the glass independent of the menu's larger hit area.
-                ZStack {
-                    Color.clear
-                        .frame(width: 32, height: 32)
-                        .glassEffect(.regular, in: .circle)
-                        .allowsHitTesting(false)
-                    control
-                        .buttonStyle(.plain)
-                }
+                control.buttonStyle(.plain)
             }
             .accessibilityElement(children: .contain)
             .frame(maxWidth: .infinity)
@@ -35,6 +27,8 @@ struct PortraitIcon: View {
         Image(systemName: symbol)
             .font(.system(size: size, weight: .semibold))
             .foregroundStyle(KraxlerDesign.actionColor)
+            .frame(width: CardMenuAnchor.camera.diameter, height: CardMenuAnchor.camera.diameter)
+            .glassEffect(.regular, in: .circle)
             .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)
             .contentShape(Circle())
     }

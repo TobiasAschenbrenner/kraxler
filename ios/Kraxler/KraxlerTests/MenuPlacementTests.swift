@@ -10,10 +10,10 @@ struct MenuPlacementTests {
             MenuPlacement.attachment(in: bounds, diameter: CardMenuAnchor.row.diameter, below: below, above: above,
                                      preferAbove: last, menuHeight: 112)
         }
-        #expect(point(above: 50, below: 500) == CGPoint(x: 24, y: 44))
-        #expect(point(above: 250, below: 250) == CGPoint(x: 24, y: 44))
-        #expect(point(above: 250, below: 250, last: true) == CGPoint(x: 24, y: 4))
-        #expect(point(above: 500, below: 40) == CGPoint(x: 24, y: 4))
-        #expect(point(above: 20, below: 500, last: true) == CGPoint(x: 24, y: 44))
+        #expect(point(above: 50, below: 500) == CGPoint(x: 24, y: 48))
+        #expect(point(above: 250, below: 250) == CGPoint(x: 24, y: 48))
+        #expect(point(above: 250, below: 250, last: true) == CGPoint(x: 24, y: 0))
+        #expect(point(above: 500, below: 40) == CGPoint(x: 24, y: 0))
+        #expect(point(above: 20, below: 500, last: true) == CGPoint(x: 24, y: 48))
     }
 }

@@ -1,34 +1,14 @@
 import SwiftUI
 import UIKit
 
-/// Keep the glass, symbol and tap size of the SwiftUI label. UIKit owns
-/// presentation, dismissal, action ordering and the opening animation.
-struct CardMenu<Label: View>: View {
-    let anchor: CardMenuAnchor
-    let name: String
-    let identifier: String
-    var value: String?
-    let actions: [UIAction]
-    @ViewBuilder let label: () -> Label
-
-    var body: some View {
-        label()
-            .accessibilityHidden(true)
-            .overlay {
-                NativeMenu(anchor: anchor, name: name, identifier: identifier, value: value, actions: actions)
-            }
-    }
-}
-
 enum CardMenuAnchor {
     case camera, area, row, lastRow
 
     // Measure from the visible circle or pill, independent of the hit area.
     var diameter: CGFloat {
         switch self {
-        case .camera: 32
+        case .camera, .row, .lastRow: 32
         case .area: 62
-        case .row, .lastRow: 24
         }
     }
 }
@@ -48,12 +28,15 @@ enum MenuPlacement {
     }
 }
 
-private struct NativeMenu: UIViewRepresentable {
+/// The visible label is the source of the system menu transition. A transparent
+/// control over a separate glass button leaves both visible during dismissal.
+struct CardMenu<Label: View>: UIViewRepresentable {
     let anchor: CardMenuAnchor
     let name: String
     let identifier: String
-    let value: String?
+    var value: String?
     let actions: [UIAction]
+    @ViewBuilder let label: () -> Label
     @Environment(\.isEnabled) private var isEnabled
 
     func makeUIView(context: Context) -> CardMenuButton {
@@ -67,6 +50,7 @@ private struct NativeMenu: UIViewRepresentable {
 
     func updateUIView(_ button: CardMenuButton, context: Context) {
         button.anchor = anchor
+        button.setLabel(UIHostingConfiguration { label() }.margins(.all, 0))
         button.accessibilityLabel = name
         button.accessibilityValue = value
         button.accessibilityIdentifier = identifier
@@ -75,15 +59,57 @@ private struct NativeMenu: UIViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: CardMenuButton, context: Context) -> CGSize? {
-        proposal.replacingUnspecifiedDimensions()
+        let side = anchor == .area ? 56 : KraxlerDesign.controlSize
+        return CGSize(width: side, height: side)
     }
 }
 
 // UIButton's primary menu covers its label on iOS 26. A direct UIControl
 // retains the system interaction and honors the custom attachment point.
-private final class CardMenuButton: UIControl {
+final class CardMenuButton: UIControl {
     var anchor: CardMenuAnchor = .row
     var menu: UIMenu?
+    private var source: (UIView & UIContentView)?
+
+    func setLabel(_ configuration: some UIContentConfiguration) {
+        if let source {
+            source.configuration = configuration
+            return
+        }
+        let view = configuration.makeContentView()
+        view.frame = bounds
+        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.isUserInteractionEnabled = false
+        view.accessibilityElementsHidden = true
+        addSubview(view)
+        source = view
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction, willDisplayMenuFor configuration: UIContextMenuConfiguration,
+        animator: UIContextMenuInteractionAnimating?
+    ) {
+        super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
+        setSourceVisible(false, with: animator)
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration,
+        animator: UIContextMenuInteractionAnimating?
+    ) {
+        super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
+        setSourceVisible(true, with: animator)
+    }
+
+    private func setSourceVisible(_ visible: Bool, with animator: UIContextMenuInteractionAnimating?) {
+        guard let source else { return }
+        let alpha: CGFloat = visible ? 1 : 0
+        if let animator {
+            animator.addAnimations { source.alpha = alpha }
+        } else {
+            source.alpha = alpha
+        }
+    }
 
     override func contextMenuInteraction(
         _ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint

@@ -6,7 +6,7 @@ struct MapHeader: View {
     let isOffline: Bool
     let profile: UserProfile?
     let showsProfile: Bool
-    var profileOpacity: Double = 1
+    let profileOpacity: Double
     let onProfile: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
@@ -23,8 +23,10 @@ struct MapHeader: View {
 
     private var controls: some View {
         HStack(alignment: .center) {
-            if showsProfile && hand == .left { profileButton }
-            if hand == .left { Spacer() }
+            if hand == .left {
+                if showsProfile { profileButton }
+                Spacer()
+            }
             VStack(alignment: hand == .left ? .trailing : .leading, spacing: 10) {
                 HStack(spacing: 9) {
                     Text("Kraxler")
@@ -35,8 +37,10 @@ struct MapHeader: View {
                     .accessibilityIdentifier("map-scale")
             }
             .allowsHitTesting(false)
-            if hand == .right { Spacer() }
-            if showsProfile && hand == .right { profileButton }
+            if hand == .right {
+                Spacer()
+                if showsProfile { profileButton }
+            }
         }
         .padding(.top, 8)
     }
@@ -49,8 +53,13 @@ struct MapHeader: View {
                     ?? (profile == nil ? authSession.account?.photoURL : nil),
                 size: KraxlerDesign.controlSize - 6
             )
+            .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)
+            // Keep the photo outside the glass highlight as the map is revealed.
+            .background { Color.clear.glassEffect(.regular.interactive(), in: .circle) }
+            .contentShape(Circle())
         }
-        .buttonStyle(KraxlerIconButtonStyle(foregroundStyle: .primary))
+        .buttonStyle(.plain)
+        .transition(.opacity)
         .opacity(profileOpacity)
         .allowsHitTesting(profileOpacity > 0)
         .accessibilityHidden(profileOpacity == 0)

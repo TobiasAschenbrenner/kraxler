@@ -47,6 +47,8 @@ struct MapScreen: View {
                 card: card, expanded: isExpanded, drag: cardDrag,
                 height: geometry.size.height, bottomInset: geometry.safeAreaInsets.bottom
             )
+            // Restore the controls together as soon as the return drag begins.
+            let showsControls = layout.interactive || cardDrag > 0
             ZStack(alignment: .top) {
                 MapCanvas(
                     camera: camera,
@@ -67,15 +69,18 @@ struct MapScreen: View {
                     scale: camera.scale,
                     isOffline: climbingRepository.showsOfflineIndicator,
                     profile: profile.value,
-                    showsProfile: card != .profile,
+                    showsProfile: showsControls && card != .profile,
                     profileOpacity: layout.buttonOpacity,
                     onProfile: { present(.profile) }
                 )
+                // Closing reveals the header immediately. When resizing, keep
+                // the same drag-driven fade as the other map controls.
+                .transaction(value: card == nil) { transaction in
+                    if card == nil { transaction.animation = nil }
+                }
             }
             .overlay(alignment: hand.alignment) {
-                // Recreate the controls as soon as the return drag begins.
-                // A fully covered glass stack must not capture map touches.
-                if layout.interactive || cardDrag > 0 {
+                if showsControls {
                     MapActions(
                         camera: camera,
                         card: downloadedArea.map(MapCard.area) ?? card,

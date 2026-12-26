@@ -100,6 +100,45 @@ final class MapNavigationTests: XCTestCase {
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
     }
 
+    func testProfileKeepsItsFrameWhenRevealingTheMap() {
+        let app = launchApp(appearance: "dark", extra: ["-ui-test-profile-photo"])
+        let profile = app.buttons["map-profile-button"]
+        let original = profile.frame
+        assertCardButton(profile)
+
+        func checkRestored() {
+            XCTAssertTrue(profile.waitForExistence(timeout: 3))
+            XCTAssertEqual(profile.frame, original)
+            XCTAssertTrue(profile.isHittable)
+        }
+
+        for (button, card) in [("map-library-button", "library"), ("map-search-button", "map-search")] {
+            app.buttons[button].tap()
+            let grabber = app.buttons[card + "-grabber"]
+            waitForStablePosition(of: grabber)
+            grabber.swipeUp()
+            waitForStablePosition(of: grabber)
+            XCTAssertTrue(profile.waitForNonExistence(timeout: 3))
+            grabber.swipeDown()
+            waitForStablePosition(of: grabber)
+            XCTAssertEqual(grabber.value as? String, "Collapsed")
+            checkRestored()
+
+            grabber.swipeUp()
+            waitForStablePosition(of: grabber)
+            XCTAssertTrue(profile.waitForNonExistence(timeout: 3))
+            app.buttons[card + "-close"].tap()
+            XCTAssertTrue(grabber.waitForNonExistence(timeout: 4))
+            checkRestored()
+        }
+
+        profile.tap()
+        XCTAssertTrue(app.buttons["profile-close"].waitForExistence(timeout: 5))
+        XCTAssertFalse(profile.exists)
+        app.buttons["profile-close"].tap()
+        checkRestored()
+    }
+
     func testSwipeDismissesHalfCardsAndRestoresMapControls() {
         let app = launchMap()
         let controls = [("search", "map-search"), ("library", "library"), ("filter", "filters"), ("profile", "profile")]

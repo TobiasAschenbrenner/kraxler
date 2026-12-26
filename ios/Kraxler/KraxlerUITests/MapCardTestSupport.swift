@@ -11,6 +11,29 @@ extension XCTestCase {
     }
 
     @MainActor
+    @discardableResult
+    func openExpandedProfile(in app: XCUIApplication) -> XCUIElement {
+        app.buttons["map-profile-button"].tap()
+        let handle = app.buttons["profile-grabber"]
+        waitForStablePosition(of: handle)
+        handle.tap()
+        // Scrolling is disabled until the half-height card finishes expanding.
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Expanded")
+        return handle
+    }
+
+    @MainActor
+    func signOutFromProfile(in app: XCUIApplication) {
+        openExpandedProfile(in: app)
+        let signOut = app.buttons["profile-sign-out"]
+        if !signOut.exists || !signOut.isHittable { app.collectionViews.firstMatch.swipeUp() }
+        XCTAssertTrue(signOut.waitForExistence(timeout: 5))
+        XCTAssertTrue(signOut.isHittable)
+        signOut.tap()
+    }
+
+    @MainActor
     func openCuvierFromSearch(in app: XCUIApplication) -> CGFloat {
         app.buttons["map-search-button"].tap()
         let search = app.textFields["map-search-field"]

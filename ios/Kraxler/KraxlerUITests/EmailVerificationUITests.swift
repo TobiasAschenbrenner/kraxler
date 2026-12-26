@@ -33,8 +33,7 @@ final class EmailVerificationUITests: XCTestCase {
             app.buttons["authentication-" + provider.lowercased()].tap()
             XCTAssertTrue(app.buttons["map-profile-button"].waitForExistence(timeout: 8))
             XCTAssertFalse(app.staticTexts["verification-title"].exists)
-            app.buttons["map-profile-button"].tap()
-            app.buttons["profile-grabber"].tap()
+            openExpandedProfile(in: app)
             app.buttons["profile-edit"].tap()
             XCTAssertTrue(app.staticTexts["Managed by " + provider].waitForExistence(timeout: 5))
             XCTAssertFalse(app.buttons["profile-change-email"].exists)
@@ -45,8 +44,7 @@ final class EmailVerificationUITests: XCTestCase {
     func testChangeEmailWithConfirmationInsideEditProfile() {
         continueAfterFailure = false
         let app = launchApp(appearance: "light", extra: ["-ui-test-confirm-email", "-ui-test-reauth"])
-        app.buttons["map-profile-button"].tap()
-        app.buttons["profile-grabber"].tap()
+        openExpandedProfile(in: app)
         app.buttons["profile-edit"].tap()
         let row = app.buttons["profile-change-email"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))

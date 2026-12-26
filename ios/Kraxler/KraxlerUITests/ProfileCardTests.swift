@@ -63,8 +63,7 @@ final class ProfileCardTests: XCTestCase {
         app.launch()
         let profile = app.buttons["map-profile-button"]
         XCTAssertTrue(profile.waitForExistence(timeout: 10))
-        profile.tap()
-        app.buttons["profile-grabber"].tap()
+        openExpandedProfile(in: app)
         let version = app.descendants(matching: .any)["profile-version"].firstMatch
         let list = app.collectionViews.firstMatch
         let close = app.buttons["profile-close"]
@@ -95,8 +94,7 @@ final class ProfileCardTests: XCTestCase {
     func testMenuPositionsAndReturnToScrolledDownloads() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-download-menu-list"])
-        app.buttons["map-profile-button"].tap()
-        app.buttons["profile-grabber"].tap()
+        openExpandedProfile(in: app)
         app.buttons["profile-downloads"].tap()
 
         func inspect(_ index: Int, above: Bool) {
@@ -180,12 +178,7 @@ final class ProfileCardTests: XCTestCase {
         app.buttons["offline-download-button"].tap()
         XCTAssertTrue(app.buttons["offline-download-menu"].waitForExistence(timeout: 10))
         app.buttons["area-detail-close"].tap()
-        app.buttons["map-profile-button"].tap()
-        let handle = app.buttons["profile-grabber"]
-        waitForStablePosition(of: handle)
-        handle.tap()
-        waitForStablePosition(of: handle)
-        XCTAssertEqual(handle.value as? String, "Expanded")
+        let handle = openExpandedProfile(in: app)
 
         let downloads = app.buttons["profile-downloads"]
         XCTAssertTrue(downloads.waitForExistence(timeout: 5))

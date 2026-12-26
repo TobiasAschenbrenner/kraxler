@@ -12,12 +12,7 @@ final class LibraryRestorationTests: XCTestCase {
         app.launch()
         checkBothSections(in: app)
 
-        app.buttons["map-profile-button"].tap()
-        app.buttons["profile-grabber"].tap()
-        app.collectionViews.firstMatch.swipeUp()
-        let signOut = app.buttons["profile-sign-out"]
-        XCTAssertTrue(signOut.waitForExistence(timeout: 5))
-        signOut.tap()
+        signOutFromProfile(in: app)
         let signIn = app.buttons["authentication-google"]
         XCTAssertTrue(signIn.waitForExistence(timeout: 5))
         signIn.tap()

@@ -139,18 +139,22 @@ final class AreaDetailPanelTests: XCTestCase {
         let app = launchApp(appearance: "dark", extra: ["-ui-test-long-area"])
         _ = openCuvierFromSearch(in: app)
         let handle = app.buttons["area-detail-grabber"]
-        handle.swipeUp()
+        // A flick can carry into the route list on shorter screens. Start the
+        // measured drag only after expanding the card at rest.
+        waitForStablePosition(of: handle)
+        handle.tap()
         waitForStablePosition(of: handle)
         let close = app.buttons["area-detail-close"]
         let originalClose = close.frame
         let name = app.staticTexts["area-detail-name"]
         let originalTitle = name.frame
         let heading = app.staticTexts["area-routes-heading"]
+        XCTAssertTrue(heading.waitForExistence(timeout: 4))
         let list = app.collectionViews.firstMatch
         func dragUp(_ distance: CGFloat) {
             let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.6))
             start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
-                        withVelocity: .slow, thenHoldForDuration: 0.3)
+                        withVelocity: XCUIGestureVelocity(rawValue: 80), thenHoldForDuration: 0.5)
         }
         dragUp(28)
         capture("Area title lifting before the handoff")

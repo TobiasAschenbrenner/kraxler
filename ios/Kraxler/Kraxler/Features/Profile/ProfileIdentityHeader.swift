@@ -5,7 +5,7 @@ struct ProfileIdentityHeader: View {
     let profile: UserProfile?
     let account: AuthenticatedAccount?
     let loadFailed: Bool
-    let edit: () -> Void
+    let edit: (() -> Void)?
     let retry: () async -> Void
 
     var body: some View {
@@ -30,10 +30,12 @@ struct ProfileIdentityHeader: View {
 
     private var portrait: some View {
         ProfilePortrait(image: session.avatar.image) {
-            Button(action: edit) { PortraitIcon(symbol: "pencil") }
-                .accessibilityLabel("Edit profile")
-                .accessibilityIdentifier("profile-edit")
-                .disabled(profile == nil)
+            if let edit {
+                Button(action: edit) { PortraitIcon(symbol: "pencil") }
+                    .accessibilityLabel("Edit profile")
+                    .accessibilityIdentifier("profile-edit")
+                    .disabled(profile == nil)
+            }
         }
     }
 }

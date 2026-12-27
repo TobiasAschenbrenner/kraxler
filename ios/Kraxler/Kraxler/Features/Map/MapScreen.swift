@@ -240,6 +240,7 @@ struct MapScreen: View {
             )
         case .profile:
             ProfileScreen(
+                isOffline: climbingRepository.isOffline,
                 offlineDownloadsStore: offlineDownloadsStore,
                 apiClient: apiClient,
                 store: profile,

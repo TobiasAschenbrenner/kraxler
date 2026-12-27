@@ -89,9 +89,11 @@ private final class UITestAuthenticationState {
                     return result
                 }
             ),
-            prepareDeletion: { [self] user, password in
+            prepareDeletion: { [self] user in
                 guard user.id == account?.id else { throw AuthSessionError.signedOut }
-                if password == "wrong" { throw VerificationFailure.wrongPassword }
+                if ProcessInfo.processInfo.arguments.contains("-ui-test-stale-deletion") {
+                    throw VerificationFailure.recentLogin
+                }
                 return { [self] in updateAccount(nil) }
             },
             signOut: { [self] in

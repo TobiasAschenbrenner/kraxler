@@ -27,7 +27,7 @@ final class AccountDeletionUITests: XCTestCase {
         add(shot)
     }
 
-    func testCancelKeepsProfileAndDefaultPreservesDownloads() {
+    func testCancelKeepsProfileThenConfirmDeletesAndSignsOutWithoutPassword() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-offline-count", "7"])
         openConfirmation(app, captureProfile: true)
@@ -42,16 +42,27 @@ final class AccountDeletionUITests: XCTestCase {
         app.buttons["profile-delete-account"].tap()
         XCTAssertFalse(choice.isSelected)
         app.buttons["delete-confirm"].tap()
-        let password = app.secureTextFields["delete-password"]
-        XCTAssertTrue(password.waitForExistence(timeout: 4))
-        XCTAssertFalse(app.buttons["delete-confirm"].isEnabled)
-        snapshot("Confirm password", app)
-        password.tap()
-        password.typeText("wrong\n")
-        app.buttons["delete-confirm"].tap()
-        XCTAssertTrue(app.staticTexts["Incorrect password."].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["authentication-sign-in"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.secureTextFields["delete-password"].exists)
+        XCTAssertFalse(app.buttons["map-profile-button"].exists)
+    }
+
+    func testOldSessionOffersSignInWithoutDeletingOrRequestingPassword() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "light", extra: ["-ui-test-stale-deletion"])
+        openConfirmation(app)
+        let confirm = app.buttons["delete-confirm"]
+        confirm.tap()
+        XCTAssertTrue(confirm.wait(for: \.label, toEqual: "Sign in again", timeout: 4))
+        XCTAssertFalse(app.secureTextFields["delete-password"].exists)
+        XCTAssertFalse(app.buttons["authentication-sign-in"].exists)
         app.buttons["delete-cancel"].tap()
         XCTAssertTrue(app.buttons["profile-save"].waitForExistence(timeout: 4))
+        app.buttons["profile-delete-account"].tap()
+        confirm.tap()
+        XCTAssertTrue(confirm.wait(for: \.label, toEqual: "Sign in again", timeout: 4))
+        confirm.tap()
+        XCTAssertTrue(app.buttons["authentication-sign-in"].waitForExistence(timeout: 6))
     }
 
     func testOutsideTapCancelsAndSelectionStaysInPlace() {
@@ -78,8 +89,6 @@ final class AccountDeletionUITests: XCTestCase {
         reopen.tap()
         XCTAssertTrue(choice.waitForExistence(timeout: 4))
         XCTAssertFalse(choice.isSelected)
-        confirm.tap()
-        XCTAssertTrue(app.secureTextFields["delete-password"].waitForExistence(timeout: 4))
         outside.tap()
         XCTAssertTrue(confirm.waitForNonExistence(timeout: 4))
         XCTAssertTrue(app.buttons["profile-save"].waitForExistence(timeout: 4))
@@ -119,22 +128,11 @@ final class AccountDeletionUITests: XCTestCase {
         toggle.tap()
         XCTAssertTrue(toggle.isSelected)
         snapshot("Delete account light", app)
-        app.buttons["delete-confirm"].tap()
-        let password = app.secureTextFields["delete-password"]
-        XCTAssertTrue(password.waitForExistence(timeout: 4))
-        password.tap()
-        password.typeText("example passphrase\n")
         let confirm = app.buttons["delete-confirm"]
         confirm.tap()
         XCTAssertTrue(app.staticTexts["delete-error"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.secureTextFields["delete-password"].exists)
         XCTAssertFalse(app.buttons["authentication-sign-in"].exists)
-        // iOS may offer to save this test password when Edit Profile disappears.
-        let decline = app.sheets["Save Password?"].buttons["Not Now"]
-        if decline.waitForExistence(timeout: 3) {
-            XCTAssertTrue(decline.wait(for: \.isHittable, toEqual: true, timeout: 3))
-            decline.tap()
-            XCTAssertTrue(decline.waitForNonExistence(timeout: 5), app.debugDescription)
-        }
         // A pending deletion cannot be cancelled by tapping the backdrop.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.17)).tap()
         XCTAssertEqual(confirm.label, "Try again")

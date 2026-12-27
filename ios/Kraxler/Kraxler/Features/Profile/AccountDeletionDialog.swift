@@ -2,34 +2,26 @@ import SwiftUI
 
 struct AccountDeletionDialog: View {
     @Environment(AuthSession.self) private var session
-    @FocusState private var editing: Bool
-    @State private var confirmingPassword = false
-    @State private var password = ""
+    @State private var needsSignIn = false
     @State private var removeDownloads = false
     @State private var error: String?
 
-    let account: AuthenticatedAccount
     let offlineCount: Int
-    let confirm: (String, Bool) async throws -> Void
+    let confirm: (Bool) async throws -> Void
 
     private var pending: Bool { session.pendingRemoval != nil }
-    private var needsPassword: Bool { account.provider == .password }
-    private var showsPassword: Bool { needsPassword && (confirmingPassword || pending) }
-    private var missingPassword: Bool { showsPassword && password.isEmpty }
 
     var body: some View {
         ViewThatFits(in: .vertical) {
             content.fixedSize(horizontal: false, vertical: true)
             ScrollView { content }
                 .scrollBounceBehavior(.basedOnSize)
-                .scrollDismissesKeyboard(.immediately)
         }
         .background {
             RoundedRectangle(cornerRadius: 38)
                 .fill(LinearGradient(colors: [.cyan.opacity(0.10), .clear, .white.opacity(0.05)],
                                      startPoint: .topTrailing, endPoint: .bottomLeading))
                 .contentShape(.rect(cornerRadius: 38))
-                .onTapGesture { editing = false }
         }
         .kraxlerGlassSurface(cornerRadius: 38)
         .shadow(color: .black.opacity(0.18), radius: 32, y: 17)
@@ -43,23 +35,10 @@ struct AccountDeletionDialog: View {
 
     private var content: some View {
         VStack(spacing: 0) {
-            Text(pending ? "Finish deleting account" : showsPassword ? "Confirm password" : "Delete account?")
+            Text(pending ? "Finish deleting account" : "Delete account?")
                 .font(.title2.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
-            if showsPassword {
-                SecureField("Current password", text: $password)
-                    .textContentType(.password)
-                    .focused($editing)
-                    .padding(.horizontal)
-                    .frame(minHeight: KraxlerDesign.controlSize)
-                    .background(.quaternary, in: .rect(cornerRadius: KraxlerDesign.compactRadius))
-                    .dismissKeyboardOnOutsideTap(when: editing)
-                    .submitLabel(.done)
-                    .onSubmit { editing = false }
-                    .accessibilityIdentifier("delete-password")
-                    .padding(.top, KraxlerDesign.sectionSpacing)
-                    .onAppear { editing = true }
-            } else if !pending {
+            if !pending {
                 Text("This permanently deletes your profile, photo, saved routes and ticks.")
                     .foregroundStyle(.primary.opacity(0.86))
                     .padding(.top, 10)
@@ -100,34 +79,34 @@ struct AccountDeletionDialog: View {
     private var actions: some View {
         GlassEffectContainer(spacing: 0) {
             VStack(spacing: 10) {
-                Button(role: .destructive) {
-                    if needsPassword && !showsPassword {
-                        confirmingPassword = true
+                Button(role: needsSignIn ? nil : .destructive) {
+                    if needsSignIn {
+                        do { try session.signOutForDeletionRetry() }
+                        catch { self.error = "Couldn’t sign out. Try again." }
                     } else {
-                        editing = false
                         Task { await submit() }
                     }
                 } label: {
-                    Text(pending ? "Try again" : "Delete account")
+                    Text(needsSignIn ? "Sign in again" : pending ? "Try again" : "Delete account")
                         .opacity(session.deleting ? 0 : 1)
                         .overlay { if session.deleting { ProgressView().tint(.white) } }
                         .cardActionLabel()
-                        .foregroundStyle(.white)
+                        .foregroundStyle(needsSignIn ? KraxlerDesign.actionColor : Color.white)
                         .glassEffect(
-                            .regular.tint(KraxlerDesign.warning).interactive(!missingPassword),
+                            .regular.tint(needsSignIn ? nil : KraxlerDesign.warning).interactive(),
                             in: .capsule
                         )
                 }
-                .disabled(missingPassword)
-                .opacity(missingPassword ? 0.5 : 1)
                 .accessibilityIdentifier("delete-confirm")
 
-                Button(action: cancel) {
-                    Text(pending ? "Sign out" : "Cancel")
-                        .cardActionLabel()
-                        .glassEffect(.regular.interactive(), in: .capsule)
+                if !needsSignIn || !pending {
+                    Button(action: cancel) {
+                        Text(pending ? "Sign out" : "Cancel")
+                            .cardActionLabel()
+                            .glassEffect(.regular.interactive(), in: .capsule)
+                    }
+                    .accessibilityIdentifier("delete-cancel")
                 }
-                .accessibilityIdentifier("delete-cancel")
             }
             .buttonStyle(.plain)
         }
@@ -135,7 +114,6 @@ struct AccountDeletionDialog: View {
 
     private func cancel() {
         guard !session.deleting else { return }
-        editing = false
         if pending {
             do { try session.signOut() }
             catch { self.error = "Couldn’t sign out. Try again." }
@@ -147,12 +125,12 @@ struct AccountDeletionDialog: View {
     private func submit() async {
         error = nil
         do {
-            try await confirm(password, session.pendingRemoval ?? removeDownloads)
+            try await confirm(session.pendingRemoval ?? removeDownloads)
         } catch AuthenticationClientError.cancelled {
             return
-        } catch VerificationFailure.wrongPassword {
-            password = ""
-            error = "Incorrect password."
+        } catch VerificationFailure.recentLogin, VerificationFailure.expiredSession {
+            needsSignIn = true
+            error = "Please sign in again to delete your account."
         } catch APIClientError.httpStatus(409) {
             error = "A save is still in progress. Try again shortly."
         } catch VerificationFailure.offline {

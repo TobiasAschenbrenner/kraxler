@@ -118,7 +118,7 @@ final class AuthenticationClientSpy {
     var newProvider = false
     private var observer: AuthenticationClient.AccountObserver?
     var tokenError: Error?
-    var onPrepareDeletion: (AuthenticatedAccount, String) async throws -> Void = { _, _ in }
+    var onPrepareDeletion: (AuthenticatedAccount) async throws -> Void = { _ in }
     var onDelete: () async throws -> Void = {}
     var onSend: (String, String?, String?) async throws -> Void = { _, _, _ in }
     var onReset: (String) async throws -> Void = { _ in }
@@ -178,8 +178,8 @@ final class AuthenticationClientSpy {
                 requestReset: { [self] in try await onReset($0) },
                 refresh: { [self] in try await onRefresh($0) }
             ),
-            prepareDeletion: { [self] account, password in
-                try await onPrepareDeletion(account, password)
+            prepareDeletion: { [self] account in
+                try await onPrepareDeletion(account)
                 return { [self] in
                     try await onDelete()
                     updateAccount(nil)

@@ -5,35 +5,72 @@ import Testing
 
 extension KraxlerTests {
     @Test
-    func deletionRequiresMatchingIdentityAndCorrectPassword() async throws {
+    func deletionRequiresMatchingIdentityAndRecentSignIn() async throws {
         let user = AuthenticatedAccount(id: "alice", email: "alice@example.test")
         let spy = AuthenticationClientSpy(account: user)
         let session = AuthSession(client: spy.client)
         session.start()
         session.showDeletion = true
-        spy.onPrepareDeletion = { _, _ in
+        spy.onPrepareDeletion = { _ in
             session.cancelDeletionConfirmation()
             #expect(session.showDeletion)
-            throw VerificationFailure.wrongPassword
+            throw VerificationFailure.recentLogin
         }
         spy.onDelete = { Issue.record("Unexpected identity removal") }
         func attempt() async throws {
             try await session.deleteAccount(
-                user, password: "wrong", removeDownloads: true,
+                user, removeDownloads: true,
                 eraseData: { _ in Issue.record("Unexpected data removal") },
                 eraseLibrary: { _ in Issue.record("Unexpected library removal") },
                 eraseDownloads: { Issue.record("Unexpected download removal") }
             )
         }
-        await #expect(throws: VerificationFailure.wrongPassword) { try await attempt() }
+        await #expect(throws: VerificationFailure.recentLogin) { try await attempt() }
         #expect(session.pendingRemoval == nil)
         #expect(session.account == user)
         session.cancelDeletionConfirmation()
         #expect(!session.showDeletion)
-        spy.onPrepareDeletion = { _, _ in try session.signOut() }
+        spy.onPrepareDeletion = { _ in try session.signOut() }
         await #expect(throws: AuthSessionError.self) { try await attempt() }
         #expect(session.pendingRemoval == nil)
         #expect(!session.deleting)
+    }
+
+    @Test
+    func rejectedDeletionIsCancellableUnlessAlreadyPending() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let user = AuthenticatedAccount(id: "alice", email: "alice@example.test")
+        let spy = AuthenticationClientSpy(account: user)
+        spy.onDelete = { Issue.record("Unexpected identity removal") }
+        let session = AuthSession(client: spy.client, defaults: defaults)
+        session.start()
+        session.showDeletion = true
+        func attempt(_ error: APIClientError) async throws {
+            try await session.deleteAccount(
+                user, removeDownloads: true,
+                eraseData: { _ in throw error },
+                eraseLibrary: { _ in Issue.record("Unexpected local removal") },
+                eraseDownloads: { Issue.record("Unexpected download removal") }
+            )
+        }
+        await #expect(throws: VerificationFailure.recentLogin) { try await attempt(.httpStatus(401)) }
+        #expect(session.pendingRemoval == nil)
+        #expect(defaults.object(forKey: "pendingDeletion.alice") == nil)
+        session.cancelDeletionConfirmation()
+        #expect(!session.showDeletion && session.account == user)
+
+        session.showDeletion = true
+        await #expect(throws: APIClientError.invalidResponse) { try await attempt(.invalidResponse) }
+        await #expect(throws: VerificationFailure.recentLogin) { try await attempt(.httpStatus(401)) }
+        #expect(session.pendingRemoval == true)
+        session.cancelDeletionConfirmation()
+        #expect(session.showDeletion)
+        try session.signOutForDeletionRetry()
+        #expect(session.account == nil)
+        #expect(session.takeSignInSuggestion() == user.email)
+        #expect(defaults.bool(forKey: "pendingDeletion.alice"))
     }
 
     @Test
@@ -59,15 +96,15 @@ extension KraxlerTests {
         }
 
         var events: [String] = []
-        spy.onPrepareDeletion = { _, _ in events.append("reauth") }
+        spy.onPrepareDeletion = { _ in events.append("session") }
         spy.onDelete = { events.append("identity") }
         try await session.deleteAccount(
-            user, password: "test", removeDownloads: false,
+            user, removeDownloads: false,
             eraseData: { events.append($0) },
             eraseLibrary: { try library.eraseLibrary(for: $0); events.append("library") },
             eraseDownloads: { Issue.record("Downloads must be kept") }
         )
-        #expect(events == ["reauth", "alice", "library", "identity"])
+        #expect(events == ["session", "alice", "library", "identity"])
         #expect(session.account == nil)
         #expect(session.pendingRemoval == nil)
         #expect(try cache.read(for: user.id) == nil)
@@ -101,7 +138,7 @@ extension KraxlerTests {
         let first = launch()
         await #expect(throws: URLError.self) {
             try await first.deleteAccount(
-                user, password: "", removeDownloads: false,
+                user, removeDownloads: false,
                 eraseData: { _ in throw URLError(.timedOut) },
                 eraseLibrary: { _ in Issue.record("Server has not confirmed erasure") },
                 eraseDownloads: { Issue.record("Not requested") }
@@ -118,7 +155,7 @@ extension KraxlerTests {
         #expect(identityAttempts == 0)
         func finish() async throws {
             try await retry.deleteAccount(
-                user, password: "", removeDownloads: false,
+                user, removeDownloads: false,
                 eraseData: { _ in }, eraseLibrary: { _ in },
                 eraseDownloads: { Issue.record("Not requested") }
             )
@@ -147,7 +184,7 @@ extension KraxlerTests {
         session.start()
         func erase() async throws {
             try await session.deleteAccount(
-                user, password: "", removeDownloads: true,
+                user, removeDownloads: true,
                 eraseData: { _ in }, eraseLibrary: { _ in },
                 eraseDownloads: { try await downloads.removeAllForAccountDeletion() }
             )

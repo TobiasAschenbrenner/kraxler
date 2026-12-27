@@ -127,21 +127,4 @@ final class KeyboardDismissalTests: XCTestCase {
         tapAway(app, at: app.staticTexts["Your profile"])
         XCTAssertEqual(name.value as? String, "Alex")
     }
-
-    func testPasswordTapInsideDialogOnlyClosesKeyboard() {
-        continueAfterFailure = false
-        let app = launchApp(appearance: "dark")
-        openExpandedProfile(in: app)
-        app.buttons["profile-edit"].tap()
-        app.buttons["profile-delete-account"].tap()
-        app.buttons["delete-confirm"].tap()
-        let field = app.secureTextFields["delete-password"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        tapAway(app, at: app.staticTexts["Confirm password"])
-        XCTAssertTrue(field.isHittable)
-        XCTAssertFalse(app.buttons["delete-confirm"].isEnabled)
-        app.buttons["delete-cancel"].tap()
-        XCTAssertTrue(app.buttons["profile-save"].waitForExistence(timeout: 4))
-    }
 }

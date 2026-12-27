@@ -180,7 +180,7 @@ final class AuthSession {
     }
 
     func deleteAccount(
-        _ user: AuthenticatedAccount, password: String, removeDownloads: Bool,
+        _ user: AuthenticatedAccount, removeDownloads: Bool,
         eraseData: (String) async throws -> Void,
         eraseLibrary: (String) throws -> Void,
         eraseDownloads: () async throws -> Void
@@ -194,12 +194,23 @@ final class AuthSession {
 
         deleting = true
         defer { deleting = false }
-        let deleteIdentity = try await client.prepareDeletion(user, password)
+        let deleteIdentity = try await client.prepareDeletion(user)
         try checkAccount()
 
+        let wasPending = pendingRemoval != nil
         defaults?.set(removeDownloads, forKey: deletionKey(user.id))
         pendingRemoval = removeDownloads
-        try await eraseData(user.id)
+        do {
+            try await eraseData(user.id)
+        } catch let error as APIClientError where error == .httpStatus(401) || error == .authenticationRequired {
+            // The session can expire between the token check and the request.
+            // A rejected first request hasn't erased anything. Keep prior retries.
+            if !wasPending {
+                defaults?.removeObject(forKey: deletionKey(user.id))
+                if account?.id == user.id { pendingRemoval = nil }
+            }
+            throw VerificationFailure.recentLogin
+        }
         try checkAccount()
         try eraseLibrary(user.id)
         if let defaults {
@@ -215,6 +226,12 @@ final class AuthSession {
         try await deleteIdentity()
         defaults?.removeObject(forKey: deletionKey(user.id))
         if account?.id == user.id { receive(nil) }
+    }
+
+    func signOutForDeletionRetry() throws {
+        let email = account?.provider == .password ? account?.email : nil
+        try signOut()
+        signInSuggestion = email
     }
 
     func signOut() throws {

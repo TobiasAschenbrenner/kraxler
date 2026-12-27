@@ -84,11 +84,9 @@ struct ContentView: View {
                     .onTapGesture { authSession.cancelDeletionConfirmation() }
                     .accessibilityHidden(true)
                     .transition(.opacity)
-                AccountDeletionDialog(
-                    account: account, offlineCount: offlineDownloadsStore.downloadedAreaCount
-                ) { password, removeDownloads in
+                AccountDeletionDialog(offlineCount: offlineDownloadsStore.downloadedAreaCount) { removeDownloads in
                     try await authSession.deleteAccount(
-                        account, password: password, removeDownloads: removeDownloads,
+                        account, removeDownloads: removeDownloads,
                         eraseData: { try await apiClient.forAccount($0).eraseAccountData() },
                         eraseLibrary: { try personalRoutesStore.eraseLibrary(for: $0) },
                         eraseDownloads: { try await offlineDownloadsStore.removeAllForAccountDeletion() }

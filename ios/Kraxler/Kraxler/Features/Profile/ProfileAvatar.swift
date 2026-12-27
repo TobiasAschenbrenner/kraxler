@@ -1,22 +1,13 @@
 import SwiftUI
 
 struct ProfileAvatar: View {
-    var data: Data?
-    var photoURL: URL?
-    var size: CGFloat = 58
+    let image: Image?
+    let size: CGFloat
 
     var body: some View {
         Group {
-            if let data, let image = UIImage(data: data) {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-            } else if let photoURL, photoURL.scheme == "https" {
-                AsyncImage(url: photoURL) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    placeholder
-                }
+            if let image {
+                image.resizable().scaledToFill()
             } else {
                 placeholder
             }

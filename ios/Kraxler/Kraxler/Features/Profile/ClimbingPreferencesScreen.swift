@@ -3,13 +3,15 @@ import SwiftUI
 struct ClimbingPreferencesScreen: View {
     let store: ProfileStore
     let apiClient: APIClient
+    let isOffline: Bool
     @State private var draft: ClimbingPreferences
     @State private var saveFailed = false
     @Environment(\.dismiss) private var dismiss
 
-    init(store: ProfileStore, apiClient: APIClient) {
+    init(store: ProfileStore, apiClient: APIClient, isOffline: Bool) {
         self.store = store
         self.apiClient = apiClient
+        self.isOffline = isOffline
         _draft = State(initialValue: store.preferences)
     }
 
@@ -40,7 +42,9 @@ struct ClimbingPreferencesScreen: View {
     private func save() {
         do {
             try store.save(draft)
-            Task { await store.syncPreferences(using: apiClient) }
+            if !isOffline {
+                Task { await store.syncPreferences(using: apiClient) }
+            }
             dismiss()
         } catch {
             saveFailed = true

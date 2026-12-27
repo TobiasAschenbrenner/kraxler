@@ -7,6 +7,7 @@ struct AuthenticationScreen: View {
         case createAccount = "Create Account"
     }
 
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(AuthSession.self) private var authSession
     @State private var errorMessage: String?
     @State private var isSigningInWithApple = false
@@ -37,57 +38,11 @@ struct AuthenticationScreen: View {
 
                 brand
 
-                Spacer(minLength: 88)
+                deletionFeedback
+                    .frame(maxWidth: .infinity, minHeight: 88)
 
-                VStack(spacing: 12) {
-                    NavigationLink(value: Mode.createAccount) {
-                        Text("Create Account")
-                    }
-                    .buttonStyle(KraxlerPrimaryButtonStyle(prominent: true))
-                    .accessibilityIdentifier("authentication-create-account")
-
-                    NavigationLink(value: Mode.signIn) {
-                        Text("Sign In")
-                    }
-                    .buttonStyle(KraxlerPrimaryButtonStyle())
-                    .accessibilityIdentifier("authentication-sign-in")
-
-                    divider
-                        .padding(.vertical, 12)
-
-                    SocialAuthenticationButton(
-                        title: "Continue with Apple",
-                        systemImage: "apple.logo",
-                        isLoading: isSigningInWithApple,
-                        isDisabled: isSigningInWithApple || isSigningInWithGoogle
-                    ) {
-                        Task { await signInWithApple() }
-                    }
-                    .accessibilityIdentifier("authentication-apple")
-
-                    SocialAuthenticationButton(
-                        title: "Continue with Google",
-                        systemImage: "g.circle.fill",
-                        assetName: "GoogleMark",
-                        isLoading: isSigningInWithGoogle,
-                        isDisabled: isSigningInWithApple || isSigningInWithGoogle
-                    ) {
-                        Task { await signInWithGoogle() }
-                    }
-                    .accessibilityIdentifier("authentication-google")
-
-                    if authSession.needsSignIn {
-                        Text("Please sign in again. If you confirmed a new email, use it here.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    if let errorMessage {
-                        Text(errorMessage)
-                            .font(.subheadline)
-                            .foregroundStyle(KraxlerDesign.warning)
-                            .accessibilityIdentifier("authentication-social-error")
-                    }
-                }
+                signInActions
+                    .disabled(authSession.deleting)
             }
             .frame(maxWidth: 520)
             .padding(.horizontal, 28)
@@ -97,6 +52,101 @@ struct AuthenticationScreen: View {
         .scrollBounceBehavior(.basedOnSize)
         .navigationDestination(for: Mode.self) { mode in
             CredentialsScreen(mode: mode)
+        }
+    }
+
+    @ViewBuilder
+    private var deletionFeedback: some View {
+        if authSession.deleting {
+            ProgressView()
+                .accessibilityLabel("Deleting account")
+                .accessibilityIdentifier("deletion-progress")
+        } else if let notice = authSession.deletionNotice {
+            HStack(spacing: 8) {
+                Image(systemName: notice == .deleted ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                    .foregroundStyle(notice == .deleted ? KraxlerDesign.actionColor : KraxlerDesign.warning)
+                    .accessibilityHidden(true)
+                Text(notice.message)
+                    .accessibilityIdentifier(notice == .deleted ? "deletion-success" : "deletion-unconfirmed")
+            }
+            .font(.subheadline.weight(.medium))
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .kraxlerGlassSurface(cornerRadius: 22)
+            .task(id: scenePhase) {
+                guard scenePhase == .active else { return }
+                AccessibilityNotification.Announcement(notice.message).post()
+                do { try await Task.sleep(for: .seconds(4)) } catch { return }
+                withAnimation(.easeOut(duration: 0.2)) { authSession.dismissDeletionNotice() }
+            }
+            .onDisappear { authSession.dismissDeletionNotice() }
+        } else {
+            Color.clear.frame(height: 1)
+        }
+    }
+
+    private var signInActions: some View {
+        VStack(spacing: 12) {
+            NavigationLink(value: Mode.createAccount) {
+                Text("Create Account")
+            }
+            .buttonStyle(KraxlerPrimaryButtonStyle(prominent: true))
+            .accessibilityIdentifier("authentication-create-account")
+
+            NavigationLink(value: Mode.signIn) {
+                Text("Sign In")
+            }
+            .buttonStyle(KraxlerPrimaryButtonStyle())
+            .accessibilityIdentifier("authentication-sign-in")
+
+            divider
+                .padding(.vertical, 12)
+
+            SocialAuthenticationButton(
+                title: "Continue with Apple",
+                systemImage: "apple.logo",
+                isLoading: isSigningInWithApple,
+                isDisabled: isSigningInWithApple || isSigningInWithGoogle
+            ) {
+                Task { await signInWithApple() }
+            }
+            .accessibilityIdentifier("authentication-apple")
+
+            SocialAuthenticationButton(
+                title: "Continue with Google",
+                systemImage: "g.circle.fill",
+                assetName: "GoogleMark",
+                isLoading: isSigningInWithGoogle,
+                isDisabled: isSigningInWithApple || isSigningInWithGoogle
+            ) {
+                Task { await signInWithGoogle() }
+            }
+            .accessibilityIdentifier("authentication-google")
+
+            if authSession.needsSignIn {
+                Text("Please sign in again. If you confirmed a new email, use it here.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.subheadline)
+                    .foregroundStyle(KraxlerDesign.warning)
+                    .accessibilityIdentifier("authentication-social-error")
+            }
+            if authSession.disconnectHelp == .deletedNeedsAppleDisconnect {
+                Text("To disconnect Apple, go to Settings → your name → Sign in with Apple → Kraxler → Delete.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("apple-disconnect-help")
+            } else if authSession.disconnectHelp == .deletedNeedsGoogleDisconnect {
+                Link("Disconnect Kraxler in your Google Account", destination: URL(string: "https://myaccount.google.com/connections")!)
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("google-disconnect-help")
+            }
         }
     }
 

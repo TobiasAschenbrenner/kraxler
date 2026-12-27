@@ -1,17 +1,18 @@
 import SwiftUI
 
 struct ProfileIdentityHeader: View {
+    @Environment(AuthSession.self) private var session
     let profile: UserProfile?
     let account: AuthenticatedAccount?
     let loadFailed: Bool
-    let edit: () -> Void
+    let edit: (() -> Void)?
     let retry: () async -> Void
 
     var body: some View {
         VStack(spacing: 4) {
             portrait
 
-            Text(profile?.displayName ?? account?.displayName ?? "Climber")
+            Text(profile?.displayName ?? session.profileIdentity.displayName ?? account?.displayName ?? "Climber")
                 .font(.title2.bold())
                 .accessibilityIdentifier("profile-name")
 
@@ -28,16 +29,13 @@ struct ProfileIdentityHeader: View {
     }
 
     private var portrait: some View {
-        ProfilePortrait(data: profile?.avatarData, photoURL: photoURL) {
-            Button(action: edit) { PortraitIcon(symbol: "pencil") }
-                .accessibilityLabel("Edit profile")
-                .accessibilityIdentifier("profile-edit")
-                .disabled(profile == nil)
+        ProfilePortrait(image: session.profileIdentity.image) {
+            if let edit {
+                Button(action: edit) { PortraitIcon(symbol: "pencil") }
+                    .accessibilityLabel("Edit profile")
+                    .accessibilityIdentifier("profile-edit")
+                    .disabled(profile == nil)
+            }
         }
-    }
-
-    private var photoURL: URL? {
-        guard let profile else { return account?.photoURL }
-        return profile.photoURL(providerURL: account?.photoURL)
     }
 }

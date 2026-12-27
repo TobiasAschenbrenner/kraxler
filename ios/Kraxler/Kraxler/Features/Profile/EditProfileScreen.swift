@@ -60,15 +60,8 @@ struct EditProfileScreen: View {
                     .accessibilityValue(email)
                     .accessibilityIdentifier("profile-change-email")
                 } else {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(account?.email ?? "Not available")
-                            .accessibilityIdentifier("profile-email")
-                        if let provider = account?.provider, provider != .password {
-                            Text(provider == .apple ? "Managed by Apple" : "Managed by Google")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
+                    Text(account?.email ?? "Not available")
+                        .accessibilityIdentifier("profile-email")
                 }
             }
             .listRowBackground(sections.group)
@@ -129,13 +122,16 @@ struct EditProfileScreen: View {
     }
 
     private func save() async {
-        guard !isSaving, !isLoadingPhoto else { return }
+        guard !isSaving, !isLoadingPhoto, let account else { return }
         editingName = false
         isSaving = true
         errorMessage = nil
         defer { isSaving = false }
         do {
-            let profile = try await apiClient.updateUserProfile(draft.update)
+            let update = draft.update
+            let profile = try await apiClient.updateUserProfile(update)
+            guard session.account?.id == account.id else { return }
+            session.profileIdentity.didSave(profile, upload: update.avatarData, accountID: account.id)
             onSave(profile)
             dismiss()
         } catch {

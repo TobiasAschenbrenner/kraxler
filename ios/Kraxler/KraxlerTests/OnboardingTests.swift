@@ -62,7 +62,8 @@ extension KraxlerTests {
         let user = AuthenticatedAccount(id: "a", email: "private@example.test", displayName: " Alex ",
                                         photoURL: url, provider: .google)
         var draft = ProfileDraft(account: user)
-        #expect(draft.avatarURL == url)
+        #expect(draft.hasSavedPhoto)
+        #expect(draft.update.avatarData == nil)
         #expect(draft.update.displayName == "Alex")
         #expect(draft.update.avatarURL == nil)
         draft.displayName = "   "
@@ -70,6 +71,60 @@ extension KraxlerTests {
         #expect(ProfileDraft(account: .init(id: "b", email: user.email)).displayName.isEmpty)
         draft.displayName = String(repeating: "A", count: 81)
         #expect(draft.nameTooLong)
+    }
+
+    @Test
+    func onboardingCanEditDuringUploadAndReusesTheSavedPhoto() async {
+        var draft = ProfileDraft(account: nil)
+        let uploads = OnboardingProfileSave(initial: draft.update)
+        var requests: [UserProfile] = []
+        let (started, signal) = AsyncStream<Void>.makeStream()
+        let (gate, resume) = AsyncStream<Void>.makeStream()
+        func save(_ payload: UserProfile) async {
+            requests.append(payload)
+            if requests.count == 1 {
+                signal.yield()
+                for await _ in gate {}
+            }
+        }
+
+        draft.avatarData = Data([1, 2, 3])
+        let first = draft.update
+        uploads.submit(first, save: save)
+        for await _ in started { break }
+        uploads.submit(first, save: save)
+        draft.displayName = "Alex"
+        uploads.submit(draft.update, save: save)
+        #expect(requests == [first])
+        resume.finish()
+        let succeeded = await uploads.waitForSave()
+        #expect(succeeded)
+        #expect(requests == [first, UserProfile(displayName: "Alex", usesDefaultAvatar: false)])
+
+        uploads.submit(draft.update, save: save)
+        _ = await uploads.waitForSave()
+        #expect(requests.count == 2)
+        draft.avatarData = nil
+        draft.usesDefaultAvatar = true
+        uploads.submit(draft.update, save: save)
+        _ = await uploads.waitForSave()
+        #expect(requests.last == draft.update)
+    }
+
+    @Test
+    func onboardingRetriesThePhotoAfterAnUploadFailure() async {
+        var draft = ProfileDraft(account: nil)
+        let uploads = OnboardingProfileSave(initial: draft.update)
+        draft.avatarData = Data([1, 2, 3])
+        uploads.submit(draft.update) { _ in throw URLError(.notConnectedToInternet) }
+        let first = await uploads.waitForSave()
+        #expect(!first && uploads.failed)
+
+        var retried: UserProfile?
+        uploads.submit(draft.update) { retried = $0 }
+        let saved = await uploads.waitForSave()
+        #expect(saved && !uploads.failed)
+        #expect(retried == draft.update)
     }
 
     @Test
@@ -90,6 +145,8 @@ extension KraxlerTests {
         choices.toggle(.sport)
         choices.set(.init(scale: .french, minimum: "6a", maximum: "7b"), for: .sport)
         try store.save(choices)
+        // An older successful sync must not hide an edit waiting for the network.
+        try ClimbingPreferences().save(for: "one", in: defaults)
         let restored = ProfileStore(accountID: "one", defaults: defaults)
         #expect(restored.preferences == choices)
         let other = ProfileStore(accountID: "two", defaults: defaults)
@@ -117,6 +174,8 @@ extension KraxlerTests {
         #expect(restored.preferences == choices)
         #expect(restored.value?.displayName == "Alex")
         #expect(saves.value == 1)
+        #expect(defaults.data(forKey: "pendingPreferences.one") == nil)
+        #expect(ProfileStore(accountID: "one", defaults: defaults).preferences == choices)
     }
 
     @Test

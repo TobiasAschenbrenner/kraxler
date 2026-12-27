@@ -13,12 +13,20 @@ extension AppServices {
             : nil
         let defaults = arguments.contains("-ui-test-setup-relaunch")
             ? UserDefaults(suiteName: "KraxlerUITests.Setup") : nil
-        let session = AuthSession(client: .uiTest(account: account), defaults: defaults)
+        let profileDirectory = ProcessInfo.processInfo.environment["KRAXLER_TEST_AVATAR"]
+            .flatMap(UUID.init(uuidString:))
+            .map { FileManager.default.temporaryDirectory.appending(path: "ui-test-avatar-" + $0.uuidString) }
+        let session = AuthSession(client: .uiTest(account: account), defaults: defaults, profileDirectory: profileDirectory)
         let directory = FileManager.default.temporaryDirectory.appending(path: "ui-test-topos-\(UUID().uuidString)")
         let container = makeContainer(inMemory: true)
         return AppServices(
             authSession: session,
-            apiClient: .uiTestCapture { try await session.idTokenIfAvailable() },
+            apiClient: .uiTestCapture {
+                if arguments.contains("-ui-test-slow-profile"), session.needsOnboarding {
+                    try await Task.sleep(for: .seconds(5))
+                }
+                return try await session.idTokenIfAvailable()
+            },
             modelContainer: container,
             offlineTopoStore: OfflineTopoStore(directory: directory, session: APIClient.uiTestCaptureSession()),
             offlineMapStore: UITestOfflineMapStore(database: OfflineClimbingStore(modelContainer: container))

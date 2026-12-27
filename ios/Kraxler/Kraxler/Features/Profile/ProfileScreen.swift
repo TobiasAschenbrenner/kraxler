@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ProfileScreen<Downloads: View>: View {
+    let isOffline: Bool
     let offlineDownloadsStore: OfflineDownloadsStore
     let apiClient: APIClient
     let store: ProfileStore
@@ -56,7 +57,7 @@ struct ProfileScreen<Downloads: View>: View {
                 profile: store.value,
                 account: authSession.account,
                 loadFailed: store.loadFailed,
-                edit: { editing = true },
+                edit: isOffline ? nil : { editing = true },
                 retry: { await store.load(using: apiClient) }
             )
             .listRowBackground(Color.clear)
@@ -79,7 +80,7 @@ struct ProfileScreen<Downloads: View>: View {
     private var preferencesSection: some View {
         Section("Climbing") {
             NavigationLink {
-                ClimbingPreferencesScreen(store: store, apiClient: apiClient)
+                ClimbingPreferencesScreen(store: store, apiClient: apiClient, isOffline: isOffline)
             } label: {
                 Label {
                     VStack(alignment: .leading) {

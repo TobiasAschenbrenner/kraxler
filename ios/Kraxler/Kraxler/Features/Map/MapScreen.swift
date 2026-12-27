@@ -133,7 +133,6 @@ struct MapScreen: View {
                     hand: hand,
                     scale: camera.scale,
                     isOffline: climbingRepository.showsOfflineIndicator,
-                    profile: profile.value,
                     showsProfile: showsControls && card != .profile,
                     profileOpacity: layout.buttonOpacity,
                     onProfile: { present(.profile) }
@@ -241,6 +240,7 @@ struct MapScreen: View {
             )
         case .profile:
             ProfileScreen(
+                isOffline: climbingRepository.isOffline,
                 offlineDownloadsStore: offlineDownloadsStore,
                 apiClient: apiClient,
                 store: profile,

@@ -2,14 +2,10 @@ import SwiftUI
 
 struct AccountDeletionDialog: View {
     @Environment(AuthSession.self) private var session
-    @State private var needsSignIn = false
     @State private var removeDownloads = false
-    @State private var error: String?
 
     let offlineCount: Int
-    let confirm: (Bool) async throws -> Void
-
-    private var pending: Bool { session.pendingRemoval != nil }
+    let confirm: (Bool) async -> Void
 
     var body: some View {
         ViewThatFits(in: .vertical) {
@@ -35,23 +31,16 @@ struct AccountDeletionDialog: View {
 
     private var content: some View {
         VStack(spacing: 0) {
-            Text(pending ? "Finish deleting account" : "Delete account?")
+            Text("Delete account?")
                 .font(.title2.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
-            if !pending {
-                Text("This permanently deletes your profile, photo, saved routes and ticks.")
-                    .foregroundStyle(.primary.opacity(0.86))
-                    .padding(.top, 10)
-                if offlineCount > 0 {
-                    offlineChoice.padding(.top, 19)
-                }
+            Text("This permanently deletes your profile, photo, saved routes and ticks.")
+                .foregroundStyle(.primary.opacity(0.86))
+                .padding(.top, 10)
+            if offlineCount > 0 {
+                offlineChoice.padding(.top, 19)
             }
 
-            if let error {
-                Text(error).font(.subheadline).foregroundStyle(KraxlerDesign.warning)
-                    .padding(.top, KraxlerDesign.controlSpacing)
-                    .accessibilityIdentifier("delete-error")
-            }
             actions.padding(.top, 18)
         }
         .multilineTextAlignment(.center)
@@ -79,69 +68,29 @@ struct AccountDeletionDialog: View {
     private var actions: some View {
         GlassEffectContainer(spacing: 0) {
             VStack(spacing: 10) {
-                Button(role: needsSignIn ? nil : .destructive) {
-                    if needsSignIn {
-                        do { try session.signOutForDeletionRetry() }
-                        catch { self.error = "Couldn’t sign out. Try again." }
-                    } else {
-                        Task { await submit() }
-                    }
+                Button(role: .destructive) {
+                    Task { await confirm(removeDownloads) }
                 } label: {
-                    Text(needsSignIn ? "Sign in again" : pending ? "Try again" : "Delete account")
+                    Text("Delete account")
                         .opacity(session.deleting ? 0 : 1)
                         .overlay { if session.deleting { ProgressView().tint(.white) } }
                         .cardActionLabel()
-                        .foregroundStyle(needsSignIn ? KraxlerDesign.actionColor : Color.white)
+                        .foregroundStyle(.white)
                         .glassEffect(
-                            .regular.tint(needsSignIn ? nil : KraxlerDesign.warning).interactive(),
+                            .regular.tint(KraxlerDesign.warning).interactive(),
                             in: .capsule
                         )
                 }
                 .accessibilityIdentifier("delete-confirm")
 
-                if !needsSignIn || !pending {
-                    Button(action: cancel) {
-                        Text(pending ? "Sign out" : "Cancel")
-                            .cardActionLabel()
-                            .glassEffect(.regular.interactive(), in: .capsule)
-                    }
-                    .accessibilityIdentifier("delete-cancel")
+                Button(action: session.cancelDeletionConfirmation) {
+                    Text("Cancel")
+                        .cardActionLabel()
+                        .glassEffect(.regular.interactive(), in: .capsule)
                 }
+                .accessibilityIdentifier("delete-cancel")
             }
             .buttonStyle(.plain)
-        }
-    }
-
-    private func cancel() {
-        guard !session.deleting else { return }
-        if pending {
-            do { try session.signOut() }
-            catch { self.error = "Couldn’t sign out. Try again." }
-        } else {
-            session.cancelDeletionConfirmation()
-        }
-    }
-
-    private func submit() async {
-        error = nil
-        do {
-            try await confirm(session.pendingRemoval ?? removeDownloads)
-        } catch AuthenticationClientError.cancelled {
-            return
-        } catch VerificationFailure.recentLogin, VerificationFailure.expiredSession {
-            needsSignIn = true
-            error = "Please sign in again to delete your account."
-        } catch APIClientError.httpStatus(404), APIClientError.httpStatus(412) {
-            error = "Account deletion is temporarily unavailable. Try again later."
-        } catch APIClientError.httpStatus(409) {
-            error = "A save is still in progress. Try again shortly."
-        } catch VerificationFailure.offline {
-            error = "Check your internet connection."
-        } catch VerificationFailure.throttled {
-            error = "Too many attempts. Try again later."
-        } catch {
-            self.error = pending ? "Deletion incomplete. Please try again."
-                : "Couldn’t confirm your identity. Please try again."
         }
     }
 }

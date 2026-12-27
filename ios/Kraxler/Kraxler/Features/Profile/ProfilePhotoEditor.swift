@@ -4,14 +4,14 @@ import SwiftUI
 
 struct ProfileDraft {
     var displayName: String
+    // Only the newly picked, resized image belongs in the upload.
     var avatarData: Data?
-    var avatarURL: URL?
+    let hasSavedPhoto: Bool
     var usesDefaultAvatar: Bool
 
     init(profile: UserProfile? = nil, account: AuthenticatedAccount?) {
         displayName = profile?.displayName ?? account?.displayName ?? ""
-        avatarData = profile?.avatarData
-        avatarURL = profile?.avatarURL ?? account?.photoURL
+        hasSavedPhoto = profile?.avatarBase64 != nil || profile?.avatarURL != nil || account?.photoURL != nil
         usesDefaultAvatar = profile?.usesDefaultAvatar ?? false
     }
 
@@ -28,17 +28,33 @@ struct ProfileDraft {
 }
 
 struct ProfilePhotoEditor: View {
+    @Environment(AuthSession.self) private var session
     @Binding var draft: ProfileDraft
     @Binding var isLoadingPhoto: Bool
     @Binding var errorMessage: String?
     @State private var choosingPhoto = false
     @State private var selectedPhoto: PhotosPickerItem?
 
+    private var preview: Image? {
+        guard !draft.usesDefaultAvatar else { return nil }
+        if let data = draft.avatarData, let photo = UIImage(data: data) {
+            return Image(uiImage: photo)
+        }
+        // Displaying an offline copy must never turn a name edit into a new upload.
+        return session.profileIdentity.image
+    }
+
     var body: some View {
-        ProfilePortrait(data: draft.avatarData, photoURL: draft.usesDefaultAvatar ? nil : draft.avatarURL) {
+        ProfilePortrait(image: preview) {
             photoMenu
         }
-        .photosPicker(isPresented: $choosingPhoto, selection: $selectedPhoto, matching: .images)
+        .overlay {
+            if isLoadingPhoto {
+                ProgressView().padding(8).background(.regularMaterial, in: .circle)
+            }
+        }
+        .photosPicker(isPresented: $choosingPhoto, selection: $selectedPhoto, matching: .images,
+                      preferredItemEncoding: .current)
         .task(id: selectedPhoto) { await loadPhoto() }
     }
 
@@ -54,11 +70,10 @@ struct ProfilePhotoEditor: View {
         let choose = UIAction(title: "Choose photo", image: UIImage(systemName: "photo")) { _ in
             choosingPhoto = true
         }
-        guard draft.avatarData != nil || (!draft.usesDefaultAvatar && draft.avatarURL != nil)
+        guard draft.avatarData != nil || (!draft.usesDefaultAvatar && draft.hasSavedPhoto)
         else { return [choose] }
         let remove = UIAction(title: "Remove photo", image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
             draft.avatarData = nil
-            draft.avatarURL = nil
             draft.usesDefaultAvatar = true
             selectedPhoto = nil
         }
@@ -73,7 +88,8 @@ struct ProfilePhotoEditor: View {
         do {
             guard let data = try await selectedPhoto.loadTransferable(type: Data.self),
                   !Task.isCancelled,
-                  let resized = ProfilePhoto.jpegThumbnail(from: data)
+                  let resized = await ProfilePhoto.jpegThumbnail(from: data),
+                  !Task.isCancelled
             else {
                 if !Task.isCancelled { errorMessage = "Choose another photo." }
                 return
@@ -87,7 +103,9 @@ struct ProfilePhotoEditor: View {
 }
 
 enum ProfilePhoto {
-    static func jpegThumbnail(from data: Data) -> Data? {
+    nonisolated static let maximumBytes = 48 * 1024
+
+    @concurrent static func jpegThumbnail(from data: Data) async -> Data? {
         guard data.count <= 20_000_000,
               let source = CGImageSourceCreateWithData(data as CFData, nil),
               let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
@@ -111,7 +129,7 @@ enum ProfilePhoto {
                                  width: size.width, height: size.height))
         }
         for quality in [0.85, 0.65, 0.45, 0.25] {
-            if let jpeg = square.jpegData(compressionQuality: quality), jpeg.count <= 49_152 {
+            if let jpeg = square.jpegData(compressionQuality: quality), jpeg.count <= maximumBytes {
                 return jpeg
             }
         }

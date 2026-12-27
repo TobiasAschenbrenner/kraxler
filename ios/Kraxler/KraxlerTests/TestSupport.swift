@@ -120,6 +120,7 @@ final class AuthenticationClientSpy {
     var tokenError: Error?
     var onPrepareDeletion: (AuthenticatedAccount) async throws -> Void = { _ in }
     var onDelete: () async throws -> Void = {}
+    var deletionResult: AuthenticationClient.DeletionResult = .deleted
     var onSend: (String, String?, String?) async throws -> Void = { _, _, _ in }
     var onReset: (String) async throws -> Void = { _ in }
     var onRefresh: (AuthenticatedAccount) async throws -> AuthenticatedAccount = { $0 }
@@ -183,6 +184,7 @@ final class AuthenticationClientSpy {
                 return { [self] in
                     try await onDelete()
                     updateAccount(nil)
+                    return deletionResult
                 }
             },
             signOut: { [self] in

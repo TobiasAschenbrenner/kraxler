@@ -43,6 +43,14 @@ final class AccountDeletionUITests: XCTestCase {
         XCTAssertFalse(choice.isSelected)
         app.buttons["delete-confirm"].tap()
         XCTAssertTrue(app.buttons["authentication-sign-in"].waitForExistence(timeout: 6))
+        let success = app.staticTexts["deletion-success"]
+        XCTAssertTrue(success.waitForExistence(timeout: 3))
+        XCTAssertEqual(success.label, "Your account has been deleted.")
+        let signIn = app.buttons["authentication-sign-in"]
+        let originalY = signIn.frame.midY
+        snapshot("Welcome after deletion", app)
+        XCTAssertTrue(success.waitForNonExistence(timeout: 6))
+        XCTAssertEqual(signIn.frame.midY, originalY, accuracy: 1)
         XCTAssertFalse(app.secureTextFields["delete-password"].exists)
         XCTAssertFalse(app.buttons["map-profile-button"].exists)
     }
@@ -51,18 +59,18 @@ final class AccountDeletionUITests: XCTestCase {
         continueAfterFailure = false
         let app = launchApp(appearance: "light", extra: ["-ui-test-expired-deletion"])
         openConfirmation(app)
-        let confirm = app.buttons["delete-confirm"]
-        confirm.tap()
-        XCTAssertTrue(confirm.wait(for: \.label, toEqual: "Sign in again", timeout: 4))
-        XCTAssertFalse(app.secureTextFields["delete-password"].exists)
-        XCTAssertFalse(app.buttons["authentication-sign-in"].exists)
-        app.buttons["delete-cancel"].tap()
-        XCTAssertTrue(app.buttons["profile-save"].waitForExistence(timeout: 4))
-        app.buttons["profile-delete-account"].tap()
-        confirm.tap()
-        XCTAssertTrue(confirm.wait(for: \.label, toEqual: "Sign in again", timeout: 4))
-        confirm.tap()
-        XCTAssertTrue(app.buttons["authentication-sign-in"].waitForExistence(timeout: 6))
+        app.buttons["delete-confirm"].tap()
+        let failure = app.staticTexts["deletion-unconfirmed"]
+        XCTAssertTrue(failure.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.staticTexts["deletion-success"].exists)
+        XCTAssertFalse(app.buttons["delete-confirm"].exists)
+        XCTAssertFalse(app.buttons["map-profile-button"].exists)
+        let signIn = app.buttons["authentication-sign-in"]
+        XCTAssertTrue(signIn.isEnabled)
+        snapshot("Welcome after failed deletion", app)
+        XCTAssertTrue(failure.waitForNonExistence(timeout: 6))
+        signIn.tap()
+        XCTAssertTrue(app.secureTextFields.firstMatch.waitForExistence(timeout: 4))
     }
 
     func testOutsideTapCancelsAndSelectionStaysInPlace() {
@@ -116,6 +124,7 @@ final class AccountDeletionUITests: XCTestCase {
             snapshot("Delete account " + provider, app)
             app.buttons["delete-confirm"].tap()
             XCTAssertTrue(app.buttons["authentication-sign-in"].waitForExistence(timeout: 6))
+            XCTAssertTrue(app.staticTexts["deletion-success"].waitForExistence(timeout: 4))
             app.terminate()
         }
     }
@@ -130,16 +139,29 @@ final class AccountDeletionUITests: XCTestCase {
         snapshot("Delete account light", app)
         let confirm = app.buttons["delete-confirm"]
         confirm.tap()
-        XCTAssertTrue(app.staticTexts["delete-error"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.secureTextFields["delete-password"].exists)
-        XCTAssertFalse(app.buttons["authentication-sign-in"].exists)
-        // A pending deletion cannot be cancelled by tapping the backdrop.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.17)).tap()
-        XCTAssertEqual(confirm.label, "Try again")
-        XCTAssertTrue(confirm.isEnabled)
-        XCTAssertTrue(confirm.wait(for: \.isHittable, toEqual: true, timeout: 5), app.debugDescription)
-        snapshot("Deletion retry", app)
-        confirm.tap()
-        XCTAssertTrue(app.buttons["authentication-sign-in"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["deletion-success"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["authentication-sign-in"].isEnabled)
+        XCTAssertFalse(app.staticTexts["deletion-unconfirmed"].exists)
+        XCTAssertFalse(confirm.exists)
+    }
+
+    func testAppleDisconnectFailureStillDeletesWithoutBlockingTheWelcomeScreen() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-test-signed-out", "-ui-test-apple-revoke-failure", "-ui-test-slow-deletion"]
+        app.launch()
+        app.buttons["authentication-apple"].tap()
+        XCTAssertTrue(app.buttons["map-profile-button"].waitForExistence(timeout: 8))
+        openConfirmation(app)
+        app.buttons["delete-confirm"].tap()
+        let login = app.buttons["authentication-sign-in"]
+        XCTAssertTrue(login.waitForExistence(timeout: 5))
+        XCTAssertFalse(login.isEnabled)
+        XCTAssertFalse(app.buttons["delete-confirm"].exists)
+        XCTAssertFalse(app.buttons["map-profile-button"].exists)
+        XCTAssertTrue(login.wait(for: \.isEnabled, toEqual: true, timeout: 6))
+        XCTAssertTrue(app.staticTexts["apple-disconnect-help"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["deletion-success"].exists)
+        snapshot("Apple disconnect fallback", app)
     }
 }

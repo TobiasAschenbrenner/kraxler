@@ -27,6 +27,8 @@ final class ProfileStore {
         self.accountID = accountID
         self.defaults = defaults
         preferences = ClimbingPreferences.load(for: accountID, from: defaults)
+        // The last offline edit takes precedence over the last synced choices.
+        if let pending { preferences = ClimbingPreferences(pending) }
     }
 
     func load(using apiClient: APIClient) async {
@@ -60,7 +62,6 @@ final class ProfileStore {
     func save(_ changes: ClimbingPreferences, onboarding: ProfilePreferences.Outcome? = nil) throws {
         let payload = changes.payload(onboarding: onboarding ?? pending?.onboarding)
         defaults.set(try JSONEncoder().encode(payload), forKey: pendingKey)
-        try changes.save(for: accountID, in: defaults)
         editRevision += 1
         preferences = changes
     }
@@ -74,7 +75,11 @@ final class ProfileStore {
             do {
                 try await apiClient.forAccount(accountID).updatePreferences(update)
                 try Task.checkCancellation()
-                if pending == update { defaults.removeObject(forKey: pendingKey) }
+                if pending == update {
+                    // Persist the confirmed copy before removing the queued edit.
+                    try ClimbingPreferences(update).save(for: accountID, in: defaults)
+                    defaults.removeObject(forKey: pendingKey)
+                }
             } catch {
                 return
             }

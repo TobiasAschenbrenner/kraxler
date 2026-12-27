@@ -42,15 +42,27 @@ user's position and nearby climbing areas on the map.
 
 New email accounts enter setup after verification. Apple and Google use Firebase's new-user result. The app remembers unfinished setup per account on this device. Existing users can open Profile directly without doing setup again.
 
-Continue saves a changed name or photo through the existing profile API. Skip on the first step keeps the provider details or the default avatar and “Climber” name. Skip on the second keeps the profile and discards the style selections. Both skips leave grades unrestricted. Get started saves the selected disciplines with Any for unset bounds. Preferred hand stays in Profile.
+Continue opens climbing preferences immediately and saves a changed name or photo in parallel. Finishing the second step waits for any remaining upload. A failed save keeps the draft and grade selections available for retry. Skip on the first step keeps the provider details or the default avatar and “Climber” name. Skip on the second keeps the profile and discards the style selections. Both skips leave grades unrestricted. Get started saves the selected disciplines with Any for unset bounds. Preferred hand stays in Profile.
 
 The app caches choices by account. Pending preferences and the setup result sync when the profile API advertises support, on launch or reconnect. Older servers still handle names and photos. The map opens without waiting for preference sync.
 
+## Offline profile
+
+After a successful save or online profile load, Profile can show the last confirmed name and picture on an offline launch. The name works without a photo and survives a photo download failure or removal. The map and Profile share a 256 × 256 thumbnail of up to 48 KiB. A renewed Cloudinary link for the same photo reuses the saved copy.
+
+The phone keeps the name, thumbnail and fingerprints of the owner and photo in Application Support with complete file protection in a folder excluded from backups. The signed link and email address are omitted. Sign-out, deletion and account changes clear this record. The next sign-in needs an online profile load to repopulate it. The edit pencil is hidden offline.
+
+Climbing preferences remain editable offline. Disciplines, grade systems and bounds are saved per account. On launch, a pending edit takes precedence over the last synced settings. The app retries on reconnect and keeps changes queued until the server confirms them. Confirmed account deletion clears both saved and pending preferences. Downloaded areas and topos have separate storage.
+
 ## Account deletion
 
-When the connected backend advertises account deletion, open **Profile → Edit Profile → Delete account**. The confirmation card shows the offline area count when downloads are available. They stay by default. Selecting the checkbox removes local copies for everyone on that iPhone. The second **Delete account** tap uses the current session without a password field. Email and Google sessions work regardless of sign-in age. Expired or revoked sessions require sign-in again. Apple needs a new authorization code for revocation. Until deletion starts, tapping outside the dialog works like **Cancel** and clears the checkbox. Outside taps cannot dismiss an active or interrupted deletion.
+When the connected backend advertises account deletion, open **Profile → Edit Profile → Delete account**. The confirmation card shows the offline area count when downloads are available. They stay by default. Selecting the checkbox removes local copies for everyone on that iPhone. The second **Delete account** tap uses the current session without a password field. Email and Google sessions work regardless of sign-in age. Expired or revoked sessions require sign-in again. Apple needs a new authorization code for revocation. Until deletion starts, tapping outside the dialog works like **Cancel** and clears the checkbox. An active request cannot be cancelled by tapping outside the card.
 
-After confirmation the app pauses personal sync, requests server erasure, clears the account's local library and pending edits, and handles optional download cleanup. For email and Google it requests server-side identity deletion last, then signs out locally. Apple accounts use provider revocation and Firebase deletion on the device. If interrupted, the same user can retry after signing in. The app remembers the pending choice locally and always asks for confirmation again.
+After confirmation and any Apple authorization, Kraxler returns to the welcome screen and pauses private sync. The original session remains available to the deletion requests only. A second sign-in waits until they finish. For temporary network and server errors, only the interrupted request retries, after 650 ms and 1.5 s. Authorization prompts, one-use codes, local cleanup and permanent errors never trigger another automatic attempt. Cancelling Apple authorization leaves the account signed in.
+
+The app requests background time when switching apps. After a successful deletion the welcome screen shows “Your account has been deleted.” for four seconds. After a failure it signs out and shows “Couldn’t confirm deletion. Please try again.” If the app is interrupted, restoring the affected session signs it out once. Signing in again never resumes deletion. A new attempt requires fresh confirmation and a new download choice. An unconfirmed result can mean a response was lost. The updated app requires the [protected server endpoints](../backend/README.md#account-deletion). On older deployments the app stops safely before changing data. If the identity still exists, sign back in to access the original profile, photo, saved routes and ticks. Only confirmed deletion clears the local library, preferences and any selected downloads. A local cleanup error has a separate message.
+
+For email and Google, the server deletes the Firebase identity before erasing private data. The app attempts [Google disconnect](https://developers.google.com/identity/sign-in/ios/disconnect) only for the matching Google user, restoring the Google session silently if needed. Ordinary sign-out keeps the grant. For Apple the app requests revocation once and deletes the Firebase identity on the device. Configure the Services ID and OAuth code flow in [Firebase](https://firebase.google.com/docs/auth/ios/apple#token_revocation) for automatic disconnection. If a provider cannot disconnect after confirmation, Kraxler offers [Apple instructions](https://support.apple.com/en-us/102571) or [Google connections](https://myaccount.google.com/connections) separately from the deletion result. Never put the Apple signing key in the app or the repository.
 
 ## Account verification
 
@@ -67,8 +79,10 @@ TEST_RUNNER_KRAXLER_AUTH_EMULATOR=1 xcodebuild test \
 
 ### Device checks before merging
 
+- Load Profile online. Quit the app, enable Airplane Mode with Wi-Fi off, and relaunch. Check the name, the photo and the absence of the pencil. Save a climbing style and grade range offline. Relaunch offline and check the saved choices. Reconnect and verify that the pencil returns and the changes sync.
+- Change the name, remove the photo and repeat the offline check. Sign out and verify another account never shows the first account’s name, picture or climbing preferences.
 - Use disposable accounts only. Cancel deletion and check that the account still works. Try an email or Google session older than five minutes. Confirm deletion once with downloads kept, verify immediate sign-out and register with the same email. Verify again, check that setup starts fresh and confirm the old saved routes, ticks and profile are absent. Repeat with download removal on a test device.
-- Check Apple and Google reauthentication, including cancellation, on a signed device. Simulated provider screens do not verify live provider configuration.
+- Check Apple reauthentication and cancellation on a signed device. Delete a Google-linked Kraxler account after a cold launch, then check Kraxler is absent from Google connections. Simulated provider screens do not verify live provider configuration.
 
 - Register with email and password. Confirm the map stays closed, including after relaunch. Check that resend unlocks after 30 seconds. Open the link on a second device and return to Kraxler. Your profile should open automatically.
 - Skip setup and check for the default profile and unrestricted grades. Relaunch the app and confirm the map opens directly.
@@ -77,5 +91,5 @@ TEST_RUNNER_KRAXLER_AUTH_EMULATOR=1 xcodebuild test \
 - Check that saved routes and ticks still belong to the same account. Relaunch offline with a verified account and open a downloaded area.
 - Register with an existing address. Check the inline warning and Sign in link. Only the email should carry over. Enter a wrong password and check that editing clears the warning.
 - Choose Forgot password, send the reset link, and check the countdown. Set a new password in the browser, then sign in again. Check expired, previously used and mismatched links in the local test environment.
-- Check Apple and Google sign-in separately. New accounts should see setup with available provider details. Returning accounts should reach the map directly. Both should display a provider-managed address in Profile.
+- Check Apple and Google sign-in separately. New accounts should see setup with available provider details. Returning accounts should reach the map directly. Edit Profile should show just the read-only email address for both providers.
 - Check invalid, expired and reused links once [branded delivery](../backend/README.md#enable-branded-email-on-the-existing-server) is enabled. Until then, the current server uses Firebase's standard messages. No Resend key belongs in the iPhone app.

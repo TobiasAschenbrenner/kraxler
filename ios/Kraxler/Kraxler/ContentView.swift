@@ -63,8 +63,8 @@ struct ContentView: View {
     }
 
     var body: some View {
-        let showingDeletion = authSession.showDeletion && authSession.account != nil
-        let accountID = authSession.pendingRemoval == nil ? authSession.account?.id : nil
+        let showingDeletion = authSession.showDeletion && authSession.account != nil && !authSession.erasingAccount
+        let accountID = authSession.erasingAccount ? nil : authSession.account?.id
         let check = EmailCheck(
             id: authSession.registration?.id ?? accountID,
             pending: authSession.registration != nil ||
@@ -85,15 +85,7 @@ struct ContentView: View {
                     .accessibilityHidden(true)
                     .transition(.opacity)
                 AccountDeletionDialog(offlineCount: offlineDownloadsStore.downloadedAreaCount) { removeDownloads in
-                    try await authSession.deleteAccount(
-                        account, removeDownloads: removeDownloads,
-                        eraseData: {
-                            try await apiClient.forAccount($0).eraseAccountData(serverDeletesIdentity: account.provider != .apple)
-                        },
-                        eraseServerIdentity: { try await apiClient.forAccount($0).eraseServerIdentity() },
-                        eraseLibrary: { try personalRoutesStore.eraseLibrary(for: $0) },
-                        eraseDownloads: { try await offlineDownloadsStore.removeAllForAccountDeletion() }
-                    )
+                    await deleteAccount(account, removeDownloads: removeDownloads)
                 }
                 .id(account.id)
                 .transition(.opacity.combined(with: .scale(scale: reduceMotion ? 1 : 0.94)))
@@ -130,6 +122,18 @@ struct ContentView: View {
         }
     }
 
+    private func deleteAccount(_ account: AuthenticatedAccount, removeDownloads: Bool) async {
+        let client = apiClient.forAccount(account.id)
+        // AuthSession handles sign-out and reports the outcome on the welcome screen.
+        try? await authSession.deleteAccount(
+            account, removeDownloads: removeDownloads,
+            prepareServer: { _ in try await client.prepareAccountDeletion(apple: account.provider == .apple) },
+            eraseServerIdentity: { _ in try await client.eraseServerIdentity() },
+            eraseLibrary: { try personalRoutesStore.eraseLibrary(for: $0) },
+            eraseDownloads: { try await offlineDownloadsStore.removeAllForAccountDeletion() }
+        )
+    }
+
     @ViewBuilder
     private var authenticatedContent: some View {
         switch authSession.configurationState {
@@ -151,17 +155,7 @@ struct ContentView: View {
         case .ready where authSession.registration != nil:
             RegistrationVerificationScreen()
 
-        case .ready where authSession.pendingRemoval != nil:
-            // Don't mount the map or resume queued writes during a retry.
-            KraxlerScreenBackground(showsTopography: true)
-                .overlay {
-                    if !authSession.showDeletion {
-                        Button("Resume account deletion") { authSession.showDeletion = true }
-                            .buttonStyle(.glass)
-                    }
-                }
-
-        case .ready where authSession.isAuthenticated:
+        case .ready where authSession.isAuthenticated && !authSession.erasingAccount:
             if let account = authSession.account {
                 let client = apiClient.forAccount(account.id)
                 OnboardingFlow(account: account, apiClient: client) { profile in

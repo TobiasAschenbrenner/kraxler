@@ -4,7 +4,6 @@ struct MapHeader: View {
     let hand: MapHand
     let scale: CompactMapScale
     let isOffline: Bool
-    let profile: UserProfile?
     let showsProfile: Bool
     let profileOpacity: Double
     let onProfile: () -> Void
@@ -45,28 +44,21 @@ struct MapHeader: View {
         .padding(.top, 8)
     }
 
+    @ViewBuilder
     private var profileButton: some View {
-        let providerURL = authSession.account?.photoURL
-        let photoURL = profile == nil ? providerURL : profile?.photoURL(providerURL: providerURL)
-        let remote = profile?.avatarBase64 == nil && photoURL?.scheme == "https" ? photoURL : nil
-        // Keep the image request alive across card changes. The button itself
-        // must leave the hierarchy while Profile or a full card is open.
-        return AsyncImage(url: remote) { phase in
-            if showsProfile {
-                Button(action: onProfile) {
-                    MapProfilePhoto(profile: profile, image: phase.image)
-                        .equatable()
-                        .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)
-                        .background { Color.clear.glassEffect(.regular.interactive(), in: .circle) }
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .opacity(profileOpacity)
-                .allowsHitTesting(profileOpacity > 0)
-                .accessibilityHidden(profileOpacity == 0)
-                .accessibilityLabel("Profile")
-                .accessibilityIdentifier("map-profile-button")
+        if showsProfile {
+            Button(action: onProfile) {
+                ProfileAvatar(image: authSession.profileIdentity.image, size: KraxlerDesign.controlSize - 6)
+                    .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)
+                    .background { Color.clear.glassEffect(.regular.interactive(), in: .circle) }
+                    .contentShape(Circle())
             }
+            .buttonStyle(.plain)
+            .opacity(profileOpacity)
+            .allowsHitTesting(profileOpacity > 0)
+            .accessibilityHidden(profileOpacity == 0)
+            .accessibilityLabel("Profile")
+            .accessibilityIdentifier("map-profile-button")
         }
     }
 
@@ -85,22 +77,5 @@ struct MapHeader: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Offline")
             .accessibilityIdentifier("map-offline-indicator")
-    }
-}
-
-// The header follows every drag sample. Only decode the avatar when its inputs change.
-private struct MapProfilePhoto: View, Equatable {
-    let profile: UserProfile?
-    let image: Image?
-
-    var body: some View {
-        let size = KraxlerDesign.controlSize - 6
-        if let image {
-            image.resizable().scaledToFill()
-                .frame(width: size, height: size)
-                .clipShape(Circle())
-        } else {
-            ProfileAvatar(data: profile?.avatarData, size: size)
-        }
     }
 }

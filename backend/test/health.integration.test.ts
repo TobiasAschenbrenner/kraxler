@@ -18,6 +18,7 @@ describe("service status endpoints", () => {
   it("reports that the service is ready", async () => {
     const response = await request(app).get("/ready");
 
+    expect(response.headers["kraxler-profile-photos"]).toMatch(/^(protected|unavailable)$/);
     expect(response.status).toBe(503);
     expect(response.body).toMatchObject({
       status: "not_ready",

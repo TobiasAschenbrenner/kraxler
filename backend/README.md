@@ -32,9 +32,11 @@ The service listens on port `3000` by default.
 
 ## Profile photos
 
+The `Kraxler-Profile-Photos: protected` header on `GET /ready` confirms that this deployment has Cloudinary settings and can process a sample JPEG locally. This smoke test does not contact Cloudinary or verify the credentials.
+
 Only authenticated users can change their own photo, through `PUT /api/v1/me/profile`. The iPhone sends a 256 × 256 JPEG up to 48 KiB. After the size and format checks, Sharp decodes the thumbnail with a 65,536 pixel limit and re-encodes it without source metadata. The server allows six photo attempts per account per minute per process. Changes to a name, photo removal, and deletion are independent of this limit. Install optional npm dependencies for Sharp on the target platform.
 
-New photos use random IDs under `kraxler/<environment>/avatars/protected/` with Cloudinary's authenticated delivery type. MongoDB stores the ID. The signed-in owner's profile response supplies a [one-hour download link](https://cloudinary.com/documentation/control_access_to_media#providing_time_limited_access_to_private_media_assets). Treat the entire link as a temporary credential. Anyone who obtains it can use it until it expires. Never log response bodies or download URLs. These downloads bypass the CDN cache and Cloudinary counts twice the bandwidth. Keep the thumbnail in memory for the session.
+New photos use random IDs under `kraxler/<environment>/avatars/protected/` with Cloudinary's authenticated delivery type. MongoDB stores the ID. The signed-in owner's profile response supplies a [one-hour download link](https://cloudinary.com/documentation/control_access_to_media#providing_time_limited_access_to_private_media_assets). Treat the entire link as a temporary credential. Anyone who obtains it can use it until it expires. Never log response bodies or download URLs. These downloads bypass the CDN cache and Cloudinary counts twice the bandwidth. Store only the protected thumbnail for offline use. Never persist the signed link.
 
 Existing public links remain valid until the old photo is replaced or removed. Roll out the new reader and removal logic together with the uploader. Older server versions cannot remove protected IDs. Test with a disposable profile before release, including a fresh sign-in, replacement, removal and account deletion. Do not change the delivery type or permissions of the separate topo library.
 

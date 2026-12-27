@@ -48,9 +48,13 @@ Use `PUT /api/v1/me/profile/preferences` to replace the signed-in user's styles 
 
 ## Account deletion
 
-The profile response advertises `supportsAccountDeletion: true`. The app confirms the user's identity and sends `DELETE /api/v1/me/account-data` with a Firebase bearer token and exactly `{"confirm":true}`. The server verifies revocation and requires a sign-in within the last five minutes. It takes the account ID only from the verified token.
+The profile response advertises `supportsAccountDeletion: true`. All deletion requests require a Firebase bearer token, a revocation check and exactly `{"confirm":true}`. The server uses the UID from that verified token. It never accepts a target UID from the client.
 
-The endpoint removes the account's avatar from the configured avatar folder, saved routes, ticks, preferences, onboarding choice and profile. It leaves the climbing catalogue and topo images intact. The response `{"data":{"erased":true}}` confirms **server data cleanup only**. After local cleanup the app deletes the Firebase identity with the user's own credentials. The backend needs no Firebase permission to delete users.
+For verified email and Google sessions, the app calls `DELETE /api/v1/me/account/data` to remove the avatar, saved routes, ticks, preferences, onboarding choice and profile. It leaves the climbing catalogue and topo images intact. After local cleanup the app calls `DELETE /api/v1/me/account`. Firebase Admin deletes the identity only if the matching erasure record is complete and unexpired. The app requires the `identityDeleted` receipt before signing out. Anyone with a valid signed-in session can confirm deletion regardless of sign-in age.
+
+The existing backend service account needs the additional `firebaseauth.users.delete` permission. Enable the Google Cloud Resource Manager API for the permission check. `GET /ready/account-deletion` checks readiness without deleting anything and caches its result for one minute. Before changing data, the first deletion call checks permission again and returns 412 if it cannot confirm access.
+
+Apple and earlier clients keep using `DELETE /api/v1/me/account-data` with a sign-in within five minutes. This removes server data only. Apple authorization revocation and identity deletion stay on the device for this path.
 
 MongoDB tracks private writes during each operation. A deletion blocks new writes for that UID and returns 409 if another save is in progress. Repeat the same deletion request after the save finishes or a connection fails. A short-lived record keyed by a digest of the UID blocks queued writes with old tokens for two hours. Abandoned writes expire after five minutes. A new account with the same email has a different UID.
 

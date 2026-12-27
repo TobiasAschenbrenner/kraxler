@@ -16,18 +16,25 @@ const uploadedPhoto = {
 };
 const avatars = { upload: vi.fn(), remove: vi.fn() };
 
+const identity = { available: vi.fn(), remove: vi.fn() };
 const app = createApp({ verifyAuthToken: async (token, checkRevoked) => {
-  if (token === "stale") return { userId: "alice", authTime: 1 };
+  if (token === "stale" || token === "google" || token === "apple") {
+    expect(checkRevoked).toBe(true);
+    const provider = token === "stale" ? "password" : token + ".com";
+    return { userId: "alice", authTime: 1, provider };
+  }
   if (token === "missing") return { userId: "alice" };
   if (token === "alice" || token === "bob") {
-    return { userId: token, authTime: checkRevoked ? Math.floor(Date.now() / 1000) : 0 };
+    return { userId: token, provider: "password", authTime: checkRevoked ? Math.floor(Date.now() / 1000) : 0 };
   }
   throw new InvalidAuthTokenError();
-}, avatarStorage: avatars });
+}, avatarStorage: avatars, identityDeletion: identity });
 let database: MongoMemoryServer;
 const profile = { displayName: "Tobias", avatarBase64: null, usesDefaultAvatar: false };
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString("base64");
 beforeEach(() => {
+  identity.available.mockReset().mockResolvedValue(true);
+  identity.remove.mockReset().mockResolvedValue(undefined);
   avatars.upload.mockReset().mockResolvedValue(uploadedPhoto);
   avatars.remove.mockReset().mockResolvedValue(undefined);
 });
@@ -235,6 +242,71 @@ describe("account erasure", () => {
   const path = "/api/v1/me/account-data";
   const erase = (token = "alice", data: object = { confirm: true }) =>
     request(app).delete(path).auth(token, { type: "bearer" }).send(data);
+
+  const remove = (token: string, stage: "data" | "identity", body: object = { confirm: true }) =>
+    request(app).delete("/api/v1/me/account" + (stage === "data" ? "/data" : ""))
+      .auth(token, { type: "bearer" }).send(body);
+
+  it("can check deployment readiness without changing accounts or trusting a cached grant", async () => {
+    await request(app).get("/ready/account-deletion").expect(200, { status: "ready" });
+    await request(app).get("/ready/account-deletion").expect(200);
+    expect(identity.available).toHaveBeenCalledTimes(1);
+    identity.available.mockResolvedValueOnce(false);
+    await remove("stale", "data").expect(412);
+    expect(await AccountActivity.countDocuments()).toBe(0);
+    expect(identity.remove).not.toHaveBeenCalled();
+  });
+
+  it.each(["stale", "google"])("accepts a valid older %s session and deletes only its owner", async token => {
+    await UserProfileModel.create([{ userId: "alice", ...profile }, { userId: "bob", ...profile }]);
+    await remove(token, "identity").expect(409);
+    await remove(token, "data").expect(200, { data: { erased: true } });
+    expect(identity.remove).not.toHaveBeenCalled();
+    await remove("bob", "identity").expect(409);
+    await remove("revoked", "identity").expect(401);
+    await remove(token, "identity", { confirm: true, uid: "bob" }).expect(400);
+    expect(identity.remove).not.toHaveBeenCalled();
+    await remove(token, "identity").expect(200, { data: { identityDeleted: true } });
+    expect(identity.remove).toHaveBeenCalledExactlyOnceWith("alice");
+    expect(await UserProfileModel.distinct("userId")).toEqual(["bob"]);
+  });
+
+  it("fails closed before cleanup if permission is missing or cannot be checked", async () => {
+    await UserProfileModel.create({ userId: "alice", ...profile, avatarPublicId: uploadedPhoto.publicId });
+    identity.available.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error("offline"));
+    await remove("stale", "data").expect(412);
+    await remove("stale", "data").expect(412);
+    expect(await AccountActivity.countDocuments()).toBe(0);
+    expect(await UserProfileModel.countDocuments()).toBe(1);
+    expect(avatars.remove).not.toHaveBeenCalled();
+    expect(identity.remove).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid sessions, provider bypass, missing confirmation and a supplied target", async () => {
+    for (const stage of ["data", "identity"] as const) {
+      await remove("revoked", stage).expect(401);
+      await remove("missing", stage).expect(401);
+      await remove("apple", stage).expect(403);
+      await remove("stale", stage, { confirm: false }).expect(400);
+      await remove("stale", stage, { confirm: true, userId: "bob" }).expect(400);
+    }
+    expect(identity.available).not.toHaveBeenCalled();
+    expect(identity.remove).not.toHaveBeenCalled();
+  });
+
+  it("never deletes the identity after failed cleanup and supports retrying a failed Firebase call", async () => {
+    await UserProfileModel.create({ userId: "alice", ...profile, avatarPublicId: uploadedPhoto.publicId });
+    avatars.remove.mockRejectedValueOnce(new Error("offline"));
+    await remove("stale", "data").expect(500);
+    await remove("stale", "identity").expect(409);
+    expect(identity.remove).not.toHaveBeenCalled();
+    await remove("stale", "data").expect(200);
+    identity.remove.mockRejectedValueOnce(new Error("offline"));
+    await remove("stale", "identity").expect(503);
+    await remove("stale", "data").expect(200);
+    await remove("stale", "identity").expect(200);
+    expect(identity.remove).toHaveBeenCalledTimes(2);
+  });
 
   it("requires a fresh, revocation-checked identity, explicit consent and no target ID", async () => {
     await UserProfileModel.create({ userId: "alice", ...profile });

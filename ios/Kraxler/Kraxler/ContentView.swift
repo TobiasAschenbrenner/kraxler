@@ -87,7 +87,10 @@ struct ContentView: View {
                 AccountDeletionDialog(offlineCount: offlineDownloadsStore.downloadedAreaCount) { removeDownloads in
                     try await authSession.deleteAccount(
                         account, removeDownloads: removeDownloads,
-                        eraseData: { try await apiClient.forAccount($0).eraseAccountData() },
+                        eraseData: {
+                            try await apiClient.forAccount($0).eraseAccountData(serverDeletesIdentity: account.provider != .apple)
+                        },
+                        eraseServerIdentity: { try await apiClient.forAccount($0).eraseServerIdentity() },
                         eraseLibrary: { try personalRoutesStore.eraseLibrary(for: $0) },
                         eraseDownloads: { try await offlineDownloadsStore.removeAllForAccountDeletion() }
                     )

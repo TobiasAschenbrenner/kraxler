@@ -148,13 +148,23 @@ nonisolated struct APIClient: Sendable {
         try await authenticatedRequest(url: baseURL.appending(path: "api/v1/me/profile"), method: "GET")
     }
 
-    func eraseAccountData() async throws {
+    func eraseAccountData(serverDeletesIdentity: Bool) async throws {
         struct Receipt: Decodable, Sendable { let erased: Bool }
+        let path = serverDeletesIdentity ? "api/v1/me/account/data" : "api/v1/me/account-data"
         let response: ItemResponse<Receipt> = try await authenticatedRequest(
-            url: baseURL.appending(path: "api/v1/me/account-data"),
+            url: baseURL.appending(path: path),
             method: "DELETE", body: ["confirm": true]
         )
         guard response.data.erased else { throw APIClientError.invalidResponse }
+    }
+
+    func eraseServerIdentity() async throws {
+        struct Receipt: Decodable, Sendable { let identityDeleted: Bool }
+        let response: ItemResponse<Receipt> = try await authenticatedRequest(
+            url: baseURL.appending(path: "api/v1/me/account"),
+            method: "DELETE", body: ["confirm": true]
+        )
+        guard response.data.identityDeleted else { throw APIClientError.invalidResponse }
     }
 
     func updateUserProfile(_ profile: UserProfile) async throws -> UserProfile {

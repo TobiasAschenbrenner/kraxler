@@ -13,6 +13,7 @@ import { environment } from "../config/environment.js";
 export interface AuthenticatedUser {
   userId: string;
   authTime?: number;
+  provider?: string;
 }
 
 export type AuthTokenVerifier = (
@@ -80,7 +81,11 @@ export function accountForVerifiedToken(
 export const firebaseTokenVerifier = (auth: () => Auth): AuthTokenVerifier => async (idToken, checkRevoked = false) => {
   try {
     const decodedToken = await auth().verifyIdToken(idToken, checkRevoked);
-    return { ...accountForVerifiedToken(decodedToken), authTime: decodedToken.auth_time };
+    return {
+      ...accountForVerifiedToken(decodedToken),
+      authTime: decodedToken.auth_time,
+      provider: decodedToken.firebase.sign_in_provider,
+    };
   } catch (error) {
     if (error instanceof ApiError || error instanceof InvalidAuthTokenError) {
       throw error;

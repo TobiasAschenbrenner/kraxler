@@ -131,6 +131,8 @@ struct AccountDeletionDialog: View {
         } catch VerificationFailure.recentLogin, VerificationFailure.expiredSession {
             needsSignIn = true
             error = "Please sign in again to delete your account."
+        } catch APIClientError.httpStatus(404), APIClientError.httpStatus(412) {
+            error = "Account deletion is temporarily unavailable. Try again later."
         } catch APIClientError.httpStatus(409) {
             error = "A save is still in progress. Try again shortly."
         } catch VerificationFailure.offline {

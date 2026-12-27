@@ -1,5 +1,6 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 
+import type { IdentityDeletion } from "../../auth/identity-deletion.js";
 import { databaseIsReady } from "../../database/mongo.js";
 
 export const healthRouter = Router();
@@ -23,3 +24,19 @@ healthRouter.get("/ready", (_request, response) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+// Check deployment readiness without touching a user. Coalesce probes and keep
+// the result for a minute. Actual deletion always checks permissions afresh.
+export function accountDeletionReadiness(identity?: IdentityDeletion): RequestHandler {
+  let expires = 0;
+  let probe: Promise<boolean> | undefined;
+  return async (_request, response) => {
+    if (!probe || Date.now() >= expires) {
+      expires = Date.now() + 60_000;
+      probe = identity?.available().catch(() => false) ?? Promise.resolve(false);
+    }
+    const ready = await probe && databaseIsReady();
+    response.set("Cache-Control", "no-store");
+    response.status(ready ? 200 : 503).json({ status: ready ? "ready" : "not_ready" });
+  };
+}

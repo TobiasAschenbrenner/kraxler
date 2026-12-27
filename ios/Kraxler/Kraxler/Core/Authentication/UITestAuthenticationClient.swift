@@ -91,8 +91,8 @@ private final class UITestAuthenticationState {
             ),
             prepareDeletion: { [self] user in
                 guard user.id == account?.id else { throw AuthSessionError.signedOut }
-                if ProcessInfo.processInfo.arguments.contains("-ui-test-stale-deletion") {
-                    throw VerificationFailure.recentLogin
+                if ProcessInfo.processInfo.arguments.contains("-ui-test-expired-deletion") {
+                    throw VerificationFailure.expiredSession
                 }
                 return { [self] in updateAccount(nil) }
             },

@@ -29,8 +29,8 @@ struct AuthenticationClient {
     let createAccount: (_ email: String, _ password: String) async throws -> AuthenticatedAccount
     let verification: EmailVerificationClient
     // A one-use operation bound to the verified current identity.
-    typealias DeleteIdentity = @MainActor () async throws -> Void
-    let prepareDeletion: (AuthenticatedAccount) async throws -> DeleteIdentity
+    typealias FinishDeletion = @MainActor () async throws -> Void
+    let prepareDeletion: (AuthenticatedAccount) async throws -> FinishDeletion
     let signOut: () throws -> Void
     let idToken: (_ accountID: String?) async throws -> String?
 }
@@ -138,7 +138,7 @@ extension AuthenticationClient {
 
     static func prepareFirebaseDeletion(
         _ account: AuthenticatedAccount, auth: Auth
-    ) async throws -> DeleteIdentity {
+    ) async throws -> FinishDeletion {
         func currentUser() throws -> FirebaseAuth.User {
             guard let user = auth.currentUser, user.uid == account.id else {
                 throw VerificationFailure.expiredSession
@@ -146,53 +146,33 @@ extension AuthenticationClient {
             return user
         }
 
-        func refreshSession() async throws -> AuthTokenResult {
-            let user = try currentUser()
-            do { return try await user.getIDTokenResult(forcingRefresh: true) }
-            catch { throw VerificationFailure(error) }
-        }
-
-        // A refresh checks the session but does not renew the original sign-in.
-        // Match the server's five-minute window using Firebase's own timestamps.
-        var appleCode: String?
-        let credential: AuthCredential?
+        _ = try currentUser()
         switch account.provider {
         case .password, .google:
-            let token = try await refreshSession()
-            if token.issuedAtDate.timeIntervalSince(token.authDate) <= 300 {
-                credential = nil
-            } else if account.provider == .google {
-                guard let presenter = UIApplication.shared.kraxlerTopViewController else {
-                    throw VerificationFailure.unavailable
+            // Firebase Admin removes the identity after cleanup. Calling user.delete()
+            // on this device would impose Firebase's recent-login requirement again.
+            return {
+                if let active = auth.currentUser {
+                    guard active.uid == account.id else { throw AuthSessionError.signedOut }
+                    try auth.signOut()
                 }
-                credential = try await googleCredential(presenter)
-            } else {
-                throw VerificationFailure.recentLogin
+                if account.provider == .google { GIDSignIn.sharedInstance.signOut() }
             }
         case .apple:
-            // Apple requires a new authorization code to revoke access.
             guard let window = UIApplication.shared.kraxlerKeyWindow else { throw VerificationFailure.unavailable }
             let (apple, code) = try await appleCredential(window)
             guard let code, let value = String(data: code, encoding: .utf8), !value.isEmpty else {
                 throw AuthenticationClientError.appleCredentialMissing
             }
-            credential = apple
-            appleCode = value
-        }
-        if let credential {
-            _ = try await currentUser().reauthenticate(with: credential)
-            _ = try await refreshSession()
-        }
-        _ = try currentUser()
-        return { [appleCode] in
-            if let appleCode {
+            _ = try await currentUser().reauthenticate(with: apple)
+            _ = try await currentUser().getIDTokenResult(forcingRefresh: true)
+            return {
                 _ = try currentUser()
-                try await auth.revokeToken(withAuthorizationCode: appleCode)
+                try await auth.revokeToken(withAuthorizationCode: value)
+                let user = try currentUser()
+                do { try await user.delete() }
+                catch { throw VerificationFailure(error) }
             }
-            let user = try currentUser()
-            do { try await user.delete() }
-            catch { throw VerificationFailure(error) }
-            if account.provider == .google { GIDSignIn.sharedInstance.signOut() }
         }
     }
 }

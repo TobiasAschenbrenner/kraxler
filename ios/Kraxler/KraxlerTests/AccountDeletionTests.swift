@@ -5,7 +5,7 @@ import Testing
 
 extension KraxlerTests {
     @Test
-    func deletionRequiresMatchingIdentityAndRecentSignIn() async throws {
+    func deletionRequiresMatchingActiveIdentity() async throws {
         let user = AuthenticatedAccount(id: "alice", email: "alice@example.test")
         let spy = AuthenticationClientSpy(account: user)
         let session = AuthSession(client: spy.client)
@@ -14,18 +14,19 @@ extension KraxlerTests {
         spy.onPrepareDeletion = { _ in
             session.cancelDeletionConfirmation()
             #expect(session.showDeletion)
-            throw VerificationFailure.recentLogin
+            throw VerificationFailure.expiredSession
         }
         spy.onDelete = { Issue.record("Unexpected identity removal") }
         func attempt() async throws {
             try await session.deleteAccount(
                 user, removeDownloads: true,
                 eraseData: { _ in Issue.record("Unexpected data removal") },
+                eraseServerIdentity: { _ in Issue.record("Unexpected server identity removal") },
                 eraseLibrary: { _ in Issue.record("Unexpected library removal") },
                 eraseDownloads: { Issue.record("Unexpected download removal") }
             )
         }
-        await #expect(throws: VerificationFailure.recentLogin) { try await attempt() }
+        await #expect(throws: VerificationFailure.expiredSession) { try await attempt() }
         #expect(session.pendingRemoval == nil)
         #expect(session.account == user)
         session.cancelDeletionConfirmation()
@@ -51,11 +52,14 @@ extension KraxlerTests {
             try await session.deleteAccount(
                 user, removeDownloads: true,
                 eraseData: { _ in throw error },
+                eraseServerIdentity: { _ in Issue.record("Unexpected server identity removal") },
                 eraseLibrary: { _ in Issue.record("Unexpected local removal") },
                 eraseDownloads: { Issue.record("Unexpected download removal") }
             )
         }
-        await #expect(throws: VerificationFailure.recentLogin) { try await attempt(.httpStatus(401)) }
+        await #expect(throws: APIClientError.httpStatus(412)) { try await attempt(.httpStatus(412)) }
+        #expect(session.pendingRemoval == nil && session.account == user)
+        await #expect(throws: VerificationFailure.expiredSession) { try await attempt(.httpStatus(401)) }
         #expect(session.pendingRemoval == nil)
         #expect(defaults.object(forKey: "pendingDeletion.alice") == nil)
         session.cancelDeletionConfirmation()
@@ -63,7 +67,7 @@ extension KraxlerTests {
 
         session.showDeletion = true
         await #expect(throws: APIClientError.invalidResponse) { try await attempt(.invalidResponse) }
-        await #expect(throws: VerificationFailure.recentLogin) { try await attempt(.httpStatus(401)) }
+        await #expect(throws: VerificationFailure.expiredSession) { try await attempt(.httpStatus(401)) }
         #expect(session.pendingRemoval == true)
         session.cancelDeletionConfirmation()
         #expect(session.showDeletion)
@@ -101,10 +105,11 @@ extension KraxlerTests {
         try await session.deleteAccount(
             user, removeDownloads: false,
             eraseData: { events.append($0) },
+            eraseServerIdentity: { events.append("server-" + $0) },
             eraseLibrary: { try library.eraseLibrary(for: $0); events.append("library") },
             eraseDownloads: { Issue.record("Downloads must be kept") }
         )
-        #expect(events == ["session", "alice", "library", "identity"])
+        #expect(events == ["session", "alice", "library", "server-alice", "identity"])
         #expect(session.account == nil)
         #expect(session.pendingRemoval == nil)
         #expect(try cache.read(for: user.id) == nil)
@@ -140,6 +145,7 @@ extension KraxlerTests {
             try await first.deleteAccount(
                 user, removeDownloads: false,
                 eraseData: { _ in throw URLError(.timedOut) },
+                eraseServerIdentity: { _ in Issue.record("Unexpected server identity removal") },
                 eraseLibrary: { _ in Issue.record("Server has not confirmed erasure") },
                 eraseDownloads: { Issue.record("Not requested") }
             )
@@ -156,7 +162,9 @@ extension KraxlerTests {
         func finish() async throws {
             try await retry.deleteAccount(
                 user, removeDownloads: false,
-                eraseData: { _ in }, eraseLibrary: { _ in },
+                eraseData: { _ in },
+                eraseServerIdentity: { _ in Issue.record("Unexpected server identity removal") },
+                eraseLibrary: { _ in },
                 eraseDownloads: { Issue.record("Not requested") }
             )
         }
@@ -182,10 +190,12 @@ extension KraxlerTests {
         let spy = AuthenticationClientSpy(account: user)
         let session = AuthSession(client: spy.client)
         session.start()
+        var removedIDs: [String] = []
         func erase() async throws {
             try await session.deleteAccount(
                 user, removeDownloads: true,
-                eraseData: { _ in }, eraseLibrary: { _ in },
+                eraseData: { _ in }, eraseServerIdentity: { removedIDs.append($0) },
+                eraseLibrary: { _ in },
                 eraseDownloads: { try await downloads.removeAllForAccountDeletion() }
             )
         }
@@ -193,10 +203,12 @@ extension KraxlerTests {
         await #expect(throws: (any Error).self) { try await erase() }
         #expect(session.account == user && session.pendingRemoval == true)
         #expect(try offline.manifest(for: Self.offlineArea.id) != nil)
+        #expect(removedIDs.isEmpty)
         maps.removalError = nil
         maps.unfinished.insert("partial")
         try await erase()
         #expect(session.account == nil)
+        #expect(removedIDs == [user.id])
         #expect(maps.downloadedAreaIDsValue.isEmpty && maps.unfinished.isEmpty)
         #expect(try offline.manifest(for: Self.offlineArea.id) == nil)
     }
@@ -209,6 +221,20 @@ extension KraxlerTests {
             #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer test-token")
             return Self.response(for: request, body: #"{"data":{"erased":false}}"#)
         }
-        await #expect(throws: APIClientError.invalidResponse) { try await client.eraseAccountData() }
+        await #expect(throws: APIClientError.invalidResponse) { try await client.eraseAccountData(serverDeletesIdentity: false) }
+    }
+    @Test
+    func serverDeletionRequiresSeparateDataAndIdentityReceipts() async throws {
+        let client = makeClient(authTokenProvider: { "test-token" }) { request in
+            #expect(request.httpMethod == "DELETE")
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer test-token")
+            if request.url?.path == "/api/v1/me/account/data" {
+                return Self.response(for: request, body: #"{"data":{"erased":true}}"#)
+            }
+            #expect(request.url?.path == "/api/v1/me/account")
+            return Self.response(for: request, body: #"{"data":{"identityDeleted":false}}"#)
+        }
+        try await client.eraseAccountData(serverDeletesIdentity: true)
+        await #expect(throws: APIClientError.invalidResponse) { try await client.eraseServerIdentity() }
     }
 }

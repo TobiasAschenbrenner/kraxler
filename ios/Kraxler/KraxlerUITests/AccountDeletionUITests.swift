@@ -47,9 +47,9 @@ final class AccountDeletionUITests: XCTestCase {
         XCTAssertFalse(app.buttons["map-profile-button"].exists)
     }
 
-    func testOldSessionOffersSignInWithoutDeletingOrRequestingPassword() {
+    func testExpiredSessionOffersSignInWithoutDeletingOrRequestingPassword() {
         continueAfterFailure = false
-        let app = launchApp(appearance: "light", extra: ["-ui-test-stale-deletion"])
+        let app = launchApp(appearance: "light", extra: ["-ui-test-expired-deletion"])
         openConfirmation(app)
         let confirm = app.buttons["delete-confirm"]
         confirm.tap()

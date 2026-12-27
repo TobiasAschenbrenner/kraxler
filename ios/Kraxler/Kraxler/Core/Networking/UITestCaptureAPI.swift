@@ -190,7 +190,10 @@
         func response(for request: URLRequest) throws -> Any {
             try lock.withLock {
                 let path = request.url!.path
-                if path == "/api/v1/me/account-data", request.httpMethod == "DELETE" {
+                if path == "/api/v1/me/account", request.httpMethod == "DELETE" {
+                    return ["identityDeleted": true]
+                }
+                if ["/api/v1/me/account-data", "/api/v1/me/account/data"].contains(path), request.httpMethod == "DELETE" {
                     if failDeletionOnce {
                         failDeletionOnce = false
                         throw URLError(.notConnectedToInternet)

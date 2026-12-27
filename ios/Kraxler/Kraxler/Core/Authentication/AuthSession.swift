@@ -182,6 +182,7 @@ final class AuthSession {
     func deleteAccount(
         _ user: AuthenticatedAccount, removeDownloads: Bool,
         eraseData: (String) async throws -> Void,
+        eraseServerIdentity: (String) async throws -> Void,
         eraseLibrary: (String) throws -> Void,
         eraseDownloads: () async throws -> Void
     ) async throws {
@@ -194,7 +195,7 @@ final class AuthSession {
 
         deleting = true
         defer { deleting = false }
-        let deleteIdentity = try await client.prepareDeletion(user)
+        let finishDeletion = try await client.prepareDeletion(user)
         try checkAccount()
 
         let wasPending = pendingRemoval != nil
@@ -202,14 +203,19 @@ final class AuthSession {
         pendingRemoval = removeDownloads
         do {
             try await eraseData(user.id)
-        } catch let error as APIClientError where error == .httpStatus(401) || error == .authenticationRequired {
-            // The session can expire between the token check and the request.
-            // A rejected first request hasn't erased anything. Keep prior retries.
+        } catch let error as APIClientError {
+            // These responses are issued before erasure starts, including when
+            // the backend is still awaiting its Firebase permission.
+            let expired = error == .httpStatus(401) || error == .authenticationRequired
+            guard expired || [.httpStatus(403), .httpStatus(404), .httpStatus(412)].contains(error) else {
+                throw error
+            }
             if !wasPending {
                 defaults?.removeObject(forKey: deletionKey(user.id))
                 if account?.id == user.id { pendingRemoval = nil }
             }
-            throw VerificationFailure.recentLogin
+            if expired { throw VerificationFailure.expiredSession }
+            throw error
         }
         try checkAccount()
         try eraseLibrary(user.id)
@@ -223,7 +229,14 @@ final class AuthSession {
             try checkAccount()
         }
         // Keep the sign-in identity available for retry until cleanup is confirmed.
-        try await deleteIdentity()
+        if user.provider != .apple {
+            do {
+                try await eraseServerIdentity(user.id)
+            } catch APIClientError.httpStatus(401), APIClientError.authenticationRequired {
+                throw VerificationFailure.expiredSession
+            }
+        }
+        try await finishDeletion()
         defaults?.removeObject(forKey: deletionKey(user.id))
         if account?.id == user.id { receive(nil) }
     }

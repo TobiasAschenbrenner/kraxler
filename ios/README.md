@@ -48,9 +48,9 @@ The app caches choices by account. Pending preferences and the setup result sync
 
 ## Account deletion
 
-When the connected backend advertises account deletion, open **Profile → Edit Profile → Delete account**. The confirmation card shows the offline area count when downloads are available. They stay by default. Selecting the checkbox removes local copies for everyone on that iPhone. The second **Delete account** tap uses the current session without a password field. The server requires sign-in within five minutes. An older email session offers **Sign in again**. Google can request a fresh sign-in and Apple needs an authorization code for revocation. Until deletion starts, tapping outside the dialog works like **Cancel** and clears the checkbox. Outside taps cannot dismiss an active or interrupted deletion.
+When the connected backend advertises account deletion, open **Profile → Edit Profile → Delete account**. The confirmation card shows the offline area count when downloads are available. They stay by default. Selecting the checkbox removes local copies for everyone on that iPhone. The second **Delete account** tap uses the current session without a password field. Email and Google sessions work regardless of sign-in age. Expired or revoked sessions require sign-in again. Apple needs a new authorization code for revocation. Until deletion starts, tapping outside the dialog works like **Cancel** and clears the checkbox. Outside taps cannot dismiss an active or interrupted deletion.
 
-After confirmation the app pauses personal sync, requests server erasure, clears the account's local library and pending edits, and handles optional download cleanup. It revokes Apple authorization for Apple accounts and deletes the current Firebase user last. If interrupted, the same user can retry after signing in. The app remembers the pending choice locally and always asks for confirmation again.
+After confirmation the app pauses personal sync, requests server erasure, clears the account's local library and pending edits, and handles optional download cleanup. For email and Google it requests server-side identity deletion last, then signs out locally. Apple accounts use provider revocation and Firebase deletion on the device. If interrupted, the same user can retry after signing in. The app remembers the pending choice locally and always asks for confirmation again.
 
 ## Account verification
 
@@ -67,7 +67,7 @@ TEST_RUNNER_KRAXLER_AUTH_EMULATOR=1 xcodebuild test \
 
 ### Device checks before merging
 
-- Use disposable accounts only. Cancel deletion and check that the account still works. Try a session older than five minutes and cancel the sign-in prompt. After a fresh sign-in, confirm deletion once with downloads kept, verify immediate sign-out and register with the same email. Verify again, check that setup starts fresh and confirm the old saved routes, ticks and profile are absent. Repeat with download removal on a test device.
+- Use disposable accounts only. Cancel deletion and check that the account still works. Try an email or Google session older than five minutes. Confirm deletion once with downloads kept, verify immediate sign-out and register with the same email. Verify again, check that setup starts fresh and confirm the old saved routes, ticks and profile are absent. Repeat with download removal on a test device.
 - Check Apple and Google reauthentication, including cancellation, on a signed device. Simulated provider screens do not verify live provider configuration.
 
 - Register with email and password. Confirm the map stays closed, including after relaunch. Check that resend unlocks after 30 seconds. Open the link on a second device and return to Kraxler. Your profile should open automatically.

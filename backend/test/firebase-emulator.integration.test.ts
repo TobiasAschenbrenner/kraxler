@@ -74,7 +74,7 @@ it.skipIf(process.env.KRAXLER_AUTH_EMULATOR !== "1")("verifies registration, res
   await post("delete", { idToken: reused.idToken });
 });
 
-it.skipIf(process.env.KRAXLER_AUTH_EMULATOR !== "1")("rejects stale sign-ins and lets a new account reuse the address", async () => {
+it.skipIf(process.env.KRAXLER_AUTH_EMULATOR !== "1")("deletes an older active session via Admin, rejects its old token and permits email reuse", async () => {
   const database = await MongoMemoryServer.create({ binary: { version: "8.2.6" } });
   const previous = process.env.FIREBASE_AUTH_EMULATOR_HOST;
   process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9515";
@@ -94,18 +94,27 @@ it.skipIf(process.env.KRAXLER_AUTH_EMULATOR !== "1")("rejects stale sign-ins and
       expect(result.localId).toBe(record.uid);
       return result;
     };
-    const app = createApp({ verifyAuthToken: firebaseTokenVerifier(() => admin) });
+    const verify = firebaseTokenVerifier(() => admin);
+    const app = createApp({
+      verifyAuthToken: async (token, checkRevoked) => ({
+        ...await verify(token, checkRevoked),
+        // Model a day-old sign-in without changing the emulator's token or clock.
+        authTime: Math.floor(Date.now() / 1000) - 86_400,
+      }),
+      identityDeletion: { available: async () => true, remove: uid => admin.deleteUser(uid) },
+    });
     const first = await create();
     const put = (token: string) => request(app).put("/api/v1/me/profile").auth(token, { type: "bearer" })
       .send({ displayName: "Example", usesDefaultAvatar: true, avatarBase64: null });
     await put(first.idToken).expect(200);
-    await request(app).delete("/api/v1/me/account-data").auth(first.idToken, { type: "bearer" })
-      .send({ confirm: true }).expect(200);
-    const deleted = await fetch(auth + "delete?key=demo", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ idToken: first.idToken }),
-    });
-    expect(deleted.ok).toBe(true);
+    const erase = (path: string) => request(app).delete("/api/v1/me/" + path)
+      .auth(first.idToken, { type: "bearer" }).send({ confirm: true });
+    await erase("account-data").expect(401);
+    await erase("account/data").expect(200);
+    expect((await admin.getUser(first.localId)).email).toBe(email);
+    await erase("account").expect(200, { data: { identityDeleted: true } });
+    await expect(admin.getUser(first.localId)).rejects.toMatchObject({ code: "auth/user-not-found" });
+    await erase("account").expect(401);
     const second = await create();
     expect(second.localId).not.toBe(first.localId);
     // The emulator always checks revocation, including for ordinary writes.

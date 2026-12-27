@@ -57,10 +57,20 @@ extension KraxlerTests {
         try auth.signOut()
         let login = try await auth.signIn(withEmail: replacement, password: password)
         #expect(login.user.uid == pending.id)
-        let delete = try await AuthenticationClient.prepareFirebaseDeletion(
+        let finish = try await AuthenticationClient.prepareFirebaseDeletion(
             AuthenticatedAccount(firebaseUser: login.user), auth: auth
         )
-        try await delete()
+        // Simulate the server deleting this disposable account while the phone
+        // still holds its local sign-in. The app must only sign out from here.
+        let endpoint = try #require(URL(string: "http://127.0.0.1:9515/identitytoolkit.googleapis.com/v1/accounts:delete?key=demo"))
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let token = try await login.user.getIDToken()
+        request.httpBody = try JSONEncoder().encode(["idToken": token])
+        let (_, deletion) = try await URLSession.shared.data(for: request)
+        try #require((deletion as? HTTPURLResponse)?.statusCode == 200)
+        try await finish()
         #expect(auth.currentUser == nil)
         let reused = try await auth.createUser(withEmail: replacement, password: password)
         #expect(reused.user.uid != pending.id)

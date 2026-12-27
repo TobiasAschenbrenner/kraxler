@@ -5,6 +5,7 @@ import Observation
 @MainActor
 @Observable
 final class ProfileStore {
+    let searchHistory: SearchHistory
     var value: UserProfile?
     private(set) var loadFailed = false
     private(set) var preferences: ClimbingPreferences
@@ -15,6 +16,7 @@ final class ProfileStore {
     private(set) var supportsAccountDeletion = false
 
     static func erasePreferences(for id: String, from defaults: UserDefaults) {
+        SearchHistory.erase(for: id, from: defaults)
         ClimbingPreferences.remove(for: id, from: defaults)
         defaults.removeObject(forKey: pendingKey(id))
     }
@@ -25,6 +27,7 @@ final class ProfileStore {
 
     init(accountID: String, defaults: UserDefaults = .standard) {
         self.accountID = accountID
+        searchHistory = SearchHistory(accountID: accountID, defaults: defaults)
         self.defaults = defaults
         preferences = ClimbingPreferences.load(for: accountID, from: defaults)
         // The last offline edit takes precedence over the last synced choices.

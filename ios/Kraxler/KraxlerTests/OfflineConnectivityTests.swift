@@ -60,6 +60,14 @@ struct OfflineConnectivityTests {
         var filters = RouteFilters()
         filters.lengthMin = 10
         #expect(try await repository.routes(for: Self.area.id, filters: filters).value.isEmpty)
+        let discovery = try await repository.discovery(near: nil)
+        #expect(discovery.source == .offline)
+        #expect(discovery.areas.map(\.id) == [Self.area.id])
+        #expect(await discovery.suggestedRoutes(for: .init(styles: []), excluding: []).map(\.id) == [Self.route.id])
+        repository.updateOfflineInventory([])
+        let empty = try await repository.discovery(near: nil)
+        #expect(empty.areas.isEmpty)
+        #expect(await empty.suggestedRoutes(for: .init(styles: []), excluding: []).isEmpty)
         #expect(OfflineURLProtocol.requestCount == 0)
         monitor.update(isConnected: true)
     }

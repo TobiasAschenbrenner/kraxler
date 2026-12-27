@@ -16,6 +16,14 @@ Use the shared components under `Kraxler/Kraxler/Features/App` when adding a car
 
 Check slow drags in both directions, release halfway, and try Back from a route or Filters in both card heights. Test Filters from both the map and an area. Keep counting off the main thread and read the expansion tint only in the backgrounds of expensive controls. Test both appearances and keep the keyboard open when checking collapse.
 
+### Search
+
+With fewer than two characters in the field, show up to six illustrated areas in a freely scrolling strip. Page Recents three at a time, up to nine. Keep up to five suggested routes in a vertical list. Both horizontal gestures work at half height. Use the same rock artwork in the strip and area list. The pictures illustrate climbing styles and do not identify the geology of a particular site.
+
+Keep the most recent 30 distinct selections per account on the device. Opening an area pin counts as a visit. Filter for usable downloads before selecting the offline preview or clearing a group. Check that removing an item brings the next one forward and that Undo restores the original order.
+
+Distances are straight-line estimates from a recent authorized location. Without a fix, sort areas alphabetically and hide distances. Grade ranges use approximate comparisons between Font and V-scale or French and UIAA. Always display the original grade. Choosing only a grade system in Filters limits results to that system.
+
 ## Requirements
 
 - Xcode 27 or later

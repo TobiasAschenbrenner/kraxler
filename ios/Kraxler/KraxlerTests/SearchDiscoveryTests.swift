@@ -1,0 +1,162 @@
+import CoreLocation
+import Foundation
+import Testing
+@testable import Kraxler
+
+@MainActor
+struct SearchDiscoveryTests {
+    private func area(_ id: String, longitude: Double = 0) -> ClimbingArea {
+        ClimbingArea(id: id, name: id, type: .climbingArea,
+                     location: .init(type: "Point", coordinates: [longitude, 0]))
+    }
+
+    private func entry(_ id: String, in area: ClimbingArea, grade: String = "V3") -> MapRoute {
+        MapRoute(climbingAreaId: area.id, route: ClimbingRoute(
+            id: id, areaId: area.id, name: id, location: area.location,
+            discipline: .bouldering, grade: .init(system: .vScale, value: grade, rank: 7),
+            styles: [], lengthMeters: nil, pitches: nil, description: nil
+        ))
+    }
+
+    @Test
+    func previewRefillsAndHistoryIsPrivatePerAccount() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let history = ProfileStore(accountID: "one", defaults: defaults).searchHistory
+        let all = (0..<35).map { area(String($0)) }
+        for item in all { history.record(area: item, fromMap: true) }
+        #expect(history.visits.count == 30)
+        #expect(history.visits.last?.id == .area("5"))
+        history.record(area: all[24], fromMap: false)
+        #expect(history.visits.first?.id == .area("24"))
+        #expect(history.visits.first?.fromMap == false)
+        #expect(history.visits.count == 30)
+        let catalog = SearchDiscovery(ordered: all.map { ($0, nil) }, entries: [], source: .remote)
+        let before = catalog.recents(history.visits)
+        history.remove([.area("24")])
+        let preview = catalog.recents(history.visits).prefix(SearchHistory.previewLimit)
+        #expect(preview.count == 9)
+        #expect(preview.last?.id == before[9].id)
+        #expect(SearchHistory(accountID: "one", defaults: defaults).visits == history.visits)
+        #expect(SearchHistory(accountID: "two", defaults: defaults).visits.isEmpty)
+        ProfileStore.erasePreferences(for: "one", from: defaults)
+        #expect(SearchHistory(accountID: "one", defaults: defaults).visits.isEmpty)
+    }
+
+    @Test
+    func offlineClearAndUndoKeepUnavailableHistoryAndDistinctRouteIDs() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let history = SearchHistory(accountID: "test", defaults: defaults)
+        let local = area("shared-id")
+        let route = entry(local.id, in: local)
+        let older = Date.now.addingTimeInterval(-8 * 86400)
+        history.record(area: local, fromMap: true, now: older)
+        history.record(route: route.route, parentID: local.id)
+        for index in 0..<12 { history.record(area: area(String(index)), fromMap: false) }
+        let original = history.visits
+        let catalog = SearchDiscovery(ordered: [(local, nil)], entries: [route], source: .offline)
+        let visible = catalog.recents(original)
+        #expect(visible.map(\.id) == [.route(local.id), .area(local.id)])
+        #expect(visible.map { $0.visit.isThisWeek() } == [true, false])
+        history.remove(Set(visible.map(\.id)))
+        #expect(history.visits.count == 12)
+        #expect(catalog.recents(history.visits).isEmpty)
+        history.restore(visible.map(\.visit))
+        #expect(history.visits == original)
+        let withoutRoute = SearchDiscovery(ordered: [(local, nil)], entries: [], source: .offline)
+        #expect(withoutRoute.recents(original).map(\.id) == [.area(local.id)])
+    }
+
+    @Test
+    func distanceIsStraightLineAndWindowWrapsAcrossTheDateLine() async throws {
+        let areas = [area("A", longitude: -179.9), area("B", longitude: 179.99)]
+        let ordered = await SearchDiscovery.orderForDisplay(areas, near: CLLocation(latitude: 0, longitude: 179.995))
+        #expect(ordered.map(\.0.id) == ["B", "A"])
+        let metres = try #require(ordered.first?.1)
+        #expect((550..<560).contains(metres))
+        let window = try #require(SearchDiscovery.routeWindow(for: ordered))
+        #expect(window.queryRegions.count == 2)
+        #expect(areas.allSatisfy { window.contains($0.location) })
+        let alphabetical = await SearchDiscovery.orderForDisplay(areas.reversed(), near: nil)
+        #expect(alphabetical.map(\.0.id) == ["A", "B"])
+        #expect(alphabetical.allSatisfy { $0.1 == nil })
+    }
+
+    @Test
+    func approximateEquivalenceOnlyWithinSameDisciplineFamily() {
+        let boulder = entry("a", in: area("A")).route
+        #expect(boulder.matches(.init(gradeSystem: .fontainebleau, gradeMin: "6A", gradeMax: "6A")))
+        #expect(!boulder.matches(.init(gradeSystem: .fontainebleau, gradeMin: "6B")))
+        #expect(!boulder.matches(.init(gradeSystem: .fontainebleau)))
+        #expect(!boulder.matches(.init(gradeSystem: .french, gradeMin: "1")))
+        let font = ClimbingRoute.Grade(system: .fontainebleau, value: "6A+", rank: 23)
+        #expect(font.matches(scale: .vScale, minimum: "V3", maximum: "V3"))
+        #expect(!font.matches(scale: .fontainebleau, minimum: nil, maximum: "6A"))
+        let rope = ClimbingRoute.Grade(system: .uiaa, value: "7−", rank: 16)
+        #expect(rope.matches(scale: .french, minimum: "6a", maximum: "6b"))
+        #expect(!rope.matches(scale: .vScale, minimum: "V0", maximum: nil))
+        #expect(!rope.matches(scale: .french, minimum: "bogus", maximum: nil))
+    }
+
+    @Test
+    func fiveVerticalSuggestionsUsePreferencesNearbyVarietyAndOriginalGrades() async {
+        let a = area("A"), b = area("B")
+        let routes = (0..<8).map { entry(String($0), in: a) } + [entry("x", in: b), entry("hard", in: a, grade: "V9")]
+        let catalog = SearchDiscovery(ordered: [(a, 300), (b, 500)], entries: routes, source: .offline)
+        let preference = ProfilePreferences.Style(discipline: .bouldering, scale: .fontainebleau,
+                                                  minimum: "6A", maximum: "6A+")
+        let suggestions = await catalog.suggestedRoutes(for: .init(styles: [preference]), excluding: ["0"])
+        #expect(suggestions.map(\.id) == ["1", "x", "2", "3", "4"])
+        #expect(suggestions.allSatisfy { $0.grade == "V3" })
+        let other = ProfilePreferences.Style(discipline: .sport, scale: .french, minimum: nil, maximum: nil)
+        #expect(await catalog.suggestedRoutes(for: .init(styles: [other]), excluding: []).isEmpty)
+        #expect(catalog.areas.first?.rock == SearchArea.illustration(id: a.id, discipline: .bouldering))
+    }
+}
+
+extension KraxlerTests {
+    @Test
+    func discoveryCachesSummariesButNeverUsesAnOnlineResultAfterDisconnect() async throws {
+        let calls = ThreadSafeCounter()
+        let client = makeClient { request in
+            _ = calls.incrementAndGet()
+            let data: Data
+            switch request.url?.path {
+            case "/api/v1/areas":
+                data = try JSONEncoder().encode([Self.offlineArea])
+            case "/api/v1/map-routes":
+                #expect(request.url?.query?.contains("bbox=-180") == false)
+                data = try JSONEncoder().encode([MapRoute(climbingAreaId: Self.offlineArea.id, route: Self.offlineRoute)])
+            case "/api/v1/areas/area-1/routes":
+                #expect(request.url?.query == nil)
+                data = try JSONEncoder().encode([Self.offlineRoute])
+            default:
+                Issue.record("Discovery should not load route details or topos")
+                data = Data("[]".utf8)
+            }
+            return Self.response(for: request, body: "{\"data\":\(String(decoding: data, as: UTF8.self))}")
+        }
+        let monitor = ConnectivityMonitor()
+        monitor.update(isConnected: true)
+        let repository = ClimbingRepository(apiClient: client, connectivity: monitor)
+        let catalog = try await repository.discovery(near: nil)
+        #expect(catalog.source == .remote)
+        #expect(catalog.areas.first?.metres == nil)
+        let located = try await repository.discovery(near: CLLocation(latitude: 48, longitude: 2))
+        #expect(located.areas.first?.metres != nil)
+        #expect(calls.value == 2)
+        let filters = RouteFilters(gradeSystem: .vScale, gradeMin: "V3", gradeMax: "V3")
+        #expect(try await repository.routes(for: Self.offlineArea.id, filters: filters).value == [Self.offlineRoute])
+        monitor.update(isConnected: false)
+        let offline = try await repository.discovery(near: nil)
+        #expect(offline.source == .offline)
+        #expect(offline.areas.isEmpty)
+        #expect(calls.value == 3)
+        monitor.update(isConnected: true)
+        _ = try await repository.discovery(near: nil)
+        #expect(calls.value == 5)
+    }
+}

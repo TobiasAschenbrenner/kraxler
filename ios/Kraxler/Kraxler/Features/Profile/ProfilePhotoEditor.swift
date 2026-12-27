@@ -41,7 +41,7 @@ struct ProfilePhotoEditor: View {
             return Image(uiImage: photo)
         }
         // Displaying an offline copy must never turn a name edit into a new upload.
-        return session.avatar.image
+        return session.profileIdentity.image
     }
 
     var body: some View {

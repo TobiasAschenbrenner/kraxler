@@ -131,7 +131,7 @@ struct EditProfileScreen: View {
             let update = draft.update
             let profile = try await apiClient.updateUserProfile(update)
             guard session.account?.id == account.id else { return }
-            session.avatar.didSave(profile, upload: update.avatarData, accountID: account.id)
+            session.profileIdentity.didSave(profile, upload: update.avatarData, accountID: account.id)
             onSave(profile)
             dismiss()
         } catch {

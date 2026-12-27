@@ -46,11 +46,13 @@ Continue opens climbing preferences immediately and saves a changed name or phot
 
 The app caches choices by account. Pending preferences and the setup result sync when the profile API advertises support, on launch or reconnect. Older servers still handle names and photos. The map opens without waiting for preference sync.
 
-## Offline profile photo
+## Offline profile
 
-After a successful save or first online load, the map and Profile share a 256 × 256 thumbnail of up to 48 KiB. It lives in Application Support with complete file protection in a folder excluded from backups. The local record contains the thumbnail and fingerprints of its owner and source. A renewed Cloudinary link for the same photo reuses the saved copy. The URL and its signature stay out of the record.
+After a successful save or online profile load, Profile can show the last confirmed name and picture on an offline launch. The name works without a photo and survives a photo download failure or removal. The map and Profile share a 256 × 256 thumbnail of up to 48 KiB. A renewed Cloudinary link for the same photo reuses the saved copy.
 
-A missing profile response while offline keeps the thumbnail. Confirmed photo removal, replacement, sign-out, deletion and account changes clear the old copy. The next sign-in needs an online load to cache the photo again. Downloaded areas and topos have separate storage.
+The phone keeps the name, thumbnail and fingerprints of the owner and photo in Application Support with complete file protection in a folder excluded from backups. The signed link and email address are omitted. Sign-out, deletion and account changes clear this record. The next sign-in needs an online profile load to repopulate it. The edit pencil is hidden offline.
+
+Climbing preferences remain editable offline. Disciplines, grade systems and bounds are saved per account. On launch, a pending edit takes precedence over the last synced settings. The app retries on reconnect and keeps changes queued until the server confirms them. Confirmed account deletion clears both saved and pending preferences. Downloaded areas and topos have separate storage.
 
 ## Account deletion
 
@@ -77,7 +79,8 @@ TEST_RUNNER_KRAXLER_AUTH_EMULATOR=1 xcodebuild test \
 
 ### Device checks before merging
 
-- Open Profile online and wait for the photo. Quit the app, enable Airplane Mode with Wi-Fi off, and relaunch. Check the map and Profile, including after the one-hour link expires. Reconnect, change or remove the photo, and repeat. Sign out and check that another account never shows the first photo.
+- Load Profile online. Quit the app, enable Airplane Mode with Wi-Fi off, and relaunch. Check the name, the photo and the absence of the pencil. Save a climbing style and grade range offline. Relaunch offline and check the saved choices. Reconnect and verify that the pencil returns and the changes sync.
+- Change the name, remove the photo and repeat the offline check. Sign out and verify another account never shows the first account’s name, picture or climbing preferences.
 - Use disposable accounts only. Cancel deletion and check that the account still works. Try an email or Google session older than five minutes. Confirm deletion once with downloads kept, verify immediate sign-out and register with the same email. Verify again, check that setup starts fresh and confirm the old saved routes, ticks and profile are absent. Repeat with download removal on a test device.
 - Check Apple reauthentication and cancellation on a signed device. Delete a Google-linked Kraxler account after a cold launch, then check Kraxler is absent from Google connections. Simulated provider screens do not verify live provider configuration.
 

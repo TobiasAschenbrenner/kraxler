@@ -13,10 +13,10 @@ extension AppServices {
             : nil
         let defaults = arguments.contains("-ui-test-setup-relaunch")
             ? UserDefaults(suiteName: "KraxlerUITests.Setup") : nil
-        let avatarDirectory = ProcessInfo.processInfo.environment["KRAXLER_TEST_AVATAR"]
+        let profileDirectory = ProcessInfo.processInfo.environment["KRAXLER_TEST_AVATAR"]
             .flatMap(UUID.init(uuidString:))
             .map { FileManager.default.temporaryDirectory.appending(path: "ui-test-avatar-" + $0.uuidString) }
-        let session = AuthSession(client: .uiTest(account: account), defaults: defaults, avatarDirectory: avatarDirectory)
+        let session = AuthSession(client: .uiTest(account: account), defaults: defaults, profileDirectory: profileDirectory)
         let directory = FileManager.default.temporaryDirectory.appending(path: "ui-test-topos-\(UUID().uuidString)")
         let container = makeContainer(inMemory: true)
         return AppServices(

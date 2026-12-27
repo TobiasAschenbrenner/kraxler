@@ -145,6 +145,8 @@ extension KraxlerTests {
         choices.toggle(.sport)
         choices.set(.init(scale: .french, minimum: "6a", maximum: "7b"), for: .sport)
         try store.save(choices)
+        // An older successful sync must not hide an edit waiting for the network.
+        try ClimbingPreferences().save(for: "one", in: defaults)
         let restored = ProfileStore(accountID: "one", defaults: defaults)
         #expect(restored.preferences == choices)
         let other = ProfileStore(accountID: "two", defaults: defaults)
@@ -172,6 +174,8 @@ extension KraxlerTests {
         #expect(restored.preferences == choices)
         #expect(restored.value?.displayName == "Alex")
         #expect(saves.value == 1)
+        #expect(defaults.data(forKey: "pendingPreferences.one") == nil)
+        #expect(ProfileStore(accountID: "one", defaults: defaults).preferences == choices)
     }
 
     @Test

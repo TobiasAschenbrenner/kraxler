@@ -80,7 +80,7 @@ struct ProfileScreen<Downloads: View>: View {
     private var preferencesSection: some View {
         Section("Climbing") {
             NavigationLink {
-                ClimbingPreferencesScreen(store: store, apiClient: apiClient)
+                ClimbingPreferencesScreen(store: store, apiClient: apiClient, isOffline: isOffline)
             } label: {
                 Label {
                     VStack(alignment: .leading) {

@@ -48,7 +48,7 @@ struct MapHeader: View {
     private var profileButton: some View {
         if showsProfile {
             Button(action: onProfile) {
-                ProfileAvatar(image: authSession.avatar.image, size: KraxlerDesign.controlSize - 6)
+                ProfileAvatar(image: authSession.profileIdentity.image, size: KraxlerDesign.controlSize - 6)
                     .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)
                     .background { Color.clear.glassEffect(.regular.interactive(), in: .circle) }
                     .contentShape(Circle())

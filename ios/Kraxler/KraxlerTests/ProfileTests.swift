@@ -57,7 +57,7 @@ extension KraxlerTests {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let account = AuthenticatedAccount(id: "offline-test-owner", email: "private@example.com")
-        let cache = SessionAvatar(directory: directory)
+        let cache = SessionProfileIdentity(directory: directory)
         cache.selectAccount(account.id)
         let data = UIGraphicsImageRenderer(size: CGSize(width: 80, height: 45)).pngData { _ in }
         let base = "https://api.cloudinary.com/v1_1/demo/image/download?public_id=unique-avatar&signature="
@@ -77,11 +77,12 @@ extension KraxlerTests {
         }
         let flags = try directory.resourceValues(forKeys: [.isExcludedFromBackupKey])
         #expect(flags.isExcludedFromBackup == true)
-        let stored = try #require(OfflineAvatarStore(directory: directory).read(for: account.id))
-        #expect(stored.jpeg.count <= 49_152)
-        #expect(UIImage(data: stored.jpeg)?.size == CGSize(width: 256, height: 256))
-        #expect(stored.jpeg != data)
-        let restored = SessionAvatar(directory: directory)
+        let stored = try #require(OfflineProfileStore(directory: directory).read(for: account.id))
+        let jpeg = try #require(stored.jpeg)
+        #expect(jpeg.count <= 49_152)
+        #expect(UIImage(data: jpeg)?.size == CGSize(width: 256, height: 256))
+        #expect(jpeg != data)
+        let restored = SessionProfileIdentity(directory: directory)
         restored.selectAccount(account.id)
         await restored.load(profile: nil, account: account)
         #expect(restored.image != nil)
@@ -96,30 +97,64 @@ extension KraxlerTests {
         await restored.load(profile: profile, account: account) { _ in throw URLError(.notConnectedToInternet) }
         #expect(restored.image == nil)
         #expect(!FileManager.default.fileExists(atPath: file.path))
-        #expect(SessionAvatar.id(for: URL(string: "https://example.com/image/download?public_id=avatar")) == nil)
+        #expect(SessionProfileIdentity.id(for: URL(string: "https://example.com/image/download?public_id=avatar")) == nil)
     }
 
     @Test
-    func offlineThumbnailIsRemovedOnSessionAndPhotoChanges() async throws {
+    func confirmedNameSurvivesOfflineRelaunchWithoutAPhotoAndAcrossEdits() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let account = AuthenticatedAccount(id: "owner", email: nil, displayName: "Provider name")
+        func launch() -> SessionProfileIdentity {
+            let identity = SessionProfileIdentity(directory: directory)
+            identity.selectAccount(account.id)
+            return identity
+        }
+        let identity = launch()
+        await identity.load(profile: UserProfile(displayName: "Alex", usesDefaultAvatar: true), account: account)
+        let restored = launch()
+        await restored.load(profile: nil, account: account)
+        #expect(restored.displayName == "Alex")
+        #expect(restored.image == nil)
+
+        let changed = UserProfile(displayName: "Zoë 山", usesDefaultAvatar: true)
+        restored.didSave(changed, upload: nil, accountID: account.id)
+        #expect(launch().displayName == "Zoë 山")
+
+        let updated = UserProfile(displayName: "Sam", usesDefaultAvatar: false,
+                                  avatarURL: URL(string: "https://example.com/photo"))
+        await restored.load(profile: updated, account: account) { _ in throw URLError(.notConnectedToInternet) }
+        #expect(launch().displayName == "Sam")
+        restored.selectAccount("other")
+        restored.didSave(changed, upload: nil, accountID: account.id)
+        #expect(restored.displayName == nil)
+        #expect(launch().displayName == nil)
+    }
+
+    @Test
+    func offlineNameAndThumbnailAreClearedOnlyForTheRightChanges() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let owner = AuthenticatedAccount(id: "owner", email: nil)
-        let store = OfflineAvatarStore(directory: directory)
-        let profile = UserProfile(usesDefaultAvatar: false, avatarURL: URL(string: "https://example.com/photo"))
+        let store = OfflineProfileStore(directory: directory)
+        let profile = UserProfile(displayName: "Alex", usesDefaultAvatar: false,
+                                  avatarURL: URL(string: "https://example.com/photo"))
         let source = UIGraphicsImageRenderer(size: CGSize(width: 80, height: 60)).pngData { _ in }
         let resized = await ProfilePhoto.jpegThumbnail(from: source)
         let jpeg = try #require(resized)
         func withPhoto() -> AuthSession {
             let client = AuthenticationClientSpy(account: owner)
-            let session = AuthSession(client: client.client, avatarDirectory: directory)
+            let session = AuthSession(client: client.client, profileDirectory: directory)
             session.start()
-            session.avatar.didSave(profile, upload: jpeg, accountID: owner.id)
-            #expect(session.avatar.image != nil)
+            session.profileIdentity.didSave(profile, upload: jpeg, accountID: owner.id)
+            #expect(session.profileIdentity.image != nil)
+            #expect(session.profileIdentity.displayName == "Alex")
             #expect(store.read(for: owner.id)?.jpeg == jpeg)
             return session
         }
         func expectCleared(_ session: AuthSession) {
-            #expect(session.avatar.image == nil)
+            #expect(session.profileIdentity.image == nil)
+            #expect(session.profileIdentity.displayName == nil)
             #expect(store.read(for: owner.id) == nil)
         }
 
@@ -133,16 +168,19 @@ extension KraxlerTests {
         expectCleared(deleted)
 
         let removed = withPhoto()
-        removed.avatar.didSave(UserProfile(usesDefaultAvatar: true), upload: nil, accountID: owner.id)
-        expectCleared(removed)
+        let noPhoto = UserProfile(displayName: "Alex", usesDefaultAvatar: true)
+        removed.profileIdentity.didSave(noPhoto, upload: nil, accountID: owner.id)
+        #expect(removed.profileIdentity.image == nil)
+        #expect(store.read(for: owner.id)?.displayName == "Alex")
+        #expect(store.read(for: owner.id)?.jpeg == nil)
 
         let switched = withPhoto()
-        switched.avatar.selectAccount("other")
+        switched.profileIdentity.selectAccount("other")
         expectCleared(switched)
 
         _ = withPhoto()
         let unverified = AuthenticatedAccount(id: owner.id, email: nil, emailVerified: false)
-        let other = AuthSession(client: AuthenticationClientSpy(account: unverified).client, avatarDirectory: directory)
+        let other = AuthSession(client: AuthenticationClientSpy(account: unverified).client, profileDirectory: directory)
         other.start()
         expectCleared(other)
     }
@@ -152,7 +190,7 @@ extension KraxlerTests {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let account = AuthenticatedAccount(id: "owner", email: nil, photoURL: URL(string: "https://example.com/google"))
-        let cache = SessionAvatar(directory: directory)
+        let cache = SessionProfileIdentity(directory: directory)
         cache.selectAccount(account.id)
         let photo = UIGraphicsImageRenderer(size: CGSize(width: 80, height: 60)).pngData { _ in }
         let profile = UserProfile(usesDefaultAvatar: false)
@@ -166,7 +204,7 @@ extension KraxlerTests {
             return photo
         }
         #expect(cache.image == nil)
-        #expect(OfflineAvatarStore(directory: directory).read(for: account.id) == nil)
+        #expect(OfflineProfileStore(directory: directory).read(for: account.id) == nil)
     }
 
     @Test

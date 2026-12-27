@@ -18,6 +18,8 @@ final class ProfileCardTests: XCTestCase {
             profile.tap()
             let portrait = app.descendants(matching: .any)["profile-portrait"].firstMatch
             XCTAssertTrue(portrait.wait(for: \.label, toEqual: "Profile photo", timeout: 5))
+            let name = app.staticTexts["profile-name"]
+            XCTAssertTrue(name.wait(for: \.label, toEqual: "Tobias Aschenbrenner", timeout: 5))
             capturePortrait(offline ? "Offline after relaunch" : "Online before relaunch")
             let edit = app.buttons["profile-edit"]
             if offline {
@@ -30,6 +32,30 @@ final class ProfileCardTests: XCTestCase {
             } else {
                 XCTAssertTrue(edit.waitForExistence(timeout: 5))
             }
+            app.terminate()
+        }
+    }
+
+    func testOfflineClimbingPreferencesSurviveRelaunch() {
+        continueAfterFailure = false
+        var savedSelection: Bool?
+        for _ in 0..<2 {
+            let app = launchApp(appearance: "dark", extra: ["-ui-test-offline"])
+            let indicator = app.descendants(matching: .any)["map-offline-indicator"].firstMatch
+            XCTAssertTrue(indicator.waitForExistence(timeout: 5))
+            app.buttons["map-profile-button"].tap()
+            waitForStablePosition(of: app.buttons["profile-grabber"])
+            XCTAssertFalse(app.buttons["profile-edit"].exists)
+            app.buttons["profile-preferences"].tap()
+            XCTAssertTrue(app.buttons["preferences-save"].waitForExistence(timeout: 5))
+            let sport = app.buttons["preference-sport"]
+            XCTAssertTrue(sport.waitForExistence(timeout: 5))
+            if let savedSelection { XCTAssertEqual(sport.isSelected, savedSelection) }
+            // Toggle back on the second launch to restore the previous test choice.
+            savedSelection = !sport.isSelected
+            sport.tap()
+            app.buttons["preferences-save"].tap()
+            XCTAssertTrue(app.buttons["profile-preferences"].waitForExistence(timeout: 5))
             app.terminate()
         }
     }

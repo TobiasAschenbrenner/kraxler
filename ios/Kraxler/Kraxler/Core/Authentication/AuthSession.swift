@@ -84,13 +84,13 @@ final class AuthSession {
     private let now: () -> Date
     private(set) var configurationState: ConfigurationState = .loading
 
-    let avatar: SessionAvatar
+    let profileIdentity: SessionProfileIdentity
     private let client: AuthenticationClient
     private var stopObservingAccount: (() -> Void)?
 
-    init(client: AuthenticationClient, defaults: UserDefaults? = nil, avatarDirectory: URL? = nil,
+    init(client: AuthenticationClient, defaults: UserDefaults? = nil, profileDirectory: URL? = nil,
          now: @escaping () -> Date = { Date() }) {
-        avatar = SessionAvatar(directory: avatarDirectory)
+        profileIdentity = SessionProfileIdentity(directory: profileDirectory)
         self.client = client
         self.defaults = defaults
         self.now = now
@@ -98,7 +98,7 @@ final class AuthSession {
 
     convenience init() {
         self.init(client: .firebase, defaults: .standard,
-                  avatarDirectory: URL.applicationSupportDirectory.appending(path: "PrivateProfilePhoto"))
+                  profileDirectory: URL.applicationSupportDirectory.appending(path: "PrivateProfilePhoto"))
     }
 
     var isAuthenticated: Bool {
@@ -322,7 +322,7 @@ final class AuthSession {
     }
 
     private func receive(_ user: AuthenticatedAccount?) {
-        avatar.selectAccount(user?.requiresVerification == false ? user?.id : nil)
+        profileIdentity.selectAccount(user?.requiresVerification == false ? user?.id : nil)
         if identity?.id != user?.id {
             generation += 1
             showDeletion = false

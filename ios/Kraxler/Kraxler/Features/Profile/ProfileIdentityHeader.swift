@@ -12,7 +12,7 @@ struct ProfileIdentityHeader: View {
         VStack(spacing: 4) {
             portrait
 
-            Text(profile?.displayName ?? account?.displayName ?? "Climber")
+            Text(profile?.displayName ?? session.profileIdentity.displayName ?? account?.displayName ?? "Climber")
                 .font(.title2.bold())
                 .accessibilityIdentifier("profile-name")
 
@@ -29,7 +29,7 @@ struct ProfileIdentityHeader: View {
     }
 
     private var portrait: some View {
-        ProfilePortrait(image: session.avatar.image) {
+        ProfilePortrait(image: session.profileIdentity.image) {
             if let edit {
                 Button(action: edit) { PortraitIcon(symbol: "pencil") }
                     .accessibilityLabel("Edit profile")

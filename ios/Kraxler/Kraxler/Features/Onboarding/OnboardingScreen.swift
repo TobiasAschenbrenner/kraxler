@@ -24,7 +24,7 @@ struct OnboardingFlow<Home: View>: View {
             }
         }
         .task(id: store.value) {
-            await session.avatar.load(profile: store.value, account: account)
+            await session.profileIdentity.load(profile: store.value, account: account)
         }
     }
 }
@@ -175,7 +175,7 @@ private struct OnboardingScreen: View {
             let profile = try await apiClient.updateUserProfile(update)
             try Task.checkCancellation()
             guard session.account?.id == account.id else { throw CancellationError() }
-            session.avatar.didSave(profile, upload: update.avatarData, accountID: account.id)
+            session.profileIdentity.didSave(profile, upload: update.avatarData, accountID: account.id)
             store.value = profile
         }
     }

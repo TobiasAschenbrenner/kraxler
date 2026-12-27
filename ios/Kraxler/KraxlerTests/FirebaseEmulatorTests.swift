@@ -48,7 +48,7 @@ extension KraxlerTests {
         #expect(!verified.requiresVerification)
         let claims = try await result.user.getIDTokenResult()
         #expect(claims.claims["email_verified"] as? Bool == true)
-        try await client.send(verified.id, replacement, password)
+        try await client.send(verified.id, replacement, nil)
         #expect(result.user.email == address)
         try await applyLink("VERIFY_AND_CHANGE_EMAIL")
         let changed = try await client.refresh(verified)

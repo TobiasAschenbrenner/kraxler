@@ -5,6 +5,34 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct LibraryStateSafetyTests {
+    @Test(arguments: [false, true])
+    func emptyLibraryStaysVisibleDuringRefresh(restoreFromCache: Bool) async throws {
+        let monitor = ConnectivityMonitor()
+        monitor.update(isConnected: true)
+        let store = makeStore(monitor: monitor)
+        store.selectAccount("alice")
+        let initial = Task { await store.load() }
+        await waitForRequests(1)
+        #expect(store.loadState == .loading)
+        DeferredLibraryProtocol.complete(body: #"{"data":[]}"#)
+        await initial.value
+
+        if restoreFromCache {
+            store.selectAccount("bob")
+            #expect(store.loadState == .idle)
+            store.selectAccount("alice")
+        }
+        let refresh = Task { await store.load(force: true) }
+        await waitForRequests(1)
+        #expect(store.loadState == .loaded)
+        #expect(store.routes.isEmpty)
+        let route = entry(id: "one", sector: "sector", parent: "area")
+        let data = try JSONEncoder().encode(["data": [route]])
+        DeferredLibraryProtocol.complete(body: String(decoding: data, as: UTF8.self))
+        await refresh.value
+        #expect(store.routes.map(\.id) == ["one"])
+    }
+
     @Test
     func latestLibraryRefreshWinsWhenAnOlderRequestFinishesLast() async throws {
         let store = makeStore()

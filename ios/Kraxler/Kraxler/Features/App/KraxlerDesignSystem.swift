@@ -3,17 +3,17 @@ import SwiftUI
 enum KraxlerDesign {
     static let accent = Color(red: 0.08, green: 0.68, blue: 0.94)
     static let warning = Color.red
-    static let downloadWarning = adaptive(light: 0x944303, dark: 0xFFC378)
-    static let downloadError = adaptive(light: 0xAB1E24, dark: 0xFF9E98)
     static let filterIcon = "slider.horizontal.3"
-    static let filterFill = adaptive(light: 0x007AAA, dark: 0x65CDFB)
-    static let filterLabel = adaptive(light: 0xFFFFFF, dark: 0x02263A)
-    static let inactiveFilterFill = adaptive(light: 0xDDE6EB, dark: 0x35434F)
-    static let inactiveFilterLabel = adaptive(light: 0x4F5C68, dark: 0xD2DAE2)
-    static let selectedChipFill = adaptive(light: 0xD5F1FF, dark: 0x074568)
-    static let selectedChipLabel = adaptive(light: 0x005E87, dark: 0x9DE6FF)
-    static let selectedTileFill = adaptive(light: 0xE2F4FF, dark: 0x0B3046)
-    static let selectedTileLabel = adaptive(light: 0x00628F, dark: 0x77D5FF)
+    static let cardActionFill = adaptive(light: 0x36BAFB, dark: 0x86DCFF)
+    static let cardActionLabel = adaptive(light: 0x032B42, dark: 0x021F31)
+    static let inactiveCardActionFill = adaptive(light: 0xDDE6EB, dark: 0x35434F)
+    static let inactiveCardActionLabel = adaptive(light: 0x4F5C68, dark: 0xD2DAE2)
+    static let selectedChoiceFill = adaptive(light: 0xD5F1FF, dark: 0x074568)
+    static let selectedChoiceLabel = adaptive(light: 0x005E87, dark: 0x9DE6FF)
+
+    static func choiceFont(selected: Bool) -> Font {
+        .body.weight(selected ? .semibold : .medium)
+    }
 
     private static func adaptive(light: UInt32, dark: UInt32) -> Color {
         Color(uiColor: UIColor { traits in
@@ -40,6 +40,7 @@ enum KraxlerDesign {
     static let cardButtonDiameter: CGFloat = 43
     static let cardIconSize: CGFloat = 21
     static let cardPillHeight: CGFloat = 46
+    static let cardActionClearance = cardPillHeight + controlSpacing * 2
     static let areaPillIconSize: CGFloat = 18
     static let pillWidth: CGFloat = 72
     static let sectionSpacing: CGFloat = 16

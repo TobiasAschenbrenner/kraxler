@@ -19,7 +19,7 @@ struct ClimbingPreferencesScreen: View {
                 ClimbingPreferenceFields(draft: $draft) {
                     CardSectionHeading(title: "What do you climb?")
                 }
-                if saveFailed { Text("Couldn’t save preferences.").foregroundStyle(.red) }
+                if saveFailed { Text("Couldn’t save preferences.").foregroundStyle(KraxlerDesign.warning) }
             }
             .padding(.horizontal, KraxlerDesign.pagePadding)
             .padding(.top, KraxlerDesign.cardContentGap)
@@ -90,24 +90,22 @@ struct ClimbingPreferenceFields<Heading: View>: View {
                         .scaledToFit()
                         .frame(width: 26, height: 26)
                     Spacer(minLength: 0)
-                    if selected {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 16))
-                            .transition(.identity)
-                    }
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 16))
+                        .opacity(selected ? 1 : 0)
+                        .accessibilityHidden(true)
                 }
-                Text(style.shortName).font(.subheadline.bold()).minimumScaleFactor(0.7).lineLimit(1)
+                Text(style.shortName)
+                    .minimumScaleFactor(0.7)
+                    .lineLimit(1)
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .foregroundStyle(selected ? KraxlerDesign.selectedTileLabel : Color.primary)
-            .background(selected ? KraxlerDesign.selectedTileFill : sections.control,
-                        in: .rect(cornerRadius: KraxlerDesign.compactRadius))
         }
-        .buttonStyle(PreferenceTileStyle())
-        .stablePreferenceLabel()
+        .buttonStyle(ClimbingChoiceButtonStyle(
+            selected: selected, shape: .rect(cornerRadius: KraxlerDesign.compactRadius)
+        ))
         .accessibilityLabel(style.shortName)
-        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("preference-\(style.rawValue)")
     }
 
@@ -157,11 +155,5 @@ private extension View {
             $0.animation = nil
             $0.disablesAnimations = true
         }
-    }
-}
-
-private struct PreferenceTileStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.scaleEffect(configuration.isPressed ? 0.98 : 1)
     }
 }

@@ -63,6 +63,29 @@ struct RouteFilterTests {
     }
 
     @Test
+    func previewTracksPansInsideOneLoadedWindowAndChangedSelections() async throws {
+        let store = MapMarkerStore()
+        store.updateAreas([area("one"), area("two", longitude: 10.1)])
+        store.showsFilterPreview = true
+        store.updateWindow(view)
+        let bounds = try #require(store.routeBounds)
+        await store.loadRoutes(in: bounds) { _ in
+            [entry("slab"), entry("roof", parent: "two", style: .roof)]
+        }
+        let roof = RouteFilters(styles: [.roof])
+        let first = FilterCountRequest(preview: store.filterPreview, filters: roof)
+        #expect(await first.count() == .areas(1))
+        store.updateWindow(MapBounds(west: 10.2, south: 48, east: 12, north: 50))
+        #expect(store.routeBounds == bounds)
+        let second = FilterCountRequest(preview: store.filterPreview, filters: roof)
+        #expect(first != second)
+        #expect(await second.count() == .areas(0))
+        let slab = FilterCountRequest(preview: store.filterPreview, filters: .init(styles: [.slab]))
+        #expect(second != slab)
+        #expect(await slab.count() == .areas(1))
+    }
+
+    @Test
     func areaPreviewUsesTheSameInclusiveRangesAndStylesAsTheMap() {
         let route = entry("a").route
         let preview = RouteFilterPreview.routes([route, entry("b", style: .roof).route])

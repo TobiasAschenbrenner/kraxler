@@ -65,8 +65,8 @@ struct AreaDetailSheet: View {
                         .transition(.identity)
                 }
             }
-            .preference(key: AreaActionPreference.self,
-                        value: isVisible && !destinationVisible && !showsFilters ? areaActions : nil)
+            .preference(key: CardActionPreference.self,
+                        value: isVisible && !destinationVisible && !showsFilters ? .area(areaActions) : nil)
             .cardBackNavigation(enabled: onBack != nil, action: onBack)
             .containerBackground(.clear, for: .navigation)
             .toolbar(.hidden, for: .navigationBar)

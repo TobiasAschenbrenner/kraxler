@@ -7,7 +7,6 @@ struct ProfileScreen<Downloads: View>: View {
     let closeCard: () -> Void
     @ViewBuilder let downloads: () -> Downloads
 
-    @Environment(\.cardSections) private var sections
     @Environment(AuthSession.self) private var authSession
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     @State private var signOutErrorMessage: String?
@@ -15,7 +14,14 @@ struct ProfileScreen<Downloads: View>: View {
 
     var body: some View {
         NavigationStack {
-            settings.scrollingCardHeader {
+            // Keep the Form's viewport flush with the rounded edge during a
+            // resize. Only the end of the scroll content needs home-indicator space.
+            GeometryReader { bounds in
+                settings
+                    .contentMargins(.bottom, bounds.safeAreaInsets.bottom, for: .scrollContent)
+                    .ignoresSafeArea(.container, edges: .bottom)
+            }
+            .scrollingCardHeader {
                 CardTitleHeader(title: "Profile", identifier: "profile", closeCard: closeCard)
             }
             .containerBackground(.clear, for: .navigation)
@@ -88,7 +94,7 @@ struct ProfileScreen<Downloads: View>: View {
             }
             .accessibilityIdentifier("profile-preferences")
         }
-        .listRowBackground(sections.group)
+        .listRowBackground(CardSectionFill(\.group))
     }
 
     private var downloadsSection: some View {
@@ -116,7 +122,7 @@ struct ProfileScreen<Downloads: View>: View {
             }
             .accessibilityIdentifier("profile-mobile-downloads")
         }
-        .listRowBackground(sections.group)
+        .listRowBackground(CardSectionFill(\.group))
     }
 
     private var accountSection: some View {
@@ -131,12 +137,12 @@ struct ProfileScreen<Downloads: View>: View {
                 KraxlerSettingsLabel(
                     title: "Sign out",
                     systemImage: "rectangle.portrait.and.arrow.right",
-                    color: .red
+                    color: KraxlerDesign.warning
                 )
             }
             .accessibilityIdentifier("profile-sign-out")
         }
-        .listRowBackground(sections.group)
+        .listRowBackground(CardSectionFill(\.group))
     }
 
     private var appearanceSection: some View {
@@ -158,7 +164,7 @@ struct ProfileScreen<Downloads: View>: View {
             }
             .padding(.vertical, 8)
         }
-        .listRowBackground(sections.group)
+        .listRowBackground(CardSectionFill(\.group))
     }
 
     private var aboutSection: some View {
@@ -173,7 +179,7 @@ struct ProfileScreen<Downloads: View>: View {
             }
             .accessibilityIdentifier("profile-version")
         }
-        .listRowBackground(sections.group)
+        .listRowBackground(CardSectionFill(\.group))
     }
 
     private var versionText: String {

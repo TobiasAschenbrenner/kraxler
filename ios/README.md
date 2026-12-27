@@ -2,6 +2,20 @@
 
 The Kraxler iPhone application is built with Swift and SwiftUI.
 
+## Map card design guide
+
+Use the shared components under `Kraxler/Kraxler/Features/App` when adding a card.
+
+- `KraxlerCard` provides the glass and clips at the card edge. Keep the Profile form flush with the rounded edge. Reserve the home indicator in its scroll content margin so the last row stays reachable without cutting off the list during a drag.
+- `CardSectionStyle` derives rows, fields and controls from the same expansion progress in either direction. A floating card uses a light tint over the map in both appearances. A fully expanded card uses system surfaces. Respect Reduce Transparency.
+- Use `isMapCardExpanded` for behavior. Use `cardInputFocus` on a form or search page so tapping a field expands the card and collapsing dismisses the keyboard without clearing its draft.
+- Publish floating actions through `CardActionPreference`. The outer card holds their screen position. Hide the departing route or filter action as soon as Back commits, whether by tap or edge swipe.
+- Keep the native Saved / Ticked picker mounted when switching Library sections. Reset only the list below it.
+- Use `ClimbingChoiceButtonStyle` for the discipline tiles in onboarding and preferences and the climbing style chips in Filters. They share label weights, colors and press feedback. Keep grade editor layout changes separate from the button animation.
+- Filters and Change email share the Soft glass finish in `CardPrimaryActionStyle`. Use a light blue tint, navy text and soft reflections at opposite ends of the capsule. Keep the native glass interaction, 46-point minimum height and Dynamic Type support. Use an opaque fill for disabled actions and Reduce Transparency. Avoid an extra border or footer.
+
+Check slow drags in both directions, release halfway, and try Back from a route or Filters in both card heights. Test Filters from both the map and an area. Keep counting off the main thread and read the expansion tint only in the backgrounds of expensive controls. Test both appearances and keep the keyboard open when checking collapse.
+
 ## Requirements
 
 - Xcode 27 or later
@@ -34,7 +48,7 @@ The app caches choices by account. Pending preferences and the setup result sync
 
 ## Account deletion
 
-When the connected backend advertises account deletion, open **Profile → Edit Profile → Delete account**. The user confirms with their current password, Apple or Google. Downloaded climbing areas are shared on the device and stay by default. The separate switch removes local copies for everyone on that iPhone.
+When the connected backend advertises account deletion, open **Profile → Edit Profile → Delete account**. The confirmation card shows the offline area count when downloads are available. They stay by default. Selecting the checkbox removes local copies for everyone on that iPhone. After choosing **Delete account**, the user confirms their identity with their current password, Apple or Google. Until that confirmation starts, tapping outside the dialog works like **Cancel** and clears the checkbox. Outside taps cannot dismiss an active or interrupted deletion.
 
 After confirmation the app pauses personal sync, requests server erasure, clears the account's local library and pending edits, and handles optional download cleanup. It revokes Apple authorization for Apple accounts and deletes the current Firebase user last. If interrupted, the same user can retry after signing in. The app remembers the pending choice locally and always asks for confirmation again.
 
@@ -59,7 +73,7 @@ TEST_RUNNER_KRAXLER_AUTH_EMULATOR=1 xcodebuild test \
 - Register with email and password. Confirm the map stays closed, including after relaunch. Check that resend unlocks after 30 seconds. Open the link on a second device and return to Kraxler. Your profile should open automatically.
 - Skip setup and check for the default profile and unrestricted grades. Relaunch the app and confirm the map opens directly.
 - With another new account, set a photo and name. Choose several disciplines and a grade range. Use Back, then Continue. Confirm that choices survive the round trip, finish setup and edit the details in Profile. Relaunch and verify the saved choices.
-- Open Profile → Edit Profile, start a name edit and tap the email row. Enter a new address and confirm the current password. Verify the form stays disabled until both are present. The original email should work until the link is opened. Check the update message and preserved name draft, or sign back in with the suggested address if Firebase ended the session. A voluntary sign-out should never prefill the next sign-in.
+- Open Profile → Edit Profile, start a name edit and tap the email row. Enter a new address and send the link. A recent sign-in should work immediately. After the five-minute window, verify the password prompt preserves the new address and blocks resubmission until a password is entered. The original email should work until the link is opened. Check the update message and preserved name draft, or sign back in with the suggested address if Firebase ended the session. A voluntary sign-out should never prefill the next sign-in.
 - Check that saved routes and ticks still belong to the same account. Relaunch offline with a verified account and open a downloaded area.
 - Register with an existing address. Check the inline warning and Sign in link. Only the email should carry over. Enter a wrong password and check that editing clears the warning.
 - Choose Forgot password, send the reset link, and check the countdown. Set a new password in the browser, then sign in again. Check expired, previously used and mismatched links in the local test environment.

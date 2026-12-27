@@ -113,9 +113,12 @@ final class EmailVerificationUITests: XCTestCase {
         let address = app.textFields["change-email-address"]
         address.tap()
         address.typeText("updated@example.test")
-        let password = app.secureTextFields["change-email-password"]
-        password.tap()
-        password.typeText("example passphrase")
+        XCTAssertFalse(app.secureTextFields["change-email-password"].exists)
+        XCTAssertTrue(app.buttons["change-email-send"].isEnabled)
+        let enabled = XCTAttachment(screenshot: app.screenshot())
+        enabled.name = "Change email enabled in dark mode"
+        enabled.lifetime = .keepAlways
+        add(enabled)
         app.buttons["change-email-send"].tap()
         let login = app.buttons["authentication-sign-in"]
         XCTAssertTrue(login.waitForExistence(timeout: 14))
@@ -201,11 +204,26 @@ final class EmailVerificationUITests: XCTestCase {
         XCTAssertTrue(send.waitForExistence(timeout: 5))
         XCTAssertFalse(send.isEnabled)
         let field = app.textFields["change-email-address"]
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Change email spacing"
+        shot.lifetime = .keepAlways
+        add(shot)
+        // Form exposes its entire row to accessibility, including the
+        // touch margin around the 46 pt pill measured in CardSectionStyleTests.
+        let targetHeight = send.frame.height
+        XCTAssertGreaterThanOrEqual(targetHeight, 46)
+        XCTAssertLessThanOrEqual(targetHeight, 53)
+        XCTAssertGreaterThanOrEqual(send.frame.minY - field.frame.maxY, 24)
         field.tap()
         field.typeText("new@example.com")
-        XCTAssertFalse(send.isEnabled)
         let password = app.secureTextFields["change-email-password"]
+        XCTAssertFalse(password.exists)
+        XCTAssertTrue(send.isEnabled)
+        XCTAssertEqual(send.frame.height, targetHeight, accuracy: 1)
+        send.tap()
         XCTAssertTrue(password.waitForExistence(timeout: 5))
+        XCTAssertFalse(send.isEnabled)
+        XCTAssertEqual(field.value as? String, "new@example.com")
         password.tap()
         password.typeText("example passphrase")
         send.tap()

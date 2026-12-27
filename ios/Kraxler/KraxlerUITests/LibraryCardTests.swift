@@ -2,6 +2,35 @@ import XCTest
 
 @MainActor
 final class LibraryCardTests: XCTestCase {
+    func testEmptyLibraryOpensFromProfileChangeEmailAndSearch() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark", extra: ["-ui-test-empty-library", "-ui-test-profile-photo"])
+        for source in ["profile", "change-email", "search"] {
+            let from = app.buttons[source == "search" ? "map-search-button" : "map-profile-button"]
+            waitForStablePosition(of: from)
+            from.tap()
+            if source == "change-email" {
+                app.buttons["profile-edit"].tap()
+                app.buttons["profile-change-email"].tap()
+                XCTAssertTrue(app.textFields["change-email-address"].waitForExistence(timeout: 4))
+            }
+            let library = app.buttons["map-library-button"]
+            waitForStablePosition(of: library)
+            library.tap()
+            XCTAssertTrue(app.staticTexts["No saved routes"].waitForExistence(timeout: 4))
+            let picker = app.segmentedControls.firstMatch
+            waitForStablePosition(of: picker)
+            let frame = picker.frame
+            for tab in ["Ticked", "Saved"] {
+                picker.buttons[tab].tap()
+                XCTAssertTrue(picker.buttons[tab].isSelected)
+                XCTAssertEqual(picker.frame, frame)
+                XCTAssertTrue(app.staticTexts["No \(tab.lowercased()) routes"].waitForExistence(timeout: 4))
+            }
+            app.buttons["library-close"].tap()
+        }
+    }
+
     func testPickerReturnsOnSmallReverseScrollAwayFromTop() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-long-library"])

@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct ClimbingStyleChips: View {
-    @Environment(\.cardSections) private var sections
     @Binding var selection: Set<ClimbingRoute.Style>
 
     var body: some View {
@@ -13,24 +12,14 @@ struct ClimbingStyleChips: View {
                 } label: {
                     // Reserve the heavier label’s width so selection never reflows a row.
                     Text(style.displayName)
-                        .font(.body.weight(.semibold))
+                        .font(KraxlerDesign.choiceFont(selected: true))
                         .hidden()
-                        .overlay {
-                            Text(style.displayName)
-                                .font(.body.weight(selected ? .semibold : .medium))
-                                .foregroundStyle(selected ? KraxlerDesign.selectedChipLabel : .primary)
-                        }
+                        .overlay { Text(style.displayName) }
                         .padding(.horizontal, 18)
-                        .frame(minHeight: 46)
-                        .background(
-                            selected ? KraxlerDesign.selectedChipFill : sections.control,
-                            in: Capsule()
-                        )
-                        .contentShape(Capsule())
+                        .frame(minHeight: KraxlerDesign.cardPillHeight)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ClimbingChoiceButtonStyle(selected: selected, shape: Capsule()))
                 .accessibilityLabel(style.displayName)
-                .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier("style-" + style.rawValue)
             }
         }

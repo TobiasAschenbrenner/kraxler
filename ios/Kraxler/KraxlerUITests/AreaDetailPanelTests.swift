@@ -260,6 +260,72 @@ final class AreaDetailPanelTests: XCTestCase {
     }
 
     @MainActor
+    func testFilterActionStaysAnchoredAndLeavesWithFilters() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "light")
+        _ = openCuvierFromSearch(in: app)
+        let handle = app.buttons["area-detail-grabber"]
+        let filters = app.buttons["route-filter-button"]
+        filters.tap()
+        let apply = app.buttons["filters-apply"]
+        waitForStablePosition(of: apply)
+        let original = apply.frame
+        XCTAssertTrue(apply.isHittable)
+        XCTAssertEqual(original.midX, app.frame.midX, accuracy: 1)
+        XCTAssertEqual(handle.value as? String, "Collapsed")
+        capture("Area filters half")
+
+        let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
+        start.press(forDuration: 0.2, thenDragTo: end,
+                    withVelocity: XCUIGestureVelocity(rawValue: 80), thenHoldForDuration: 0.3)
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Expanded")
+        XCTAssertEqual(apply.frame, original)
+        capture("Area filters full")
+        handle.tap()
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Collapsed")
+        XCTAssertEqual(apply.frame, original)
+        app.buttons["Back"].tap()
+        XCTAssertTrue(filters.waitForExistence(timeout: 3))
+        XCTAssertFalse(apply.exists)
+    }
+
+    @MainActor
+    func testShowAreaStaysAnchoredAcrossRouteExpansionAndCollapse() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark", extra: ["-ui-test-gallery"])
+        _ = openCuvierFromSearch(in: app)
+        let handle = app.buttons["area-detail-grabber"]
+        let filters = app.buttons["route-filter-button"]
+        let show = app.buttons["route-show-area"]
+        waitForStablePosition(of: handle)
+        app.buttons["route-link-marie-rose"].tap()
+        waitForStablePosition(of: show)
+        XCTAssertFalse(filters.exists)
+        let original = show.frame
+        XCTAssertEqual(original.maxX, app.frame.maxX - 20, accuracy: 1)
+        XCTAssertEqual(handle.value as? String, "Collapsed")
+
+        let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
+        start.press(forDuration: 0.2, thenDragTo: end,
+                    withVelocity: XCUIGestureVelocity(rawValue: 80), thenHoldForDuration: 0.3)
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Expanded")
+        XCTAssertEqual(show.frame, original)
+        XCTAssertTrue(show.isHittable)
+        show.tap()
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Collapsed")
+        XCTAssertEqual(show.frame, original)
+        app.buttons["area-route-back"].tap()
+        XCTAssertTrue(filters.waitForExistence(timeout: 3))
+        XCTAssertFalse(show.exists)
+    }
+
+    @MainActor
     func testRouteSummaryAndSharedOrDistinctTopoNumbers() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-gallery"])

@@ -2,6 +2,40 @@ import XCTest
 
 @MainActor
 final class ProfileCardTests: XCTestCase {
+    func testProfileSettingsDuringSlowExpansion() {
+        continueAfterFailure = false
+        for appearance in ["light", "dark"] {
+            let app = launchApp(appearance: appearance, extra: ["-ui-test-profile-photo"])
+            checkProfileResize(in: app)
+            app.terminate()
+        }
+    }
+
+    private func checkProfileResize(in app: XCUIApplication) {
+        app.buttons["map-profile-button"].tap()
+        let handle = app.buttons["profile-grabber"]
+        waitForStablePosition(of: handle)
+        let edit = app.buttons["profile-edit"]
+        let offset = edit.frame.midY - handle.frame.midY
+        let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.14))
+        start.press(forDuration: 0.2, thenDragTo: end,
+                    withVelocity: XCUIGestureVelocity(rawValue: 65), thenHoldForDuration: 0.3)
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Expanded")
+        XCTAssertEqual(edit.frame.midY - handle.frame.midY, offset, accuracy: 1)
+        XCTAssertTrue(app.switches["profile-mobile-downloads"].firstMatch.isHittable)
+        // Pull on the list itself so the card and the Form both see the gesture.
+        let full = app.buttons["profile-preferences"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let half = full.withOffset(CGVector(dx: 0, dy: app.frame.height * 0.42))
+        full.press(forDuration: 0.2, thenDragTo: half,
+                   withVelocity: XCUIGestureVelocity(rawValue: 80), thenHoldForDuration: 0.2)
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Collapsed")
+        capturePortrait("Profile after slow collapse")
+        XCTAssertEqual(edit.frame.midY - handle.frame.midY, offset, accuracy: 1)
+    }
+
     func testPortraitControlsKeepTheirTapAreaAndOpenThePhotoMenu() {
         continueAfterFailure = false
         for appearance in ["light", "dark"] {
@@ -183,10 +217,13 @@ final class ProfileCardTests: XCTestCase {
         }
         let trad = app.buttons["preference-trad"]
         let selected = trad.isSelected
+        let original = trad.frame
         trad.tap()
         XCTAssertNotEqual(trad.isSelected, selected)
+        XCTAssertEqual(trad.frame, original)
         trad.tap()
         XCTAssertEqual(trad.isSelected, selected)
+        XCTAssertEqual(trad.frame, original)
         let preview = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         preview.name = "Climbing preferences"
         preview.lifetime = .keepAlways

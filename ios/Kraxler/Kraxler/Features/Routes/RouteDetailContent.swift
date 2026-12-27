@@ -135,7 +135,7 @@ struct RouteDetailContent<Actions: View>: View {
         }
         .padding(.vertical, 14)
         .background(
-            sections.tint ?? Color(.secondarySystemBackground),
+            sections.group,
             in: RoundedRectangle(cornerRadius: KraxlerDesign.compactRadius)
         )
     }
@@ -149,7 +149,7 @@ struct RouteDetailContent<Actions: View>: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .background(
-                            sections.tint ?? Color(.secondarySystemBackground),
+                            sections.group,
                             in: Capsule()
                         )
                 }

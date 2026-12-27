@@ -84,7 +84,7 @@ struct AuthenticationScreen: View {
                     if let errorMessage {
                         Text(errorMessage)
                             .font(.subheadline)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(KraxlerDesign.warning)
                             .accessibilityIdentifier("authentication-social-error")
                     }
                 }

@@ -81,8 +81,10 @@ struct EmailVerificationClient {
             send: { id, replacement, password in
                 let user = try currentUser(id)
                 do {
-                    if replacement != nil {
-                        guard let password, !password.isEmpty, let email = user.email else {
+                    // Send with the existing session first. Only a recent-login
+                    // challenge from the server or Firebase needs a credential.
+                    if replacement != nil, let password {
+                        guard !password.isEmpty, let email = user.email else {
                             throw VerificationFailure.recentLogin
                         }
                         let credential = EmailAuthProvider.credential(withEmail: email, password: password)

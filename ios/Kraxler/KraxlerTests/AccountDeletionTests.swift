@@ -10,7 +10,12 @@ extension KraxlerTests {
         let spy = AuthenticationClientSpy(account: user)
         let session = AuthSession(client: spy.client)
         session.start()
-        spy.onPrepareDeletion = { _, _ in throw VerificationFailure.wrongPassword }
+        session.showDeletion = true
+        spy.onPrepareDeletion = { _, _ in
+            session.cancelDeletionConfirmation()
+            #expect(session.showDeletion)
+            throw VerificationFailure.wrongPassword
+        }
         spy.onDelete = { Issue.record("Unexpected identity removal") }
         func attempt() async throws {
             try await session.deleteAccount(
@@ -23,6 +28,8 @@ extension KraxlerTests {
         await #expect(throws: VerificationFailure.wrongPassword) { try await attempt() }
         #expect(session.pendingRemoval == nil)
         #expect(session.account == user)
+        session.cancelDeletionConfirmation()
+        #expect(!session.showDeletion)
         spy.onPrepareDeletion = { _, _ in try session.signOut() }
         await #expect(throws: AuthSessionError.self) { try await attempt() }
         #expect(session.pendingRemoval == nil)

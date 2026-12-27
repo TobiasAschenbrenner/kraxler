@@ -174,6 +174,11 @@ final class AuthSession {
     private(set) var pendingRemoval: Bool?
     private func deletionKey(_ id: String) -> String { "pendingDeletion.\(id)" }
 
+    func cancelDeletionConfirmation() {
+        guard !deleting, pendingRemoval == nil else { return }
+        showDeletion = false
+    }
+
     func deleteAccount(
         _ user: AuthenticatedAccount, password: String, removeDownloads: Bool,
         eraseData: (String) async throws -> Void,
@@ -285,7 +290,8 @@ final class AuthSession {
                 verificationError = .invalidEmail
                 return
             }
-            guard let password, !password.isEmpty else {
+            // nil uses the current session. An explicit challenge needs an answer.
+            if password?.isEmpty == true {
                 verificationError = .recentLogin
                 return
             }

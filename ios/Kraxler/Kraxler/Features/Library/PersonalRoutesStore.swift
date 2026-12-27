@@ -32,6 +32,10 @@ final class PersonalRoutesStore {
     var pendingCount: Int { queue.edits.count }
     var syncFailed: Bool { queue.failed && !queue.isSyncing && connectivity?.isOffline != true }
 
+    // A complete response with no routes is still a valid library, including
+    // when it was restored from this account's cache.
+    private var hasLibraryContent: Bool { hasCompleteSnapshot || !routes.isEmpty }
+
     func hasPendingEdit(for routeID: String) -> Bool {
         queue.edits[routeID] != nil
     }
@@ -52,12 +56,11 @@ final class PersonalRoutesStore {
             return
         }
 
-        let hasExistingContent = !routes.isEmpty
         let requestID = UUID()
         // A tab switch or reconnect can start a refresh before the old task finishes.
         loadingRequestID = requestID
         changedDuringLoad = pendingUpdates.union(queue.edits.keys)
-        if !hasExistingContent {
+        if !hasLibraryContent {
             loadState = .loading
         }
 
@@ -80,7 +83,7 @@ final class PersonalRoutesStore {
             loadState = .loaded
         } catch {
             guard loadingRequestID == requestID else { return }
-            if !routes.isEmpty || hasCompleteSnapshot {
+            if hasLibraryContent {
                 loadState = .loaded
             } else if Task.isCancelled || error is CancellationError || (error as? URLError)?.code == .cancelled {
                 loadState = .idle

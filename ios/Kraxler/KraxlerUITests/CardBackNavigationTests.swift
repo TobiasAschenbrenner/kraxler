@@ -105,12 +105,19 @@ final class CardBackNavigationTests: XCTestCase {
         XCTAssertTrue(route.waitForExistence(timeout: 5))
         route.tap()
         XCTAssertTrue(app.buttons["area-route-back"].waitForExistence(timeout: 5))
+        let showArea = app.buttons["route-show-area"]
+        XCTAssertTrue(showArea.waitForExistence(timeout: 4))
         swipeRight(app)
         XCTAssertTrue(route.waitForExistence(timeout: 5))
+        XCTAssertFalse(showArea.exists)
         app.buttons["route-filter-button"].tap()
         let apply = app.buttons["filters-apply"]
         XCTAssertTrue(apply.waitForExistence(timeout: 5))
         checkHeaderAction(app.buttons["filters-clear"], in: app)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Filter action in light mode"
+        shot.lifetime = .keepAlways
+        add(shot)
         swipeRight(app)
         XCTAssertTrue(route.waitForExistence(timeout: 5))
         let close = app.buttons["area-detail-close"]

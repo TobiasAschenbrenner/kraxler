@@ -49,7 +49,7 @@ struct MarkerCard: View {
         }
         .cardScrolling(firstRow: sortedAreas.first?.id ?? sortedRoutes.first?.id)
         .listStyle(.plain)
-        .scrollContentBackground(sections.tint == nil ? .automatic : .hidden)
+        .scrollContentBackground(.hidden)
         .task(id: climbingRepository.connectionRevision) {
             if !routes.isEmpty && !climbingRepository.isOffline { await personalRoutesStore.load() }
         }
@@ -59,7 +59,7 @@ struct MarkerCard: View {
                 identifier: areas.isEmpty ? "route-group" : "area-group", closeCard: closeCard
             )
         }
-        .containerBackground(sections.tint == nil ? Color(.systemBackground) : .clear, for: .navigation)
+        .containerBackground(.clear, for: .navigation)
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: MapRoute.self) { detail($0, showsBack: true) }
     }

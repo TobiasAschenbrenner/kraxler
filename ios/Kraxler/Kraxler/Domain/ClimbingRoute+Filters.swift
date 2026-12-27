@@ -23,7 +23,7 @@ extension ClimbingRoute {
         }
 
         if !filters.styles.isEmpty,
-           filters.styles.isDisjoint(with: Set(styles)) {
+           !styles.contains(where: filters.styles.contains) {
             return false
         }
 

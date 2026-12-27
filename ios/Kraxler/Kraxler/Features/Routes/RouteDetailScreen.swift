@@ -20,6 +20,8 @@ struct RouteDetailScreen: View {
 
     @State private var routeState: RouteState
     @State private var titleUnderHeader = false
+    @State private var leaving = false
+    @Environment(\.dismiss) private var dismiss
 
     init(
         routeID: String,
@@ -52,10 +54,13 @@ struct RouteDetailScreen: View {
                 content
                     .scrollingCardHeader { namedHeader(header) }
                     .fadeBehindCardActions(visible: mapArea != nil)
-                    .overlay(alignment: .bottomTrailing) {
-                        if let mapArea { ShowAreaButton(area: mapArea) }
+                    .preference(key: CardActionPreference.self,
+                                value: mapArea.map { .route($0, leaving: $leaving) })
+                    .onAppear { leaving = false }
+                    .cardBackNavigation(enabled: header.showsBack) {
+                        leaving = true
+                        if let onBack = header.onBack { onBack() } else { dismiss() }
                     }
-                    .cardBackNavigation(enabled: header.showsBack, action: header.onBack)
             } else {
                 content
             }

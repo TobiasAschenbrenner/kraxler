@@ -16,6 +16,8 @@ struct ContentView: View {
     @State private var personalRoutesStore: PersonalRoutesStore
     @State private var offlineDownloadsStore: OfflineDownloadsStore
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(AuthSession.self) private var authSession
 
     init(
@@ -61,7 +63,7 @@ struct ContentView: View {
     }
 
     var body: some View {
-        @Bindable var session = authSession
+        let showingDeletion = authSession.showDeletion && authSession.account != nil
         let accountID = authSession.pendingRemoval == nil ? authSession.account?.id : nil
         let check = EmailCheck(
             id: authSession.registration?.id ?? accountID,
@@ -69,48 +71,62 @@ struct ContentView: View {
                 (authSession.confirmingChange && authSession.verification.replacement != nil),
             online: !climbingRepository.isOffline, active: scenePhase == .active
         )
-        authenticatedContent
-            .sheet(isPresented: $session.showDeletion) {
-                if let account = authSession.account {
-                    AccountDeletionSheet(account: account) { password, removeDownloads in
-                        try await authSession.deleteAccount(
-                            account, password: password, removeDownloads: removeDownloads,
-                            eraseData: { try await apiClient.forAccount($0).eraseAccountData() },
-                            eraseLibrary: { try personalRoutesStore.eraseLibrary(for: $0) },
-                            eraseDownloads: { try await offlineDownloadsStore.removeAllForAccountDeletion() }
-                        )
-                    }
-                    .id(account.id)
+        ZStack {
+            authenticatedContent
+                .allowsHitTesting(!showingDeletion)
+                .accessibilityHidden(showingDeletion)
+                .environment(\.mapBackdropBlur, showingDeletion ? 2 : 0)
+
+            if showingDeletion, let account = authSession.account {
+                Color(red: 0.06, green: 0.1, blue: 0.17)
+                    .opacity(colorScheme == .dark ? 0.38 : 0.21)
+                    .ignoresSafeArea()
+                    .onTapGesture { authSession.cancelDeletionConfirmation() }
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+                AccountDeletionDialog(
+                    account: account, offlineCount: offlineDownloadsStore.downloadedAreaCount
+                ) { password, removeDownloads in
+                    try await authSession.deleteAccount(
+                        account, password: password, removeDownloads: removeDownloads,
+                        eraseData: { try await apiClient.forAccount($0).eraseAccountData() },
+                        eraseLibrary: { try personalRoutesStore.eraseLibrary(for: $0) },
+                        eraseDownloads: { try await offlineDownloadsStore.removeAllForAccountDeletion() }
+                    )
                 }
+                .id(account.id)
+                .transition(.opacity.combined(with: .scale(scale: reduceMotion ? 1 : 0.94)))
             }
-            .task(id: check) {
-                guard check.id != nil, check.online, check.active else { return }
-                // Refresh on return to the app. Poll only while a confirmation is on screen.
+        }
+        .animation(.easeOut(duration: 0.18), value: showingDeletion)
+        .task(id: check) {
+            guard check.id != nil, check.online, check.active else { return }
+            // Refresh on return to the app. Poll only while a confirmation is on screen.
+            await authSession.refreshIdentity()
+            var delay = 3
+            while check.pending && !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(delay)) } catch { return }
                 await authSession.refreshIdentity()
-                var delay = 3
-                while check.pending && !Task.isCancelled {
-                    do { try await Task.sleep(for: .seconds(delay)) } catch { return }
-                    await authSession.refreshIdentity()
-                    delay = min(delay + 1, 15)
-                }
+                delay = min(delay + 1, 15)
             }
-            .onChange(of: accountID, initial: true) { _, id in
-                personalRoutesStore.selectAccount(id)
-            }
-            .task(id: LibrarySession(accountID: accountID, networkRevision: climbingRepository.networkRevision)) {
-                guard !Task.isCancelled, let accountID, accountID == authSession.account?.id else { return }
-                personalRoutesStore.selectAccount(accountID)
-                guard !climbingRepository.isOffline else { return }
-                await personalRoutesStore.syncPending()
-                guard !Task.isCancelled else { return }
-                await personalRoutesStore.load(force: true)
-            }
-            .onChange(of: climbingRepository.networkRevision) {
-                offlineDownloadsStore.networkChanged()
-            }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active { Task { await personalRoutesStore.syncPending() } }
-            }
+        }
+        .onChange(of: accountID, initial: true) { _, id in
+            personalRoutesStore.selectAccount(id)
+        }
+        .task(id: LibrarySession(accountID: accountID, networkRevision: climbingRepository.networkRevision)) {
+            guard !Task.isCancelled, let accountID, accountID == authSession.account?.id else { return }
+            personalRoutesStore.selectAccount(accountID)
+            guard !climbingRepository.isOffline else { return }
+            await personalRoutesStore.syncPending()
+            guard !Task.isCancelled else { return }
+            await personalRoutesStore.load(force: true)
+        }
+        .onChange(of: climbingRepository.networkRevision) {
+            offlineDownloadsStore.networkChanged()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await personalRoutesStore.syncPending() } }
+        }
     }
 
     @ViewBuilder
@@ -138,8 +154,10 @@ struct ContentView: View {
             // Don't mount the map or resume queued writes during a retry.
             KraxlerScreenBackground(showsTopography: true)
                 .overlay {
-                    Button("Resume account deletion") { authSession.showDeletion = true }
-                        .buttonStyle(.glass)
+                    if !authSession.showDeletion {
+                        Button("Resume account deletion") { authSession.showDeletion = true }
+                            .buttonStyle(.glass)
+                    }
                 }
 
         case .ready where authSession.isAuthenticated:

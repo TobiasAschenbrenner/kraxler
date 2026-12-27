@@ -6,9 +6,9 @@ struct RouteFilterSheet: View {
     let onBack: () -> Void
     let onApply: (RouteFilters) -> Void
 
-    @Environment(\.cardSections) private var sections
     @State private var draft: RouteFilters
     @State private var retries = 0
+    @State private var leaving = false
     private let hadFilters: Bool
 
     init(
@@ -50,9 +50,16 @@ struct RouteFilterSheet: View {
                     .disabled(draft.isEmpty)
             }
         }
-        .safeAreaBar(edge: .bottom, spacing: 0) { applyButton }
-        .scrollEdgeEffectStyle(.soft, for: .bottom)
-        .cardBackNavigation(action: onBack)
+        .contentMargins(.bottom, KraxlerDesign.cardActionClearance + KraxlerDesign.sectionSpacing, for: .scrollContent)
+        .fadeBehindCardActions(fullWidth: true)
+        .preference(key: CardActionPreference.self, value: .filters(FilterApplyButton(
+            preview: preview, draft: $draft, hadFilters: hadFilters, leaving: $leaving,
+            retry: { retries += 1 }, apply: {
+                onApply(draft)
+                back()
+            }
+        )))
+        .cardBackNavigation(action: back)
         .containerBackground(.clear, for: .navigation)
         .toolbar(.hidden, for: .navigationBar)
         .tint(KraxlerDesign.actionColor)
@@ -64,48 +71,60 @@ struct RouteFilterSheet: View {
     private func rows(@ViewBuilder content: () -> some View) -> some View {
         VStack(spacing: 0) { content() }
             .padding(.horizontal, KraxlerDesign.sectionSpacing)
-            .background(sections.control, in: .rect(cornerRadius: KraxlerDesign.cardRadius))
+            .background {
+                CardSectionFill(\.control).clipShape(.rect(cornerRadius: KraxlerDesign.cardRadius))
+            }
     }
 
-    private var applyButton: some View {
-        let result = preview.result(for: draft)
+    private func back() {
+        leaving = true
+        onBack()
+    }
+}
+
+struct FilterApplyButton: View {
+    let preview: RouteFilterPreview
+    @Binding var draft: RouteFilters
+    let hadFilters: Bool
+    @Binding var leaving: Bool
+    let retry: () -> Void
+    let apply: () -> Void
+
+    @State private var completed: (request: FilterCountRequest, result: FilterResult)?
+
+    var body: some View {
+        if !leaving {
+            let request = FilterCountRequest(preview: preview, filters: draft)
+            button(for: request)
+                .task(id: request) {
+                    let result = await request.count()
+                    guard !Task.isCancelled else { return }
+                    completed = (request, result)
+                }
+        }
+    }
+
+    private func button(for request: FilterCountRequest) -> some View {
+        // Keep the label steady while a new count arrives. A previous count
+        // must never allow applying a different selection or viewport.
+        let result = completed?.result ?? .loading
         // Clearing must still work when the current viewport is empty or offline.
         let canClear = draft.isEmpty && hadFilters && !result.hasMatches && result != .loading
         let enabled = result.hasMatches || canClear || result == .unavailable
         return Button {
+            guard completed?.request == request else { return }
             if result == .unavailable && !canClear {
-                retries += 1
+                retry()
             } else {
-                onApply(draft)
-                onBack()
+                apply()
             }
         } label: {
             Text(canClear ? "Clear filters" : result.title)
-                .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: KraxlerDesign.cardPillHeight)
-                .contentShape(Capsule())
         }
-        .buttonStyle(FilterActionStyle())
+        .buttonStyle(CardPrimaryActionStyle())
         .disabled(!enabled)
         .accessibilityIdentifier("filters-apply")
         .padding(.horizontal, KraxlerDesign.pagePadding)
         .padding(.vertical, KraxlerDesign.controlSpacing)
-    }
-}
-
-private struct FilterActionStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        if isEnabled {
-            configuration.label
-                .foregroundStyle(KraxlerDesign.filterLabel)
-                .glassEffect(.regular.tint(KraxlerDesign.filterFill.opacity(0.84)).interactive(), in: .capsule)
-        } else {
-            // A disabled glass surface lets chip labels show through in half mode.
-            configuration.label
-                .foregroundStyle(KraxlerDesign.inactiveFilterLabel)
-                .background(KraxlerDesign.inactiveFilterFill, in: .capsule)
-        }
     }
 }

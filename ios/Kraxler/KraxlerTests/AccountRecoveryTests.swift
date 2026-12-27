@@ -30,14 +30,16 @@ extension KraxlerTests {
             let auth = AuthenticationClientSpy(account: AuthenticatedAccount(id: "one", email: "old@example.test"))
             let session = AuthSession(client: auth.client)
             var sent = 0
-            auth.onSend = { _, _, _ in sent += 1 }
-            session.start()
-            for password in [nil, ""] as [String?] {
-                await session.sendVerification(to: "next@example.test", password: password)
-                #expect(session.verificationError == .recentLogin)
+            auth.onSend = { _, _, password in
+                #expect(password == nil)
+                sent += 1
             }
+            session.start()
+            await session.sendVerification(to: "next@example.test", password: "")
+            #expect(session.verificationError == .recentLogin)
             #expect(sent == 0)
-            await session.sendVerification(to: "next@example.test", password: "example")
+            await session.sendVerification(to: "next@example.test")
+            #expect(session.verificationError == nil)
             #expect(sent == 1)
             if explicit {
                 try session.signOut()

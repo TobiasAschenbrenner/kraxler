@@ -81,9 +81,14 @@ extension KraxlerTests {
         let user = AuthenticatedAccount(id: "first", email: "original@example.com")
         let other = AuthenticatedAccount(id: "second", email: "other@example.com")
         let client = AuthenticationClientSpy(account: user)
+        client.onSend = { id, address, password in
+            #expect(id == user.id && address == "updated@example.com")
+            #expect(password == nil)
+        }
         let session = AuthSession(client: client.client, defaults: defaults)
         session.start()
-        await session.sendVerification(to: "updated@example.com", password: "fixture")
+        await session.sendVerification(to: "updated@example.com")
+        #expect(session.verification.replacement == "updated@example.com")
         #expect(EmailVerificationState.restore(for: user, defaults: defaults, now: Date()) == session.verification)
         #expect(EmailVerificationState.restore(for: other, defaults: defaults, now: Date()).replacement == nil)
         try session.signOut()

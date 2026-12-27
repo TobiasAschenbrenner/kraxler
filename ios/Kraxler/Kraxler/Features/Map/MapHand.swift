@@ -8,7 +8,6 @@ enum MapHand: String, CaseIterable, Identifiable {
 }
 
 struct MapHandSection: View {
-    @Environment(\.cardSections) private var sections
     @AppStorage(MapHand.storageKey) private var hand = MapHand.right
 
     var body: some View {
@@ -25,6 +24,6 @@ struct MapHandSection: View {
             }
             .padding(.vertical, 8)
         }
-        .listRowBackground(sections.group)
+        .listRowBackground(CardSectionFill(\.group))
     }
 }

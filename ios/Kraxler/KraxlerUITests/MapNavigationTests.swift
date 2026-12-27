@@ -100,6 +100,31 @@ final class MapNavigationTests: XCTestCase {
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
     }
 
+    func testSlowCardExpansionAndTapToCollapse() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark")
+        app.buttons["map-search-button"].tap()
+        let handle = app.buttons["map-search-grabber"]
+        XCTAssertTrue(handle.waitForExistence(timeout: 5))
+        waitForStablePosition(of: handle)
+        let halfY = handle.frame.midY
+        let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+        start.press(forDuration: 0.2, thenDragTo: end,
+                    withVelocity: XCUIGestureVelocity(rawValue: 100), thenHoldForDuration: 0.35)
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Expanded")
+        XCTAssertLessThan(handle.frame.midY, halfY)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Search after slow expansion"
+        shot.lifetime = .keepAlways
+        add(shot)
+        handle.tap()
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Collapsed")
+        XCTAssertEqual(handle.frame.midY, halfY, accuracy: 1)
+    }
+
     func testProfileKeepsItsFrameWhenRevealingTheMap() {
         let app = launchApp(appearance: "dark", extra: ["-ui-test-profile-photo"])
         let profile = app.buttons["map-profile-button"]
@@ -197,10 +222,21 @@ final class MapNavigationTests: XCTestCase {
             app.buttons["map-filter-button"].tap()
             let handle = app.buttons["filters-grabber"]
             waitForStablePosition(of: handle)
-            handle.swipeUp()
+            let apply = app.buttons["filters-apply"]
+            XCTAssertTrue(apply.isEnabled)
+            let enabled = XCTAttachment(screenshot: app.screenshot())
+            enabled.name = "\(appearance)-enabled-filter-preview"
+            enabled.lifetime = .keepAlways
+            add(enabled)
+            let original = apply.frame
+            XCTAssertEqual(original.height, 46, accuracy: 1, "The glass must stay within the standard pill.")
+            let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
+            start.press(forDuration: 0.2, thenDragTo: end,
+                        withVelocity: XCUIGestureVelocity(rawValue: 80), thenHoldForDuration: 0.3)
             expectation(for: NSPredicate(format: "value == %@", "Expanded"), evaluatedWith: handle)
             waitForExpectations(timeout: 10)
-            let apply = app.buttons["filters-apply"]
+            XCTAssertEqual(apply.frame, original)
             app.buttons["style-roof"].tap()
             expectation(for: NSPredicate(format: "label == %@", "No matches"), evaluatedWith: apply)
             waitForExpectations(timeout: 5)
@@ -208,6 +244,7 @@ final class MapNavigationTests: XCTestCase {
             top.press(forDuration: 0.1, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 180)))
             expectation(for: NSPredicate(format: "value == %@", "Collapsed"), evaluatedWith: handle)
             waitForExpectations(timeout: 10)
+            XCTAssertEqual(apply.frame, original)
             XCTAssertEqual(apply.label, "No matches")
             XCTAssertFalse(apply.isEnabled)
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -234,6 +271,10 @@ final class MapNavigationTests: XCTestCase {
         expectation(for: NSPredicate(format: "label == %@", "Show 1 area"), evaluatedWith: show)
         waitForExpectations(timeout: 8)
         XCTAssertTrue(slab.isSelected)
+        let preview = XCTAttachment(screenshot: app.screenshot())
+        preview.name = "Selected climbing style"
+        preview.lifetime = .keepAlways
+        add(preview)
         show.tap()
         XCTAssertTrue(filters.waitForExistence(timeout: 5))
         XCTAssertEqual(filters.value as? String, "Filters active")

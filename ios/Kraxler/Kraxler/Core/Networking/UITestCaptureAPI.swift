@@ -229,6 +229,7 @@
                     return matches
                 }
                 if path == "/api/v1/me/routes" {
+                    if ProcessInfo.processInfo.arguments.contains("-ui-test-empty-library") { return [] }
                     var library = routes
                     if ProcessInfo.processInfo.arguments.contains("-ui-test-long-library") {
                         for i in 1...18 {

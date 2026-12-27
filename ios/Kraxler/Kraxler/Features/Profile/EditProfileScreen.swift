@@ -28,12 +28,10 @@ struct EditProfileScreen: View {
     }
 
     @FocusState private var editingName: Bool
-    @Environment(\.mapCardActions) private var cardActions
 
     var body: some View {
         Form {
             ProfilePhotoEditor(draft: $draft, isLoadingPhoto: $isLoadingPhoto, errorMessage: $errorMessage)
-            .disabled(isSaving)
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
             .listSectionSpacing(KraxlerDesign.controlSpacing)
@@ -43,6 +41,7 @@ struct EditProfileScreen: View {
                 TextField("Name", text: $draft.displayName)
                     .textContentType(.name)
                     .focused($editingName)
+                    .dismissKeyboardOnOutsideTap(when: editingName)
                     .accessibilityIdentifier("profile-name-field")
             }
             .listRowBackground(sections.group)
@@ -56,7 +55,7 @@ struct EditProfileScreen: View {
                             .foregroundStyle(.primary)
                             .accessibilityIdentifier("profile-email")
                     }
-                    .disabled(isSaving || isLoadingPhoto)
+                    .disabled(isLoadingPhoto)
                     .accessibilityLabel("Change email")
                     .accessibilityValue(email)
                     .accessibilityIdentifier("profile-change-email")
@@ -75,21 +74,27 @@ struct EditProfileScreen: View {
             .listRowBackground(sections.group)
 
             if supportsAccountDeletion {
-                Section {
-                    Button("Delete account", role: .destructive) {
+                Section("Account") {
+                    Button(role: .destructive) {
                         editingName = false
                         session.showDeletion = true
+                    } label: {
+                        KraxlerSettingsLabel(title: "Delete account", systemImage: "trash", color: KraxlerDesign.warning)
+                            .foregroundStyle(KraxlerDesign.warning)
                     }
-                    .disabled(isSaving || isLoadingPhoto)
+                    .disabled(isLoadingPhoto)
                     .accessibilityIdentifier("profile-delete-account")
                 }
                 .listRowBackground(sections.group)
             }
 
             if let errorMessage {
-                Text(errorMessage).foregroundStyle(.red).font(.subheadline)
+                Text(errorMessage).foregroundStyle(KraxlerDesign.warning).font(.subheadline)
             }
         }
+        // Disabling native Form rows changes their colors during the save and pop.
+        .allowsHitTesting(!isSaving)
+        .accessibilityHidden(isSaving)
         .cardScrolling(firstRow: "edit-portrait")
         .listSectionSpacing(.compact)
         .contentMargins(.top, 0, for: .scrollContent)
@@ -119,10 +124,13 @@ struct EditProfileScreen: View {
                     }
             }
         }
-        .onChange(of: editingName) { if editingName { cardActions?.expand() } }
+        .accessibilityHidden(session.showDeletion)
+        .cardInputFocus($editingName, inactive: false)
     }
 
     private func save() async {
+        guard !isSaving, !isLoadingPhoto else { return }
+        editingName = false
         isSaving = true
         errorMessage = nil
         defer { isSaving = false }

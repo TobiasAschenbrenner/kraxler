@@ -16,7 +16,6 @@ struct MapSearchSheet: View {
 
     let climbingRepository: ClimbingRepository
     let personalRoutesStore: PersonalRoutesStore?
-    @Binding var isExpanded: Bool
     @Binding var query: String
     let closeCard: () -> Void
     let onSelectArea: (ClimbingArea) -> Void
@@ -29,12 +28,7 @@ struct MapSearchSheet: View {
 
     var body: some View {
         navigationContent
-            .onChange(of: isExpanded) { _, expanded in
-                if !expanded { isSearchFocused = false }
-            }
-            .onChange(of: isSearchFocused) { _, isFocused in
-                if isFocused { isExpanded = true }
-            }
+            .cardInputFocus($isSearchFocused, inactive: false)
             .task(id: SearchRequest(
                 query: query, connectionRevision: climbingRepository.connectionRevision, retry: retry
             )) {
@@ -62,7 +56,6 @@ struct MapSearchSheet: View {
                     header: RouteCardHeader(origin: "search", closeCard: closeCard, onBack: { selectedRoute = nil }),
                     personalRoutesStore: personalRoutesStore
                 )
-                .background(isExpanded ? Color(.systemBackground) : .clear)
             }
         }
     }
@@ -102,6 +95,7 @@ struct MapSearchSheet: View {
             .frame(minHeight: KraxlerDesign.cardPillHeight)
             .contentShape(Capsule())
             .onTapGesture { isSearchFocused = true }
+            .dismissKeyboardOnOutsideTap(when: isSearchFocused)
             .glassEffect(.regular.interactive(), in: .capsule)
 
             CardCloseButton {

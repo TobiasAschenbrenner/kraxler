@@ -118,6 +118,7 @@ private struct OnboardingScreen: View {
                         .onSubmit(advance)
                         .accessibilityIdentifier("onboarding-name")
                 }
+                .dismissKeyboardOnOutsideTap(when: editingName)
             }
         }
     }
@@ -125,7 +126,7 @@ private struct OnboardingScreen: View {
     private var footer: some View {
         VStack(spacing: KraxlerDesign.controlSpacing) {
             if let message = draft.nameTooLong && !choosingStyles ? "Use up to 80 characters." : error {
-                Text(message).foregroundStyle(.red).font(.subheadline)
+                Text(message).foregroundStyle(KraxlerDesign.warning).font(.subheadline)
             }
             Button(action: advance) {
                 if saving || loadingPhoto {

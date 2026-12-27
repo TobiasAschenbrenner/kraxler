@@ -21,7 +21,7 @@ struct RegistrationVerificationScreen: View {
                     }
                     .buttonStyle(KraxlerLinkButtonStyle())
                     .accessibilityIdentifier("verification-sign-out")
-                    if signOutFailed { Text("Couldn’t sign out. Try again.").foregroundStyle(.red) }
+                    if signOutFailed { Text("Couldn’t sign out. Try again.").foregroundStyle(KraxlerDesign.warning) }
                 }
                 .padding(.horizontal, 24)
                 .padding(.vertical, 72)
@@ -78,7 +78,7 @@ struct CheckEmailView: View {
                 Text(address).font(.body.weight(.medium)).textSelection(.enabled)
             }
             if let errorMessage {
-                Text(errorMessage).font(.subheadline).foregroundStyle(.red)
+                Text(errorMessage).font(.subheadline).foregroundStyle(KraxlerDesign.warning)
                     .accessibilityIdentifier("verification-error")
             }
             if sending {

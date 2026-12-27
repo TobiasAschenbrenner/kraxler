@@ -9,6 +9,7 @@ struct KraxlerCard<Content: View>: View {
     @ViewBuilder let content: Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.mapBackdropBlur) private var backdropBlur
 
     var body: some View {
         GeometryReader { available in
@@ -26,31 +27,27 @@ struct KraxlerCard<Content: View>: View {
         let travel = (isExpanded ? height : half) - translation
         let progress = min(1, max(0, (travel - half) / max(1, height - half)))
         let margin = KraxlerDesign.halfCardInset * (1 - progress)
-        let shape = ConcentricRectangle(
-            uniformTopCorners: .fixed(KraxlerDesign.cardTopRadius),
-            uniformBottomCorners: CardCorners.bottom(progress: progress)
-        )
 
         return content
-            .padding(.bottom, max(0, bottomInset - margin))
+            // Let scrolling content run to the physical card edge. Reserve the
+            // home indicator and keyboard inside the scrollable safe area.
+            .safeAreaPadding(.bottom, max(0, bottomInset - margin))
             .environment(\.isMapCardExpanded, isExpanded)
             .geometryGroup()
             .frame(maxWidth: .infinity)
             .frame(height: min(height, max(half, travel)) - margin, alignment: .top)
-            .clipShape(shape)
-            .background {
-                Color.clear.glassEffect(.regular, in: shape)
-                    .overlay(shape.fill(KraxlerDesign.cardBackground.opacity(0.18 + 0.82 * progress)))
-            }
-            .contentShape(shape)
+            // Blur only the contents. Blurring the solid backing also fades its
+            // outer pixels, letting the map show through a full-height card.
+            .blur(radius: backdropBlur)
+            .modifier(CardSurface(inset: margin))
             .gesture(CardPan(isExpanded: isExpanded, onMove: { translation = $0 }, onEnd: settle))
-            .overlay(alignment: .top) { grabber }
+            .overlay(alignment: .top) { grabber.blur(radius: backdropBlur) }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(identifier + "-panel")
             .padding([.horizontal, .bottom], margin)
             // NavigationStack can lay out a frame behind a live resize. Anchor
             // actions to the outer edges but let them travel with dismissal.
-            .overlayPreferenceValue(AreaActionPreference.self) { actions in
+            .overlayPreferenceValue(CardActionPreference.self) { actions in
                 if let actions {
                     actions
                         .transition(.identity)
@@ -132,13 +129,69 @@ struct KraxlerCard<Content: View>: View {
     }
 }
 
-enum CardCorners {
-    static func bottom(progress: CGFloat) -> Edge.Corner.Style {
-        // A zero minimum still follows the physical screen. Interpolate the
-        // entire style so both the glass and the clipping mask end square.
-        var corner = Edge.Corner.Style.concentric(minimum: .fixed(32))
-        corner.animatableData.interpolate(towards: Edge.Corner.Style.fixed(0).animatableData, amount: progress)
-        return corner
+// Animate the inset, not the corner radius. This also follows intermediate
+// frames of a tap or release, when the target inset is already zero.
+struct CardSurface: ViewModifier, Animatable {
+    @Environment(\.displayScale) private var displayScale
+    var inset: CGFloat
+
+    var animatableData: CGFloat {
+        get { inset }
+        set { inset = newValue }
+    }
+
+    // At a fractional pixel the straight edges already cover part of the map.
+    // Cover the same fraction at the corners, even during a spring's tail.
+    func cornerCoverage(scale: CGFloat) -> CGFloat {
+        min(1, max(0, 1 - inset * scale))
+    }
+
+    func body(content: Content) -> some View {
+        let shape = ConcentricRectangle(
+            uniformTopCorners: .fixed(KraxlerDesign.cardTopRadius),
+            uniformBottomCorners: inset > 0 ? .concentric(minimum: .fixed(32)) : .fixed(0)
+        )
+        let progress = min(1, max(0, 1 - inset / KraxlerDesign.halfCardInset))
+        let opacity = 0.18 + 0.82 * progress
+        content
+            .environment(\.cardExpansion, progress)
+            .clipShape(shape)
+            .background {
+                Color.clear.glassEffect(.regular, in: shape)
+                    .overlay(shape.fill(KraxlerDesign.cardBackground.opacity(opacity)))
+                // Cover the glass rim too. Making this a separate shape keeps
+                // the glass concentric with the display while the card floats.
+                UnevenRoundedRectangle(topLeadingRadius: KraxlerDesign.cardTopRadius,
+                                       topTrailingRadius: KraxlerDesign.cardTopRadius)
+                    .fill(KraxlerDesign.cardBackground.opacity(cornerCoverage(scale: displayScale)))
+            }
+            .contentShape(shape)
+    }
+}
+
+// The visible destination supplies its floating action. Only the outer card positions it.
+nonisolated enum CardAction: View {
+    case area(AreaActionPill)
+    case route(ClimbingArea, leaving: Binding<Bool>)
+    case filters(FilterApplyButton)
+
+    @MainActor @ViewBuilder var body: some View {
+        switch self {
+        case .area(let pill): pill
+        case .filters(let button): button
+        case .route(let area, let leaving):
+            // A navigation stack retains the outgoing preference during Back.
+            // Observe the route directly so its fixed pill vanishes immediately.
+            if !leaving.wrappedValue { ShowAreaButton(area: area) }
+        }
+    }
+}
+
+nonisolated struct CardActionPreference: PreferenceKey {
+    static var defaultValue: CardAction? { nil }
+
+    static func reduce(value: inout CardAction?, nextValue: () -> CardAction?) {
+        value = nextValue() ?? value
     }
 }
 
@@ -149,6 +202,7 @@ struct MapCardActions {
 
 extension EnvironmentValues {
     @Entry var isMapCardExpanded = true
+    @Entry var mapBackdropBlur: CGFloat = 0
     @Entry var mapCardActions: MapCardActions?
 }
 

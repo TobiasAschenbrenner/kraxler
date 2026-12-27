@@ -71,9 +71,13 @@ struct CardPan: UIGestureRecognizerRepresentable {
 
         func gestureRecognizer(
             _ recognizer: UIGestureRecognizer,
-            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+            shouldBeRequiredToFailBy other: UIGestureRecognizer
         ) -> Bool {
-            other is UIPanGestureRecognizer
+            // Let the card claim a downward pull from the top before the
+            // list starts bouncing inside the moving card. Upward scrolling
+            // and drags below the top pass through via gestureRecognizerShouldBegin.
+            guard let scroll = other.view as? UIScrollView else { return false }
+            return other === scroll.panGestureRecognizer
         }
     }
 }

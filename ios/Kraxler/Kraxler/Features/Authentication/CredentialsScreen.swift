@@ -44,6 +44,7 @@ struct CredentialsScreen: View {
                         .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .dismissKeyboardOnOutsideTap(when: focusedField == .email)
                         .accessibilityIdentifier("authentication-email")
 
                         authenticationField(systemImage: "lock") {
@@ -74,6 +75,7 @@ struct CredentialsScreen: View {
                         .textContentType(mode == .signIn ? .password : .newPassword)
                         // Start a fresh AutoFill field when leaving password creation.
                         .id(mode)
+                        .dismissKeyboardOnOutsideTap(when: focusedField == .password)
                         .accessibilityIdentifier("authentication-password")
                     }
                     .disabled(isSubmitting)

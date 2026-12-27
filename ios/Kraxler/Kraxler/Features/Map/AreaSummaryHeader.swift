@@ -150,7 +150,7 @@ struct AreaSummaryHeader: View {
     private func warning(_ issue: DownloadIssue) -> some View {
         Text(issue.rawValue)
             .font(.footnote.weight(.semibold))
-            .foregroundStyle(issue == .mobileDisabled ? KraxlerDesign.downloadWarning : KraxlerDesign.downloadError)
+            .foregroundStyle(KraxlerDesign.warning)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("offline-download-error")
     }

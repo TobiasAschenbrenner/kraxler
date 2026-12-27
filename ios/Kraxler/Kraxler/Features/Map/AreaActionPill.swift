@@ -1,14 +1,5 @@
 import SwiftUI
 
-// Let the visible area supply its actions, while the card owns their position.
-nonisolated struct AreaActionPreference: PreferenceKey {
-    static var defaultValue: AreaActionPill? { nil }
-
-    static func reduce(value: inout AreaActionPill?, nextValue: () -> AreaActionPill?) {
-        value = nextValue() ?? value
-    }
-}
-
 struct AreaActionPill: View {
     static let bottomClearance = KraxlerDesign.controlSize + KraxlerDesign.sectionSpacing + 10
 
@@ -67,13 +58,16 @@ extension View {
 extension View {
     /// Fade the content itself. A scrolling list can draw past its frame into
     /// the floating card's bottom inset, below a fixed background gradient.
-    func fadeBehindCardActions(visible: Bool = true) -> some View {
+    func fadeBehindCardActions(visible: Bool = true, fullWidth: Bool = false) -> some View {
         mask {
             VStack(spacing: 0) {
                 Color.black
                 if visible {
                     LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                        .frame(height: AreaActionPill.bottomClearance)
+                        .frame(height: fullWidth ? KraxlerDesign.controlSize : AreaActionPill.bottomClearance)
+                    // Leave room under a full-width button without fading
+                    // the last available control once fully scrolled.
+                    if fullWidth { Color.clear.frame(height: KraxlerDesign.cardActionClearance) }
                 }
             }
         }

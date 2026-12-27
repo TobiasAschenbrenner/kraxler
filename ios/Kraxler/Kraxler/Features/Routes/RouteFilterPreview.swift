@@ -1,43 +1,55 @@
 import Foundation
 
-enum RouteFilterPreview {
+// Hold the map's copy-on-write arrays without walking them as the card moves.
+// A change to the viewport, source records or draft invalidates the count.
+nonisolated enum RouteFilterPreview: Equatable, Sendable {
     case loading
     case unavailable
-    case areas(ids: Set<String>, routes: [MapRoute])
+    case map(in: MapBounds, areas: [ClimbingArea], routes: [MapRoute], showsStarts: Bool)
     case routes([ClimbingRoute])
-
-    // The map also fetches records outside the screen. Don't count those in
-    // the preview. Approximate locations remain attached to their area pin.
-    static func map(
-        in bounds: MapBounds, areas: [ClimbingArea], routes: [MapRoute], showsStarts: Bool
-    ) -> Self {
-        let ids = Set(areas.lazy.filter { bounds.contains($0.location) }.map(\.id))
-        guard showsStarts else { return .areas(ids: ids, routes: routes) }
-        return .routes(routes.compactMap { entry in
-            let visible = entry.hasVerifiedStart
-                ? bounds.contains(entry.route.location)
-                : ids.contains(entry.climbingAreaId)
-            return visible ? entry.route : nil
-        })
-    }
 
     func result(for filters: RouteFilters) -> FilterResult {
         switch self {
         case .loading: return .loading
         case .unavailable: return .unavailable
-        case .areas(let ids, let routes):
-            if filters.isEmpty { return .areas(ids.count) }
-            let matches = routes.lazy.filter {
-                ids.contains($0.climbingAreaId) && $0.route.matches(filters)
-            }
-            return .areas(Set(matches.map(\.climbingAreaId)).count)
         case .routes(let routes):
-            return .routes(routes.count { $0.matches(filters) })
+            return .routes(filters.isEmpty ? routes.count : routes.count { $0.matches(filters) })
+        case .map(let bounds, let areas, let routes, let showsStarts):
+            // Exclude the map's prefetch buffer. Approximate locations remain
+            // attached to the area while verified starts use their own location.
+            let ids = Set(areas.lazy.filter { bounds.contains($0.location) }.map(\.id))
+            if showsStarts {
+                return .routes(routes.count { entry in
+                    let visible = entry.hasVerifiedStart
+                        ? bounds.contains(entry.route.location)
+                        : ids.contains(entry.climbingAreaId)
+                    return visible && (filters.isEmpty || entry.route.matches(filters))
+                })
+            }
+            if filters.isEmpty { return .areas(ids.count) }
+            var matches = Set<String>()
+            for entry in routes {
+                if matches.count == ids.count { break }
+                let id = entry.climbingAreaId
+                if ids.contains(id), !matches.contains(id), entry.route.matches(filters) {
+                    matches.insert(id)
+                }
+            }
+            return .areas(matches.count)
         }
     }
 }
 
-enum FilterResult: Equatable {
+nonisolated struct FilterCountRequest: Equatable, Sendable {
+    let preview: RouteFilterPreview
+    let filters: RouteFilters
+
+    @concurrent func count() async -> FilterResult {
+        preview.result(for: filters)
+    }
+}
+
+nonisolated enum FilterResult: Equatable, Sendable {
     case loading
     case unavailable
     case areas(Int)

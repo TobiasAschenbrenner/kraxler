@@ -10,7 +10,7 @@ final class MapMarkerStore {
     private(set) var routeStatus = MapScreenModel.LoadStatus.idle
     private(set) var zoom = 4.75
 
-    @ObservationIgnored private var visibleBounds: MapBounds?
+    private var visibleBounds: MapBounds?
     var showsFilterPreview = false {
         didSet {
             if showsFilterPreview, let visibleBounds { updateWindow(visibleBounds) }
@@ -63,7 +63,7 @@ final class MapMarkerStore {
 
     func updateWindow(_ visible: MapBounds) {
         guard !visible.queryRegions.isEmpty else { return }
-        visibleBounds = visible
+        if visibleBounds != visible { visibleBounds = visible }
         // Request the next window before the visible screen reaches an edge.
         let needed = visible.padded(by: 0.15)
         if areaBounds?.covers(needed) != true {

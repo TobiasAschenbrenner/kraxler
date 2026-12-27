@@ -11,6 +11,7 @@ struct MapScreen: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.mapBackdropBlur) private var backdropBlur
 
     @AppStorage(MapHand.storageKey) private var hand = MapHand.right
     @State private var model: MapScreenModel
@@ -44,98 +45,20 @@ struct MapScreen: View {
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            let layout = MapControlsLayout(
-                card: card, expanded: isExpanded, drag: cardDrag,
-                height: geometry.size.height, bottomInset: geometry.safeAreaInsets.bottom
-            )
-            // Restore the controls together as soon as the return drag begins.
-            let showsControls = layout.interactive || cardDrag > 0
-            ZStack(alignment: .top) {
-                MapCanvas(
-                    camera: camera,
-                    model: model,
-                    connectionRevision: climbingRepository.connectionRevision,
-                    loadsRemoteAreas: true,
-                    showsLocation: locationAuthorization.isAuthorized,
-                    selectedAreaID: highlightedAreaID ?? downloadedArea?.id ?? card?.areaID,
-                    selectedRouteID: card?.routeID,
-                    hand: hand,
-                    filters: filters,
-                    selectMarker: selectMarker,
-                    onEmptyTap: closeCard
-                )
-
-                MapHeader(
-                    hand: hand,
-                    scale: camera.scale,
-                    isOffline: climbingRepository.showsOfflineIndicator,
-                    profile: profile.value,
-                    showsProfile: showsControls && card != .profile,
-                    profileOpacity: layout.buttonOpacity,
-                    onProfile: { present(.profile) }
-                )
-                // Closing reveals the header immediately. When resizing, keep
-                // the same drag-driven fade as the other map controls.
-                .transaction(value: card == nil) { transaction in
-                    if card == nil { transaction.animation = nil }
-                }
-            }
-            .overlay(alignment: hand.alignment) {
-                if showsControls {
-                    MapActions(
-                        camera: camera,
-                        card: downloadedArea.map(MapCard.area) ?? card,
-                        hand: hand,
-                        availableHeight: layout.availableHeight,
-                        locationAccess: locationAuthorization.accessAction,
-                        hasFilters: !filters.isEmpty,
-                        onSearch: { present(.search) },
-                        onFilters: { present(.filters) },
-                        onLibrary: { present(.library) },
-                        onLocate: { locate(animated: !reduceMotion) }
-                    )
-                    .offset(y: -layout.bottom)
-                    .opacity(layout.buttonOpacity)
-                    .allowsHitTesting(layout.buttonOpacity > 0)
-                    .accessibilityHidden(layout.buttonOpacity == 0)
-                    .transition(.opacity)
-                }
-            }
-            .allowsHitTesting(layout.interactive)
-            .accessibilityHidden(!layout.interactive)
-            .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: isExpanded)
-            .onChange(of: layout.mapHeight, initial: true) { _, value in mapHeight = value }
-        }
-        .ignoresSafeArea(.keyboard)
-        .overlay(alignment: .bottom) {
-            if let card {
-                let exit = card.dismissal(mapHeight: mapHeight, expanded: isExpanded, drag: cardDrag)
-                // Let a swipe clear the grabber before the glass finishes easing out.
-                let distance = exit.distance + (cardDrag > 0 ? KraxlerDesign.grabberHeight : 0)
-                KraxlerCard(
-                    identifier: card.identifier,
-                    heightFraction: card.heightFraction,
-                    isExpanded: $isExpanded,
-                    translation: $cardDrag,
-                    onDismiss: closeCard
-                ) {
-                    cardContent(card).id(card).transition(.identity)
-                }
-                .environment(\.mapCardActions, MapCardActions(
-                    expand: { isExpanded = true },
-                    showArea: { area in
-                        highlightedAreaID = area.id
-                        isExpanded = false
-                        camera.recenter(
-                            on: area.location.coordinate,
-                            coveredHeight: mapHeight * card.heightFraction,
-                            animated: !reduceMotion
-                        )
+        // A drag only repositions the controls and panel. Build Mapbox's
+        // annotations and the current navigation stack outside that update.
+        let canvas = mapCanvas
+        let panel = card.map { cardPanel($0) }
+        return MapCardDragReader(translation: $cardDrag) { drag in
+            mapWithControls(canvas, drag: drag)
+                .overlay(alignment: .bottom) {
+                    if let card, let panel {
+                        let exit = card.dismissal(mapHeight: mapHeight, expanded: isExpanded, drag: drag)
+                        // A swipe must clear the grabber as well as the card.
+                        let distance = exit.distance + (drag > 0 ? KraxlerDesign.grabberHeight : 0)
+                        panel.transition(reduceMotion ? .identity : .offset(y: distance))
                     }
-                ))
-                .transition(reduceMotion ? .identity : .offset(y: distance))
-            }
+                }
         }
         .tint(KraxlerDesign.accent)
         .task(id: climbingRepository.networkRevision) {
@@ -179,19 +102,119 @@ struct MapScreen: View {
         }
     }
 
+    private var mapCanvas: MapCanvas {
+        MapCanvas(
+            camera: camera,
+            model: model,
+            connectionRevision: climbingRepository.connectionRevision,
+            loadsRemoteAreas: true,
+            showsLocation: locationAuthorization.isAuthorized,
+            selectedAreaID: highlightedAreaID ?? downloadedArea?.id ?? card?.areaID,
+            selectedRouteID: card?.routeID,
+            hand: hand,
+            filters: filters,
+            selectMarker: selectMarker,
+            onEmptyTap: closeCard
+        )
+    }
+
+    private func mapWithControls(_ canvas: MapCanvas, drag: CGFloat) -> some View {
+        GeometryReader { geometry in
+            let layout = MapControlsLayout(
+                card: card, expanded: isExpanded, drag: drag,
+                height: geometry.size.height, bottomInset: geometry.safeAreaInsets.bottom
+            )
+            // Restore the controls together as soon as the return drag begins.
+            let showsControls = layout.interactive || drag > 0
+            ZStack(alignment: .top) {
+                canvas
+
+                MapHeader(
+                    hand: hand,
+                    scale: camera.scale,
+                    isOffline: climbingRepository.showsOfflineIndicator,
+                    profile: profile.value,
+                    showsProfile: showsControls && card != .profile,
+                    profileOpacity: layout.buttonOpacity,
+                    onProfile: { present(.profile) }
+                )
+                // Closing reveals the header immediately. When resizing, keep
+                // the same drag-driven fade as the other map controls.
+                .transaction(value: card == nil) { transaction in
+                    if card == nil { transaction.animation = nil }
+                }
+            }
+            .overlay(alignment: hand.alignment) {
+                if showsControls {
+                    MapActions(
+                        camera: camera,
+                        card: downloadedArea.map(MapCard.area) ?? card,
+                        hand: hand,
+                        availableHeight: layout.availableHeight,
+                        locationAccess: locationAuthorization.accessAction,
+                        hasFilters: !filters.isEmpty,
+                        onSearch: { present(.search) },
+                        onFilters: { present(.filters) },
+                        onLibrary: { present(.library) },
+                        onLocate: { locate(animated: !reduceMotion) }
+                    )
+                    .offset(y: -layout.bottom)
+                    .opacity(layout.buttonOpacity)
+                    .allowsHitTesting(layout.buttonOpacity > 0)
+                    .accessibilityHidden(layout.buttonOpacity == 0)
+                    .transition(.opacity)
+                }
+            }
+            .allowsHitTesting(layout.interactive)
+            .accessibilityHidden(!layout.interactive)
+            .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: isExpanded)
+            .onChange(of: layout.mapHeight, initial: true) { _, value in mapHeight = value }
+        }
+        .ignoresSafeArea(.keyboard)
+        .blur(radius: backdropBlur)
+    }
+
+    private func cardPanel(_ card: MapCard) -> some View {
+        KraxlerCard(
+            identifier: card.identifier,
+            heightFraction: card.heightFraction,
+            isExpanded: $isExpanded,
+            translation: $cardDrag,
+            onDismiss: closeCard
+        ) {
+            cardContent(card).id(card).transition(.identity)
+        }
+        .environment(\.mapCardActions, MapCardActions(
+            expand: { isExpanded = true },
+            showArea: { area in
+                highlightedAreaID = area.id
+                isExpanded = false
+                camera.recenter(
+                    on: area.location.coordinate,
+                    coveredHeight: mapHeight * card.heightFraction,
+                    animated: !reduceMotion
+                )
+            }
+        ))
+    }
+
     @ViewBuilder
     private func cardContent(_ destination: MapCard) -> some View {
         switch destination {
         case .filters:
-            RouteFilterSheet(
-                filters: filters, preview: model.filterPreview, retry: model.retryFilterPreview,
-                onBack: closeCard
-            ) { filters = $0 }
+            // Match the hosting boundary of filters opened inside an area.
+            // Map gestures and changing map controls stay outside the form.
+            NavigationStack {
+                RouteFilterSheet(
+                    filters: filters, preview: model.filterPreview, retry: model.retryFilterPreview,
+                    onBack: closeCard
+                ) { filters = $0 }
+            }
+            .containerBackground(.clear, for: .navigation)
         case .search:
             MapSearchSheet(
                 climbingRepository: climbingRepository,
                 personalRoutesStore: personalRoutesStore,
-                isExpanded: $isExpanded,
                 query: $searchQuery,
                 closeCard: closeCard
             ) { area in
@@ -291,4 +314,11 @@ struct MapScreen: View {
             showsLocationSettingsAlert = true
         }
     }
+}
+
+private struct MapCardDragReader<Content: View>: View {
+    @Binding var translation: CGFloat
+    @ViewBuilder let content: (CGFloat) -> Content
+
+    var body: some View { content(translation) }
 }

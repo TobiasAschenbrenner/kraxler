@@ -45,6 +45,7 @@ struct ForgotPasswordScreen: View {
                                 .disabled(sending)
                                 .accessibilityIdentifier("reset-email")
                         }
+                        .dismissKeyboardOnOutsideTap(when: focused)
                         CredentialWarning(failure: failure)
                         Button {
                             Task { await requestLink() }

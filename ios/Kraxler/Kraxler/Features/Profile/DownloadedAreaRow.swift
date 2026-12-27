@@ -41,7 +41,7 @@ struct DownloadedAreaRow: View {
             Text("\(label) · \(progress.formatted(.percent.precision(.fractionLength(0))))")
                 .monospacedDigit()
         case .failed(let reason):
-            Text(reason).foregroundStyle(KraxlerDesign.downloadError)
+            Text(reason).foregroundStyle(KraxlerDesign.warning)
         case .idle, .removing:
             if let manifest = store.manifest(for: area.id), ready {
                 let count = manifest.routeCount

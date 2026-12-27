@@ -8,9 +8,12 @@ final class UITestOfflineMapStore: OfflineMapStore {
     private var ids: Set<String> = ProcessInfo.processInfo.arguments.contains("-ui-test-offline") ? ["cuvier"] : []
 
     init(database: OfflineClimbingStore) {
-        guard ProcessInfo.processInfo.arguments.contains("-ui-test-download-menu-list") else { return }
+        let arguments = ProcessInfo.processInfo.arguments
+        let count = arguments.contains("-ui-test-download-menu-list") ? 14
+            : UserDefaults.standard.integer(forKey: "ui-test-offline-count")
+        guard count > 0 else { return }
         do {
-            for number in 1...14 {
+            for number in 1...count {
                 let area = ClimbingArea(
                     id: "sample-\(number)",
                     name: number == 14 ? "Schäferwand am südlichen Schlosshang" : "Area \(number)",

@@ -49,22 +49,23 @@ struct LibraryScreen: View {
     private var libraryContent: some View {
         let groups = groupedRoutes
         let compact = expanded && hidePicker && !groups.isEmpty
-        return routeList(groups)
-            .scrollingCardHeader(compact: compact) {
-                CardTitleHeader(title: "Library", identifier: "library", closeCard: closeCard)
-                if !compact {
-                    sectionPicker
-                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -10)))
-                    if case .loaded = personalRoutesStore.loadState {
-                        LibrarySyncStatus(store: personalRoutesStore)
-                    }
+        return ZStack {
+            routeList(groups)
+        }
+        .scrollingCardHeader(compact: compact, showsMaterial: !groups.isEmpty) {
+            CardTitleHeader(title: "Library", identifier: "library", closeCard: closeCard)
+            if !compact {
+                sectionPicker
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -10)))
+                if case .loaded = personalRoutesStore.loadState {
+                    LibrarySyncStatus(store: personalRoutesStore)
                 }
             }
-            .id(selectedSection)
-            .onChange(of: selectedSection) { resetPicker() }
-            .onChange(of: groups.isEmpty) { resetPicker() }
-            .onChange(of: expanded) { resetPicker() }
-            .containerBackground(.clear, for: .navigation)
+        }
+        .onChange(of: selectedSection) { resetPicker() }
+        .onChange(of: groups.isEmpty) { resetPicker() }
+        .onChange(of: expanded) { resetPicker() }
+        .containerBackground(.clear, for: .navigation)
     }
 
     private func resetPicker() {
@@ -102,7 +103,6 @@ struct LibraryScreen: View {
         .pickerStyle(.segmented)
         .padding(.horizontal, KraxlerDesign.pagePadding)
         .padding(.bottom, KraxlerDesign.sectionSpacing)
-        .tint(.primary.opacity(0.78))
         .accessibilityIdentifier("library-section-picker")
     }
 
@@ -110,7 +110,7 @@ struct LibraryScreen: View {
     private func routeList(_ groups: [LibraryRouteGroup]) -> some View {
         switch personalRoutesStore.loadState {
         case .idle, .loading:
-            RouteListPlaceholder(label: "Loading your routes…")
+            LibraryLoadingView()
 
         case .loaded:
             if groups.isEmpty {
@@ -119,7 +119,9 @@ struct LibraryScreen: View {
                     systemImage: selectedSection == .saved ? "bookmark" : "checkmark.circle"
                 )
             } else {
-                groupedList(groups)
+                // Reset only the list's scroll position. Keep the header and
+                // its native segmented control mounted through the switch.
+                groupedList(groups).id(selectedSection)
             }
 
         case .failed(let message):
@@ -193,5 +195,24 @@ struct LibraryScreen: View {
             }
         }
         return LibraryRouteGroup.grouping(routes)
+    }
+}
+
+// Keep the timer local to the initial load. Leaving the card or receiving
+// a quick response cancels it before any placeholder rows are drawn.
+private struct LibraryLoadingView: View {
+    @State private var showsRows = false
+
+    var body: some View {
+        Color.clear
+            .overlay(alignment: .top) {
+                if showsRows { RouteListPlaceholder(label: "Loading your routes…") }
+            }
+            .task {
+                do {
+                    try await Task.sleep(for: .milliseconds(300))
+                    showsRows = true
+                } catch { return }
+            }
     }
 }

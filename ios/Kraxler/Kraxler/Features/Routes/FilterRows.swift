@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct ClimbFilterRows: View {
     @Binding var filters: RouteFilters
@@ -71,9 +72,18 @@ struct FilterRangeRow<Value: Hashable>: View {
 
     private func picker(isMinimum: Bool, selection: Binding<Value?>) -> some View {
         let name = (isMinimum ? "Minimum " : "Maximum ") + title.lowercased()
-        return Picker(name, selection: selection) {
-            Text(emptyLabel ?? (isMinimum ? "Min" : "Max")).tag(nil as Value?)
-            ForEach(values, id: \.self) { Text(label($0)).tag($0) }
+        let placeholder = emptyLabel ?? (isMinimum ? "Min" : "Max")
+        return Group {
+            if values.count >= 40 {
+                DeferredRangeMenu(
+                    values: values, selection: selection, placeholder: placeholder, label: label
+                )
+            } else {
+                Picker(name, selection: selection) {
+                    Text(placeholder).tag(nil as Value?)
+                    ForEach(values, id: \.self) { Text(label($0)).tag($0) }
+                }
+            }
         }
         .accessibilityLabel(name)
         .accessibilityIdentifier("filter-" + title.lowercased() + (isMinimum ? "-min" : "-max"))
@@ -84,6 +94,54 @@ struct FilterRangeRow<Value: Hashable>: View {
                   let high = values.firstIndex(of: maximum), low > high else { return }
             if isMinimum { self.maximum = minimum } else { self.minimum = maximum }
         }
+    }
+}
+
+// Length and pitch ranges alone have 300 options. Only build the native
+// menu for the endpoint being opened, using the current selection.
+private struct DeferredRangeMenu<Value: Hashable>: UIViewRepresentable {
+    let values: [Value]
+    @Binding var selection: Value?
+    let placeholder: String
+    let label: (Value) -> String
+
+    func makeUIView(context: Context) -> UIButton {
+        let button = UIButton(type: .system)
+        button.showsMenuAsPrimaryAction = true
+        button.preferredMenuElementOrder = .fixed
+        button.titleLabel?.adjustsFontForContentSizeCategory = true
+        return button
+    }
+
+    func updateUIView(_ button: UIButton, context: Context) {
+        let title = selection.map(label) ?? placeholder
+        var style = UIButton.Configuration.plain()
+        style.title = title
+        style.image = UIImage(systemName: "chevron.up.chevron.down")
+        style.preferredSymbolConfigurationForImage = .init(textStyle: .caption1, scale: .medium)
+        style.imagePlacement = .trailing
+        style.imagePadding = 5
+        style.contentInsets = .zero
+        style.baseForegroundColor = UIColor(KraxlerDesign.actionColor)
+        button.configuration = style
+        button.accessibilityValue = title
+        button.isEnabled = context.environment.isEnabled
+        button.menu = UIMenu(children: [
+            UIDeferredMenuElement.uncached { complete in
+                func action(_ value: Value?) -> UIAction {
+                    UIAction(title: value.map(label) ?? placeholder,
+                             state: selection == value ? .on : .off) { _ in
+                        selection = value
+                    }
+                }
+                complete([action(nil)] + values.map { action($0) })
+            }
+        ])
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIButton, context: Context) -> CGSize? {
+        let size = uiView.intrinsicContentSize
+        return CGSize(width: max(44, size.width), height: max(44, size.height))
     }
 }
 

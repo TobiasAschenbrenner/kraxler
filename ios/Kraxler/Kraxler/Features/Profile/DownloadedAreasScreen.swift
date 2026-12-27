@@ -85,7 +85,7 @@ struct DownloadedAreasScreen: View {
                                 Label(label, systemImage: "trash")
                             }
                             .labelStyle(.iconOnly)
-                            .tint(.red)
+                            .tint(KraxlerDesign.warning)
                             .accessibilityLabel(Text(label))
                             .accessibilityIdentifier("remove-download-" + area.id)
                         }

@@ -7,6 +7,8 @@ struct AuthenticationScreen: View {
         case createAccount = "Create Account"
     }
 
+    var retryDeletion: () async -> Void = {}
+
     @Environment(AuthSession.self) private var authSession
     @State private var errorMessage: String?
     @State private var isSigningInWithApple = false
@@ -39,54 +41,19 @@ struct AuthenticationScreen: View {
 
                 Spacer(minLength: 88)
 
-                VStack(spacing: 12) {
-                    NavigationLink(value: Mode.createAccount) {
-                        Text("Create Account")
-                    }
-                    .buttonStyle(KraxlerPrimaryButtonStyle(prominent: true))
-                    .accessibilityIdentifier("authentication-create-account")
-
-                    NavigationLink(value: Mode.signIn) {
-                        Text("Sign In")
-                    }
-                    .buttonStyle(KraxlerPrimaryButtonStyle())
-                    .accessibilityIdentifier("authentication-sign-in")
-
-                    divider
-                        .padding(.vertical, 12)
-
-                    SocialAuthenticationButton(
-                        title: "Continue with Apple",
-                        systemImage: "apple.logo",
-                        isLoading: isSigningInWithApple,
-                        isDisabled: isSigningInWithApple || isSigningInWithGoogle
-                    ) {
-                        Task { await signInWithApple() }
-                    }
-                    .accessibilityIdentifier("authentication-apple")
-
-                    SocialAuthenticationButton(
-                        title: "Continue with Google",
-                        systemImage: "g.circle.fill",
-                        assetName: "GoogleMark",
-                        isLoading: isSigningInWithGoogle,
-                        isDisabled: isSigningInWithApple || isSigningInWithGoogle
-                    ) {
-                        Task { await signInWithGoogle() }
-                    }
-                    .accessibilityIdentifier("authentication-google")
-
-                    if authSession.needsSignIn {
-                        Text("Please sign in again. If you confirmed a new email, use it here.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    if let errorMessage {
-                        Text(errorMessage)
-                            .font(.subheadline)
-                            .foregroundStyle(KraxlerDesign.warning)
-                            .accessibilityIdentifier("authentication-social-error")
-                    }
+                if authSession.pendingRemoval != nil && !authSession.deleting {
+                    deletionRecovery
+                } else {
+                    signInActions
+                        .disabled(authSession.deleting)
+                        .overlay(alignment: .top) {
+                            if authSession.deleting {
+                                ProgressView()
+                                    .offset(y: -44)
+                                    .accessibilityLabel("Deleting account")
+                                    .accessibilityIdentifier("deletion-progress")
+                            }
+                        }
                 }
             }
             .frame(maxWidth: 520)
@@ -97,6 +64,85 @@ struct AuthenticationScreen: View {
         .scrollBounceBehavior(.basedOnSize)
         .navigationDestination(for: Mode.self) { mode in
             CredentialsScreen(mode: mode)
+        }
+    }
+
+    private var deletionRecovery: some View {
+        VStack(spacing: 12) {
+            Text(authSession.deletionProblem?.message ?? "Account deletion was interrupted.")
+                .font(.subheadline)
+                .foregroundStyle(KraxlerDesign.warning)
+                .multilineTextAlignment(.center)
+                .accessibilityIdentifier("delete-error")
+            if authSession.deletionProblem != .signIn {
+                Button("Retry deletion") { Task { await retryDeletion() } }
+                    .buttonStyle(KraxlerPrimaryButtonStyle(prominent: true))
+                    .accessibilityIdentifier("deletion-retry")
+            }
+            Button(authSession.deletionProblem == .signIn ? "Sign in again" : "Sign out") {
+                authSession.leaveDeletion()
+            }
+            .buttonStyle(KraxlerPrimaryButtonStyle())
+            .accessibilityIdentifier("deletion-sign-out")
+        }
+    }
+
+    private var signInActions: some View {
+        VStack(spacing: 12) {
+            NavigationLink(value: Mode.createAccount) {
+                Text("Create Account")
+            }
+            .buttonStyle(KraxlerPrimaryButtonStyle(prominent: true))
+            .accessibilityIdentifier("authentication-create-account")
+
+            NavigationLink(value: Mode.signIn) {
+                Text("Sign In")
+            }
+            .buttonStyle(KraxlerPrimaryButtonStyle())
+            .accessibilityIdentifier("authentication-sign-in")
+
+            divider
+                .padding(.vertical, 12)
+
+            SocialAuthenticationButton(
+                title: "Continue with Apple",
+                systemImage: "apple.logo",
+                isLoading: isSigningInWithApple,
+                isDisabled: isSigningInWithApple || isSigningInWithGoogle
+            ) {
+                Task { await signInWithApple() }
+            }
+            .accessibilityIdentifier("authentication-apple")
+
+            SocialAuthenticationButton(
+                title: "Continue with Google",
+                systemImage: "g.circle.fill",
+                assetName: "GoogleMark",
+                isLoading: isSigningInWithGoogle,
+                isDisabled: isSigningInWithApple || isSigningInWithGoogle
+            ) {
+                Task { await signInWithGoogle() }
+            }
+            .accessibilityIdentifier("authentication-google")
+
+            if authSession.needsSignIn {
+                Text("Please sign in again. If you confirmed a new email, use it here.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.subheadline)
+                    .foregroundStyle(KraxlerDesign.warning)
+                    .accessibilityIdentifier("authentication-social-error")
+            }
+            if authSession.needsAppleDisconnect {
+                Text("Account deleted. To disconnect Apple, go to Settings → your name → Sign in with Apple → Kraxler → Delete.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("apple-disconnect-help")
+            }
         }
     }
 

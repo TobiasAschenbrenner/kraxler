@@ -70,7 +70,7 @@ extension KraxlerTests {
         await #expect(throws: VerificationFailure.expiredSession) { try await attempt(.httpStatus(401)) }
         #expect(session.pendingRemoval == true)
         session.cancelDeletionConfirmation()
-        #expect(session.showDeletion)
+        #expect(!session.showDeletion)
         try session.signOutForDeletionRetry()
         #expect(session.account == nil)
         #expect(session.takeSignInSuggestion() == user.email)
@@ -157,7 +157,7 @@ extension KraxlerTests {
         separate.start()
         #expect(!separate.showDeletion)
         let retry = launch()
-        #expect(retry.showDeletion && retry.pendingRemoval == false)
+        #expect(!retry.showDeletion && retry.pendingRemoval == false)
         #expect(identityAttempts == 0)
         func finish() async throws {
             try await retry.deleteAccount(
@@ -174,6 +174,109 @@ extension KraxlerTests {
         #expect(retry.account == nil && retry.pendingRemoval == nil)
         #expect(identityAttempts == 2)
         #expect(defaults.object(forKey: "pendingDeletion.owner") == nil)
+    }
+
+    @Test
+    func appleDisconnectFailureDoesNotMaskIdentityFailureOrKeepTheUserSignedIn() async throws {
+        var events: [String] = []
+        let user = AuthenticatedAccount(id: "apple-owner", email: nil, provider: .apple)
+        let spy = AuthenticationClientSpy(account: user)
+        let session = AuthSession(client: spy.client)
+        session.start()
+        session.showDeletion = true
+        spy.onPrepareDeletion = { _ in events.append("verified") }
+        spy.onDelete = { [unowned spy] in
+            spy.deletionResult = try await AuthenticationClient.finishAppleDeletion(
+                revoke: { events.append("revoke"); throw VerificationFailure.unavailable },
+                deleteIdentity: { events.append("delete") }
+            )
+        }
+        try await session.deleteAccount(
+            user, removeDownloads: false,
+            eraseData: { _ in
+                #expect(!session.showDeletion && session.deleting && session.pendingRemoval == false)
+                events.append("data")
+            },
+            eraseServerIdentity: { _ in Issue.record("Apple deletes the Firebase identity on device") },
+            eraseLibrary: { _ in events.append("library") },
+            eraseDownloads: { Issue.record("Unexpected download removal") }
+        )
+        #expect(events == ["verified", "data", "library", "revoke", "delete"])
+        #expect(session.account == nil && session.pendingRemoval == nil && session.needsAppleDisconnect)
+        try await session.signIn(email: "next@example.test", password: "example")
+        #expect(!session.needsAppleDisconnect)
+        await #expect(throws: VerificationFailure.expiredSession) {
+            _ = try await AuthenticationClient.finishAppleDeletion(
+                revoke: { throw VerificationFailure.unavailable },
+                deleteIdentity: { throw VerificationFailure.expiredSession }
+            )
+        }
+    }
+
+    @Test
+    func lostErasureReceiptDoesNotReopenPrivateDataAfterARejectedRetry() async throws {
+        let user = AuthenticatedAccount(id: "interrupted", email: nil, provider: .google)
+        let spy = AuthenticationClientSpy(account: user)
+        let session = AuthSession(client: spy.client)
+        session.start()
+        session.showDeletion = true
+        var attempts = 0
+        await #expect(throws: VerificationFailure.expiredSession) {
+            try await session.deleteAccount(
+                user, removeDownloads: false,
+                eraseData: { _ in
+                    attempts += 1
+                    if attempts == 1 { throw URLError(.networkConnectionLost) }
+                    throw APIClientError.httpStatus(401)
+                },
+                eraseServerIdentity: { _ in Issue.record("No receipt") },
+                eraseLibrary: { _ in Issue.record("No receipt") },
+                eraseDownloads: { Issue.record("No receipt") }
+            )
+        }
+        #expect(attempts == 2 && session.pendingRemoval == false)
+        #expect(!session.showDeletion && !session.deleting)
+    }
+
+    @Test
+    func appleRevocationSuccessAndCancellationAreDistinct() async throws {
+        var count = 0
+        let result = try await AuthenticationClient.finishAppleDeletion(
+            revoke: { count += 1 }, deleteIdentity: { count += 1 }
+        )
+        #expect(result == .deleted && count == 2)
+        await #expect(throws: CancellationError.self) {
+            _ = try await AuthenticationClient.finishAppleDeletion(
+                revoke: { throw CancellationError() },
+                deleteIdentity: { Issue.record("Unexpected identity deletion") }
+            )
+        }
+    }
+
+    @Test
+    func pendingRetryKeepsOriginalDownloadChoiceAndRecoversFromBusyServer() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let user = AuthenticatedAccount(id: "previous-owner", email: nil, provider: .apple)
+        defaults.set(false, forKey: "pendingDeletion.previous-owner")
+        let spy = AuthenticationClientSpy(account: user)
+        let session = AuthSession(client: spy.client, defaults: defaults)
+        session.start()
+        #expect(session.pendingRemoval == false && !session.showDeletion)
+        var requests = 0
+        try await session.deleteAccount(
+            user, removeDownloads: true,
+            eraseData: { _ in
+                requests += 1
+                if requests == 1 { throw APIClientError.httpStatus(409) }
+            },
+            eraseServerIdentity: { _ in Issue.record("Unexpected identity removal") },
+            eraseLibrary: { _ in },
+            eraseDownloads: { Issue.record("A retry cannot add download removal") }
+        )
+        #expect(requests == 2 && session.account == nil)
+        #expect(defaults.object(forKey: "pendingDeletion.previous-owner") == nil)
     }
 
     @Test

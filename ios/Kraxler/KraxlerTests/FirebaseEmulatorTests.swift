@@ -70,12 +70,22 @@ extension KraxlerTests {
         request.httpBody = try JSONEncoder().encode(["idToken": token])
         let (_, deletion) = try await URLSession.shared.data(for: request)
         try #require((deletion as? HTTPURLResponse)?.statusCode == 200)
-        try await finish()
+        #expect(try await finish() == .deleted)
         #expect(auth.currentUser == nil)
         let reused = try await auth.createUser(withEmail: replacement, password: password)
         #expect(reused.user.uid != pending.id)
         #expect(AuthenticatedAccount(firebaseUser: reused.user).requiresVerification)
-        try await reused.user.delete()
+        // Exercise the real Firebase deletion call with an unavailable Apple
+        // revocation service. No real Apple account or credential is used.
+        let outcome = try await AuthenticationClient.finishAppleDeletion(
+            revoke: { throw VerificationFailure.unavailable },
+            deleteIdentity: { try await reused.user.delete() }
+        )
+        #expect(outcome == .deletedNeedsAppleDisconnect)
+        #expect(auth.currentUser == nil)
+        let fresh = try await auth.createUser(withEmail: replacement, password: password)
+        #expect(fresh.user.uid != reused.user.uid)
+        try await fresh.user.delete()
     }
 }
 #endif

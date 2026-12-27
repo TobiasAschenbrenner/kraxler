@@ -29,7 +29,11 @@ struct AuthenticationClient {
     let createAccount: (_ email: String, _ password: String) async throws -> AuthenticatedAccount
     let verification: EmailVerificationClient
     // A one-use operation bound to the verified current identity.
-    typealias FinishDeletion = @MainActor () async throws -> Void
+    enum DeletionResult: Equatable {
+        case deleted
+        case deletedNeedsAppleDisconnect
+    }
+    typealias FinishDeletion = @MainActor () async throws -> DeletionResult
     let prepareDeletion: (AuthenticatedAccount) async throws -> FinishDeletion
     let signOut: () throws -> Void
     let idToken: (_ accountID: String?) async throws -> String?
@@ -157,23 +161,49 @@ extension AuthenticationClient {
                     try auth.signOut()
                 }
                 if account.provider == .google { GIDSignIn.sharedInstance.signOut() }
+                return .deleted
             }
         case .apple:
             guard let window = UIApplication.shared.kraxlerKeyWindow else { throw VerificationFailure.unavailable }
             let (apple, code) = try await appleCredential(window)
-            guard let code, let value = String(data: code, encoding: .utf8), !value.isEmpty else {
-                throw AuthenticationClientError.appleCredentialMissing
-            }
-            _ = try await currentUser().reauthenticate(with: apple)
-            _ = try await currentUser().getIDTokenResult(forcingRefresh: true)
+            do {
+                _ = try await currentUser().reauthenticate(with: apple)
+                _ = try await currentUser().getIDTokenResult(forcingRefresh: true)
+            } catch let error as VerificationFailure { throw error }
+            catch { throw VerificationFailure(error) }
             return {
                 _ = try currentUser()
-                try await auth.revokeToken(withAuthorizationCode: value)
-                let user = try currentUser()
-                do { try await user.delete() }
-                catch { throw VerificationFailure(error) }
+                return try await finishAppleDeletion(revoke: {
+                    guard let code, let value = String(data: code, encoding: .utf8), !value.isEmpty else {
+                        throw AuthenticationClientError.appleCredentialMissing
+                    }
+                    try await auth.revokeToken(withAuthorizationCode: value)
+                }, deleteIdentity: {
+                    let user = try currentUser()
+                    do { try await user.delete() }
+                    catch { throw VerificationFailure(error) }
+                })
             }
         }
+    }
+
+    // Only called after fresh Apple reauthentication and confirmed Kraxler cleanup.
+    // If Firebase cannot revoke the Apple grant, still delete the Firebase user
+    // and explain the manual disconnect (Apple TN3194). Never mask a failed delete.
+    static func finishAppleDeletion(
+        revoke: () async throws -> Void, deleteIdentity: () async throws -> Void
+    ) async throws -> DeletionResult {
+        var result = DeletionResult.deleted
+        do {
+            try await revoke()
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            result = .deletedNeedsAppleDisconnect
+        }
+        try Task.checkCancellation()
+        try await deleteIdentity()
+        return result
     }
 }
 

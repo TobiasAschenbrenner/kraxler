@@ -169,6 +169,46 @@ final class AuthSession {
 
     var showDeletion = false
     private(set) var deleting = false
+    private(set) var deletionProblem: DeletionProblem?
+    private(set) var needsAppleDisconnect = false
+
+    enum DeletionProblem {
+        case signIn, unavailable, busy, offline, throttled, failed, signOut
+
+        var message: String {
+            switch self {
+            case .signIn: "Please sign in again to delete your account."
+            case .unavailable: "Account deletion is temporarily unavailable."
+            case .busy: "A save is still in progress. Try again shortly."
+            case .offline: "Check your internet connection."
+            case .throttled: "Too many attempts. Try again later."
+            case .failed: "Couldn’t delete your account. Please try again."
+            case .signOut: "Couldn’t sign out. Try again."
+            }
+        }
+    }
+
+    func reportDeletionError(_ error: Error, for id: String) {
+        guard account?.id == id else { return }
+        switch error {
+        case AuthenticationClientError.cancelled, is CancellationError: return
+        case VerificationFailure.recentLogin, VerificationFailure.expiredSession:
+            deletionProblem = .signIn
+        case APIClientError.httpStatus(404), APIClientError.httpStatus(412):
+            deletionProblem = .unavailable
+        case APIClientError.httpStatus(409): deletionProblem = .busy
+        case VerificationFailure.offline, is URLError: deletionProblem = .offline
+        case VerificationFailure.throttled: deletionProblem = .throttled
+        default: deletionProblem = .failed
+        }
+    }
+
+    func leaveDeletion() {
+        guard !deleting else { return }
+        do { try signOutForDeletionRetry() }
+        catch { deletionProblem = .signOut }
+    }
+
     // nil means deletion hasn't been confirmed. Persist the download choice only,
     // never a password, token or provider authorization code.
     private(set) var pendingRemoval: Bool?
@@ -177,6 +217,7 @@ final class AuthSession {
     func cancelDeletionConfirmation() {
         guard !deleting, pendingRemoval == nil else { return }
         showDeletion = false
+        deletionProblem = nil
     }
 
     func deleteAccount(
@@ -193,16 +234,33 @@ final class AuthSession {
             guard request == generation, user.id == account?.id else { throw AuthSessionError.signedOut }
         }
 
+        deletionProblem = nil
         deleting = true
         defer { deleting = false }
         let finishDeletion = try await client.prepareDeletion(user)
         try checkAccount()
 
         let wasPending = pendingRemoval != nil
-        defaults?.set(removeDownloads, forKey: deletionKey(user.id))
-        pendingRemoval = removeDownloads
+        let removeLocalAreas = pendingRemoval ?? removeDownloads
+        defaults?.set(removeLocalAreas, forKey: deletionKey(user.id))
+        pendingRemoval = removeLocalAreas
+        showDeletion = false
+        // Keep the authenticated session for cleanup, but remove the map and
+        // block new sign-ins until the original identity has been deleted.
+        let background = DeletionBackgroundTime()
+        defer { background.end() }
         do {
             try await eraseData(user.id)
+        } catch where Self.canRetryErasure(error) {
+            // A lost response may mean erasure already started. A rejected
+            // retry must never reopen the map or resume pending writes.
+            try await Task.sleep(for: .milliseconds(650))
+            try checkAccount()
+            do {
+                try await eraseData(user.id)
+            } catch APIClientError.httpStatus(401), APIClientError.authenticationRequired {
+                throw VerificationFailure.expiredSession
+            }
         } catch let error as APIClientError {
             // These responses are issued before erasure starts, including when
             // the backend is still awaiting its Firebase permission.
@@ -212,7 +270,10 @@ final class AuthSession {
             }
             if !wasPending {
                 defaults?.removeObject(forKey: deletionKey(user.id))
-                if account?.id == user.id { pendingRemoval = nil }
+                if account?.id == user.id {
+                    pendingRemoval = nil
+                    showDeletion = true
+                }
             }
             if expired { throw VerificationFailure.expiredSession }
             throw error
@@ -224,7 +285,7 @@ final class AuthSession {
             defaults.removeObject(forKey: EmailVerificationState.key(user.id))
         }
         finishOnboarding(for: user.id)
-        if removeDownloads {
+        if removeLocalAreas {
             try await eraseDownloads()
             try checkAccount()
         }
@@ -236,9 +297,21 @@ final class AuthSession {
                 throw VerificationFailure.expiredSession
             }
         }
-        try await finishDeletion()
+        try checkAccount()
+        let result = try await finishDeletion()
         defaults?.removeObject(forKey: deletionKey(user.id))
         if account?.id == user.id { receive(nil) }
+        // Firebase can sign out through its listener before delete() returns.
+        if identity == nil { needsAppleDisconnect = result == .deletedNeedsAppleDisconnect }
+    }
+
+    private static func canRetryErasure(_ error: Error) -> Bool {
+        switch error {
+        case APIClientError.httpStatus(409), APIClientError.httpStatus(502),
+             APIClientError.httpStatus(503), APIClientError.httpStatus(504): true
+        case let error as URLError: [.networkConnectionLost, .cannotConnectToHost].contains(error.code)
+        default: false
+        }
     }
 
     func signOutForDeletionRetry() throws {
@@ -269,7 +342,9 @@ final class AuthSession {
         if identity?.id != user?.id {
             generation += 1
             pendingRemoval = user.flatMap { defaults?.object(forKey: deletionKey($0.id)) as? Bool }
-            showDeletion = pendingRemoval != nil && user?.requiresVerification == false
+            showDeletion = false
+            deletionProblem = nil
+            if user != nil { needsAppleDisconnect = false }
             // Keep only an unexpired registration cooldown across sign-out. A
             // pending replacement address must never persist beyond the session.
             if let identity, !identity.requiresVerification || verification.remaining(at: now()) == 0 {
@@ -383,5 +458,24 @@ enum AccountCreationError: LocalizedError {
 
     var errorDescription: String? {
         "Use at least \(AccountPasswordPolicy.minimumLength) characters."
+    }
+}
+
+/// Give a confirmed deletion time to finish if the user switches apps.
+/// Expiration leaves the existing per-account recovery marker intact.
+@MainActor
+private final class DeletionBackgroundTime {
+    private var identifier: UIBackgroundTaskIdentifier = .invalid
+
+    init() {
+        identifier = UIApplication.shared.beginBackgroundTask(withName: "Delete Kraxler account") { [weak self] in
+            self?.end()
+        }
+    }
+
+    func end() {
+        guard identifier != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(identifier)
+        identifier = .invalid
     }
 }

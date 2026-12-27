@@ -133,13 +133,34 @@ final class AccountDeletionUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["delete-error"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.secureTextFields["delete-password"].exists)
         XCTAssertFalse(app.buttons["authentication-sign-in"].exists)
-        // A pending deletion cannot be cancelled by tapping the backdrop.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.17)).tap()
-        XCTAssertEqual(confirm.label, "Try again")
-        XCTAssertTrue(confirm.isEnabled)
-        XCTAssertTrue(confirm.wait(for: \.isHittable, toEqual: true, timeout: 5), app.debugDescription)
+        XCTAssertFalse(app.staticTexts["Finish deleting account"].exists)
+        XCTAssertFalse(confirm.exists)
+        let retry = app.buttons["deletion-retry"]
+        XCTAssertTrue(retry.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(app.buttons["deletion-sign-out"].exists)
         snapshot("Deletion retry", app)
-        confirm.tap()
-        XCTAssertTrue(app.buttons["authentication-sign-in"].waitForExistence(timeout: 6))
+        retry.tap()
+        XCTAssertTrue(app.buttons["authentication-sign-in"].wait(for: \.isEnabled, toEqual: true, timeout: 6))
+    }
+
+    func testAppleDisconnectFailureStillDeletesWithoutBlockingTheWelcomeScreen() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-test-signed-out", "-ui-test-apple-revoke-failure", "-ui-test-slow-deletion"]
+        app.launch()
+        app.buttons["authentication-apple"].tap()
+        XCTAssertTrue(app.buttons["map-profile-button"].waitForExistence(timeout: 8))
+        openConfirmation(app)
+        app.buttons["delete-confirm"].tap()
+        let login = app.buttons["authentication-sign-in"]
+        XCTAssertTrue(login.waitForExistence(timeout: 5))
+        XCTAssertFalse(login.isEnabled)
+        XCTAssertFalse(app.staticTexts["Finish deleting account"].exists)
+        XCTAssertFalse(app.buttons["delete-confirm"].exists)
+        XCTAssertFalse(app.buttons["map-profile-button"].exists)
+        XCTAssertTrue(login.wait(for: \.isEnabled, toEqual: true, timeout: 6))
+        XCTAssertTrue(app.staticTexts["apple-disconnect-help"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["deletion-retry"].exists)
+        snapshot("Apple disconnect fallback", app)
     }
 }

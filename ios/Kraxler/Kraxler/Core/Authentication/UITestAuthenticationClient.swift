@@ -94,7 +94,18 @@ private final class UITestAuthenticationState {
                 if ProcessInfo.processInfo.arguments.contains("-ui-test-expired-deletion") {
                     throw VerificationFailure.expiredSession
                 }
-                return { [self] in updateAccount(nil) }
+                return { [self] in
+                    let flags = ProcessInfo.processInfo.arguments
+                    if flags.contains("-ui-test-slow-deletion") { try await Task.sleep(for: .seconds(2)) }
+                    if user.provider == .apple && flags.contains("-ui-test-apple-revoke-failure") {
+                        return try await AuthenticationClient.finishAppleDeletion(
+                            revoke: { throw VerificationFailure.unavailable },
+                            deleteIdentity: { self.updateAccount(nil) }
+                        )
+                    }
+                    updateAccount(nil)
+                    return .deleted
+                }
             },
             signOut: { [self] in
                 updateAccount(nil)

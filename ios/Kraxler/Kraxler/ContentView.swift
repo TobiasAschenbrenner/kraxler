@@ -63,8 +63,8 @@ struct ContentView: View {
     }
 
     var body: some View {
-        let showingDeletion = authSession.showDeletion && authSession.account != nil && authSession.pendingRemoval == nil
-        let accountID = authSession.pendingRemoval == nil ? authSession.account?.id : nil
+        let showingDeletion = authSession.showDeletion && authSession.account != nil && !authSession.erasingAccount
+        let accountID = authSession.erasingAccount ? nil : authSession.account?.id
         let check = EmailCheck(
             id: authSession.registration?.id ?? accountID,
             pending: authSession.registration != nil ||
@@ -124,17 +124,14 @@ struct ContentView: View {
 
     private func deleteAccount(_ account: AuthenticatedAccount, removeDownloads: Bool) async {
         let client = apiClient.forAccount(account.id)
-        do {
-            try await authSession.deleteAccount(
-                account, removeDownloads: removeDownloads,
-                eraseData: { _ in try await client.eraseAccountData(serverDeletesIdentity: account.provider != .apple) },
-                eraseServerIdentity: { _ in try await client.eraseServerIdentity() },
-                eraseLibrary: { try personalRoutesStore.eraseLibrary(for: $0) },
-                eraseDownloads: { try await offlineDownloadsStore.removeAllForAccountDeletion() }
-            )
-        } catch {
-            authSession.reportDeletionError(error, for: account.id)
-        }
+        // AuthSession handles sign-out and reports the outcome on the welcome screen.
+        try? await authSession.deleteAccount(
+            account, removeDownloads: removeDownloads,
+            prepareServer: { _ in try await client.prepareAccountDeletion(apple: account.provider == .apple) },
+            eraseServerIdentity: { _ in try await client.eraseServerIdentity() },
+            eraseLibrary: { try personalRoutesStore.eraseLibrary(for: $0) },
+            eraseDownloads: { try await offlineDownloadsStore.removeAllForAccountDeletion() }
+        )
     }
 
     @ViewBuilder
@@ -158,7 +155,7 @@ struct ContentView: View {
         case .ready where authSession.registration != nil:
             RegistrationVerificationScreen()
 
-        case .ready where authSession.isAuthenticated && authSession.pendingRemoval == nil:
+        case .ready where authSession.isAuthenticated && !authSession.erasingAccount:
             if let account = authSession.account {
                 let client = apiClient.forAccount(account.id)
                 OnboardingFlow(account: account, apiClient: client) { profile in
@@ -175,10 +172,7 @@ struct ContentView: View {
 
         case .notConfigured, .ready:
             NavigationStack {
-                AuthenticationScreen {
-                    guard let account = authSession.account, let remove = authSession.pendingRemoval else { return }
-                    await deleteAccount(account, removeDownloads: remove)
-                }
+                AuthenticationScreen()
             }
         }
     }

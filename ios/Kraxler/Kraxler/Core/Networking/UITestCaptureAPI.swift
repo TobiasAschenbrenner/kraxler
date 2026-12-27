@@ -191,16 +191,17 @@
             try lock.withLock {
                 let path = request.url!.path
                 if path == "/api/v1/me/account", request.httpMethod == "DELETE" {
+                    climbLog = UITestClimbLog()
+                    profile = ["usesDefaultAvatar": false]
                     return ["identityDeleted": true]
                 }
-                if ["/api/v1/me/account-data", "/api/v1/me/account/data"].contains(path), request.httpMethod == "DELETE" {
+                if ["/api/v1/me/account/prepare-apple", "/api/v1/me/account/prepare"].contains(path),
+                   request.httpMethod == "POST" {
                     if failDeletionOnce {
                         failDeletionOnce = false
                         throw URLError(.notConnectedToInternet)
                     }
-                    climbLog = UITestClimbLog()
-                    profile = ["usesDefaultAvatar": false]
-                    return ["erased": true]
+                    return ["prepared": true]
                 }
                 if path == "/api/v1/me/profile/preferences", request.httpMethod == "PUT" {
                     let update: [String: Any] = try request.fixtureBody()

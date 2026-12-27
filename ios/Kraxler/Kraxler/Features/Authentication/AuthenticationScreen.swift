@@ -7,8 +7,7 @@ struct AuthenticationScreen: View {
         case createAccount = "Create Account"
     }
 
-    var retryDeletion: () async -> Void = {}
-
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(AuthSession.self) private var authSession
     @State private var errorMessage: String?
     @State private var isSigningInWithApple = false
@@ -39,22 +38,11 @@ struct AuthenticationScreen: View {
 
                 brand
 
-                Spacer(minLength: 88)
+                deletionFeedback
+                    .frame(maxWidth: .infinity, minHeight: 88)
 
-                if authSession.pendingRemoval != nil && !authSession.deleting {
-                    deletionRecovery
-                } else {
-                    signInActions
-                        .disabled(authSession.deleting)
-                        .overlay(alignment: .top) {
-                            if authSession.deleting {
-                                ProgressView()
-                                    .offset(y: -44)
-                                    .accessibilityLabel("Deleting account")
-                                    .accessibilityIdentifier("deletion-progress")
-                            }
-                        }
-                }
+                signInActions
+                    .disabled(authSession.deleting)
             }
             .frame(maxWidth: 520)
             .padding(.horizontal, 28)
@@ -67,23 +55,34 @@ struct AuthenticationScreen: View {
         }
     }
 
-    private var deletionRecovery: some View {
-        VStack(spacing: 12) {
-            Text(authSession.deletionProblem?.message ?? "Account deletion was interrupted.")
-                .font(.subheadline)
-                .foregroundStyle(KraxlerDesign.warning)
-                .multilineTextAlignment(.center)
-                .accessibilityIdentifier("delete-error")
-            if authSession.deletionProblem != .signIn {
-                Button("Retry deletion") { Task { await retryDeletion() } }
-                    .buttonStyle(KraxlerPrimaryButtonStyle(prominent: true))
-                    .accessibilityIdentifier("deletion-retry")
+    @ViewBuilder
+    private var deletionFeedback: some View {
+        if authSession.deleting {
+            ProgressView()
+                .accessibilityLabel("Deleting account")
+                .accessibilityIdentifier("deletion-progress")
+        } else if let notice = authSession.deletionNotice {
+            HStack(spacing: 8) {
+                Image(systemName: notice == .deleted ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                    .foregroundStyle(notice == .deleted ? KraxlerDesign.actionColor : KraxlerDesign.warning)
+                    .accessibilityHidden(true)
+                Text(notice.message)
+                    .accessibilityIdentifier(notice == .deleted ? "deletion-success" : "deletion-unconfirmed")
             }
-            Button(authSession.deletionProblem == .signIn ? "Sign in again" : "Sign out") {
-                authSession.leaveDeletion()
+            .font(.subheadline.weight(.medium))
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .kraxlerGlassSurface(cornerRadius: 22)
+            .task(id: scenePhase) {
+                guard scenePhase == .active else { return }
+                AccessibilityNotification.Announcement(notice.message).post()
+                do { try await Task.sleep(for: .seconds(4)) } catch { return }
+                withAnimation(.easeOut(duration: 0.2)) { authSession.dismissDeletionNotice() }
             }
-            .buttonStyle(KraxlerPrimaryButtonStyle())
-            .accessibilityIdentifier("deletion-sign-out")
+            .onDisappear { authSession.dismissDeletionNotice() }
+        } else {
+            Color.clear.frame(height: 1)
         }
     }
 
@@ -136,12 +135,17 @@ struct AuthenticationScreen: View {
                     .foregroundStyle(KraxlerDesign.warning)
                     .accessibilityIdentifier("authentication-social-error")
             }
-            if authSession.needsAppleDisconnect {
-                Text("Account deleted. To disconnect Apple, go to Settings → your name → Sign in with Apple → Kraxler → Delete.")
+            if authSession.disconnectHelp == .deletedNeedsAppleDisconnect {
+                Text("To disconnect Apple, go to Settings → your name → Sign in with Apple → Kraxler → Delete.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("apple-disconnect-help")
+            } else if authSession.disconnectHelp == .deletedNeedsGoogleDisconnect {
+                Link("Disconnect Kraxler in your Google Account", destination: URL(string: "https://myaccount.google.com/connections")!)
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("google-disconnect-help")
             }
         }
     }

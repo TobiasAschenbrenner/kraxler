@@ -114,8 +114,19 @@ final class AuthSession {
         stopObservingAccount = client.observeAccount { [weak self] account in
             // Firebase can revoke a session as part of applying a new address.
             if account == nil, self?.verification.replacement != nil { self?.prepareForSignIn() }
-            self?.receive(account)
-            self?.configurationState = .ready
+            guard let self else { return }
+            let restoring = configurationState == .loading
+            configurationState = .ready
+            receive(account)
+            guard !deleting, let account,
+                  defaults?.object(forKey: deletionKey(account.id)) != nil else { return }
+            // An interrupted session (including older builds) signs out once.
+            // A fresh, explicit sign-in must never resume or force deletion.
+            if restoring {
+                endUnconfirmedDeletion(account)
+            } else {
+                defaults?.removeObject(forKey: deletionKey(account.id))
+            }
         }
     }
 
@@ -169,60 +180,52 @@ final class AuthSession {
 
     var showDeletion = false
     private(set) var deleting = false
-    private(set) var deletionProblem: DeletionProblem?
-    private(set) var needsAppleDisconnect = false
+    private(set) var erasingAccount = false
+    private(set) var deletionNotice: DeletionNotice?
+    private(set) var disconnectHelp: AuthenticationClient.DeletionResult?
 
-    enum DeletionProblem {
-        case signIn, unavailable, busy, offline, throttled, failed, signOut
+    enum DeletionNotice {
+        case deleted, unconfirmed, localCleanupIncomplete
 
         var message: String {
             switch self {
-            case .signIn: "Please sign in again to delete your account."
-            case .unavailable: "Account deletion is temporarily unavailable."
-            case .busy: "A save is still in progress. Try again shortly."
-            case .offline: "Check your internet connection."
-            case .throttled: "Too many attempts. Try again later."
-            case .failed: "Couldn’t delete your account. Please try again."
-            case .signOut: "Couldn’t sign out. Try again."
+            case .deleted: "Your account has been deleted."
+            case .unconfirmed: "Couldn’t confirm deletion. Please try again."
+            case .localCleanupIncomplete: "Account deleted. Some local data remains."
             }
         }
     }
 
-    func reportDeletionError(_ error: Error, for id: String) {
-        guard account?.id == id else { return }
-        switch error {
-        case AuthenticationClientError.cancelled, is CancellationError: return
-        case VerificationFailure.recentLogin, VerificationFailure.expiredSession:
-            deletionProblem = .signIn
-        case APIClientError.httpStatus(404), APIClientError.httpStatus(412):
-            deletionProblem = .unavailable
-        case APIClientError.httpStatus(409): deletionProblem = .busy
-        case VerificationFailure.offline, is URLError: deletionProblem = .offline
-        case VerificationFailure.throttled: deletionProblem = .throttled
-        default: deletionProblem = .failed
-        }
+    func dismissDeletionNotice() {
+        deletionNotice = nil
     }
 
-    func leaveDeletion() {
-        guard !deleting else { return }
-        do { try signOutForDeletionRetry() }
-        catch { deletionProblem = .signOut }
-    }
-
-    // nil means deletion hasn't been confirmed. Persist the download choice only,
-    // never a password, token or provider authorization code.
-    private(set) var pendingRemoval: Bool?
     private func deletionKey(_ id: String) -> String { "pendingDeletion.\(id)" }
 
     func cancelDeletionConfirmation() {
-        guard !deleting, pendingRemoval == nil else { return }
+        guard !deleting else { return }
         showDeletion = false
-        deletionProblem = nil
+    }
+
+    private func endUnconfirmedDeletion(_ user: AuthenticatedAccount) {
+        defaults?.removeObject(forKey: deletionKey(user.id))
+        if identity?.id == user.id {
+            do {
+                try signOut()
+            } catch {
+                // Keep the marker so a failed keychain sign-out is retried at launch.
+                defaults?.set(true, forKey: deletionKey(user.id))
+                receive(nil)
+            }
+        }
+        guard identity == nil else { return }
+        signInSuggestion = user.provider == .password ? user.email : nil
+        deletionNotice = .unconfirmed
     }
 
     func deleteAccount(
         _ user: AuthenticatedAccount, removeDownloads: Bool,
-        eraseData: (String) async throws -> Void,
+        prepareServer: (String) async throws -> Void,
         eraseServerIdentity: (String) async throws -> Void,
         eraseLibrary: (String) throws -> Void,
         eraseDownloads: () async throws -> Void
@@ -234,90 +237,66 @@ final class AuthSession {
             guard request == generation, user.id == account?.id else { throw AuthSessionError.signedOut }
         }
 
-        deletionProblem = nil
         deleting = true
-        defer { deleting = false }
-        let finishDeletion = try await client.prepareDeletion(user)
-        try checkAccount()
-
-        let wasPending = pendingRemoval != nil
-        let removeLocalAreas = pendingRemoval ?? removeDownloads
-        defaults?.set(removeLocalAreas, forKey: deletionKey(user.id))
-        pendingRemoval = removeLocalAreas
-        showDeletion = false
-        // Keep the authenticated session for cleanup, but remove the map and
-        // block new sign-ins until the original identity has been deleted.
-        let background = DeletionBackgroundTime()
-        defer { background.end() }
+        defer {
+            erasingAccount = false
+            deleting = false
+        }
         do {
-            try await eraseData(user.id)
-        } catch where Self.canRetryErasure(error) {
-            // A lost response may mean erasure already started. A rejected
-            // retry must never reopen the map or resume pending writes.
-            try await Task.sleep(for: .milliseconds(650))
+            let finishDeletion = try await client.prepareDeletion(user)
             try checkAccount()
-            do {
-                try await eraseData(user.id)
-            } catch APIClientError.httpStatus(401), APIClientError.authenticationRequired {
-                throw VerificationFailure.expiredSession
+
+            // The UI and private sync leave the account immediately. Only the
+            // deletion operations still need the original authenticated session.
+            defaults?.set(true, forKey: deletionKey(user.id))
+            erasingAccount = true
+            showDeletion = false
+            let background = DeletionBackgroundTime()
+            defer { background.end() }
+            try await DeletionRetry.run {
+                try checkAccount()
+                try await prepareServer(user.id)
             }
-        } catch let error as APIClientError {
-            // These responses are issued before erasure starts, including when
-            // the backend is still awaiting its Firebase permission.
-            let expired = error == .httpStatus(401) || error == .authenticationRequired
-            guard expired || [.httpStatus(403), .httpStatus(404), .httpStatus(412)].contains(error) else {
-                throw error
-            }
-            if !wasPending {
-                defaults?.removeObject(forKey: deletionKey(user.id))
-                if account?.id == user.id {
-                    pendingRemoval = nil
-                    showDeletion = true
+            try checkAccount()
+            if user.provider != .apple {
+                try await DeletionRetry.run {
+                    try checkAccount()
+                    try await eraseServerIdentity(user.id)
                 }
+                try checkAccount()
             }
-            if expired { throw VerificationFailure.expiredSession }
+            let result = try await finishDeletion()
+            // The identity is gone. Keep local-only edits intact up to this point.
+            defaults?.removeObject(forKey: deletionKey(user.id))
+            if request == generation, account?.id == user.id { receive(nil) }
+            if let defaults {
+                ProfileStore.erasePreferences(for: user.id, from: defaults)
+                defaults.removeObject(forKey: EmailVerificationState.key(user.id))
+                defaults.removeObject(forKey: setupKey(user.id))
+            }
+            pendingSetup.remove(user.id)
+            var notice = DeletionNotice.deleted
+            do { try eraseLibrary(user.id) }
+            catch { notice = .localCleanupIncomplete }
+            // Shared downloads must never be removed for a replacement session.
+            guard identity == nil else { return }
+            if removeDownloads {
+                do { try await eraseDownloads() }
+                catch { notice = .localCleanupIncomplete }
+            }
+            guard identity == nil else { return }
+            disconnectHelp = result == .deleted ? nil : result
+            deletionNotice = notice
+        } catch {
+            if !erasingAccount && (error as? AuthenticationClientError == .cancelled || error is CancellationError) {
+                showDeletion = false
+                return
+            }
+            if request == generation || identity == nil {
+                endUnconfirmedDeletion(user)
+            }
             throw error
         }
-        try checkAccount()
-        try eraseLibrary(user.id)
-        if let defaults {
-            ProfileStore.erasePreferences(for: user.id, from: defaults)
-            defaults.removeObject(forKey: EmailVerificationState.key(user.id))
-        }
-        finishOnboarding(for: user.id)
-        if removeLocalAreas {
-            try await eraseDownloads()
-            try checkAccount()
-        }
-        // Keep the sign-in identity available for retry until cleanup is confirmed.
-        if user.provider != .apple {
-            do {
-                try await eraseServerIdentity(user.id)
-            } catch APIClientError.httpStatus(401), APIClientError.authenticationRequired {
-                throw VerificationFailure.expiredSession
-            }
-        }
-        try checkAccount()
-        let result = try await finishDeletion()
-        defaults?.removeObject(forKey: deletionKey(user.id))
-        if account?.id == user.id { receive(nil) }
-        // Firebase can sign out through its listener before delete() returns.
-        if identity == nil { needsAppleDisconnect = result == .deletedNeedsAppleDisconnect }
-    }
-
-    private static func canRetryErasure(_ error: Error) -> Bool {
-        switch error {
-        case APIClientError.httpStatus(409), APIClientError.httpStatus(502),
-             APIClientError.httpStatus(503), APIClientError.httpStatus(504): true
-        case let error as URLError: [.networkConnectionLost, .cannotConnectToHost].contains(error.code)
-        default: false
-        }
-    }
-
-    func signOutForDeletionRetry() throws {
-        let email = account?.provider == .password ? account?.email : nil
-        try signOut()
-        signInSuggestion = email
     }
 
     func signOut() throws {
@@ -341,10 +320,11 @@ final class AuthSession {
     private func receive(_ user: AuthenticatedAccount?) {
         if identity?.id != user?.id {
             generation += 1
-            pendingRemoval = user.flatMap { defaults?.object(forKey: deletionKey($0.id)) as? Bool }
             showDeletion = false
-            deletionProblem = nil
-            if user != nil { needsAppleDisconnect = false }
+            if user != nil {
+                deletionNotice = nil
+                disconnectHelp = nil
+            }
             // Keep only an unexpired registration cooldown across sign-out. A
             // pending replacement address must never persist beyond the session.
             if let identity, !identity.requiresVerification || verification.remaining(at: now()) == 0 {
@@ -417,7 +397,7 @@ final class AuthSession {
     }
 
     func refreshIdentity() async {
-        guard let user = identity, !sendingLink, !deleting, pendingRemoval == nil else { return }
+        guard let user = identity, !sendingLink, !deleting else { return }
         let request = generation
         do {
             let refreshed = try await client.verification.refresh(user)
@@ -458,6 +438,37 @@ enum AccountCreationError: LocalizedError {
 
     var errorDescription: String? {
         "Use at least \(AccountPasswordPolicy.minimumLength) characters."
+    }
+}
+
+/// Retry only the interrupted, repeatable step. Never replay a provider prompt,
+/// one-use code, local cleanup or the complete sequence.
+@MainActor
+enum DeletionRetry {
+    static func run(_ operation: () async throws -> Void) async throws {
+        for delay in [650, 1_500] {
+            try Task.checkCancellation()
+            do {
+                try await operation()
+                return
+            } catch where isTransient(error) {
+                try await Task.sleep(for: .milliseconds(delay))
+            }
+        }
+        try Task.checkCancellation()
+        try await operation()
+    }
+
+    private static func isTransient(_ error: Error) -> Bool {
+        switch error {
+        case let APIClientError.httpStatus(code):
+            [408, 409, 500, 502, 503, 504].contains(code)
+        case VerificationFailure.offline: true
+        case let error as URLError:
+            [.timedOut, .networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost,
+             .cannotFindHost, .dnsLookupFailed].contains(error.code)
+        default: false
+        }
     }
 }
 

@@ -32,6 +32,7 @@ struct AuthenticationClient {
     enum DeletionResult: Equatable {
         case deleted
         case deletedNeedsAppleDisconnect
+        case deletedNeedsGoogleDisconnect
     }
     typealias FinishDeletion = @MainActor () async throws -> DeletionResult
     let prepareDeletion: (AuthenticatedAccount) async throws -> FinishDeletion
@@ -150,18 +151,31 @@ extension AuthenticationClient {
             return user
         }
 
-        _ = try currentUser()
+        let owner = try currentUser()
         switch account.provider {
         case .password, .google:
-            // Firebase Admin removes the identity after cleanup. Calling user.delete()
+            // Firebase Admin removes the identity after preparation. Calling user.delete()
             // on this device would impose Firebase's recent-login requirement again.
+            let googleID = owner.providerData.first { $0.providerID == "google.com" }?.uid
             return {
                 if let active = auth.currentUser {
                     guard active.uid == account.id else { throw AuthSessionError.signedOut }
                     try auth.signOut()
                 }
-                if account.provider == .google { GIDSignIn.sharedInstance.signOut() }
-                return .deleted
+                guard account.provider == .google else { return .deleted }
+                let google = GIDSignIn.sharedInstance
+                return await finishGoogleDeletion(
+                    expectedID: googleID,
+                    currentID: { google.currentUser?.userID },
+                    restore: {
+                        guard let clientID = FirebaseApp.app()?.options.clientID,
+                              google.hasPreviousSignIn() else { return }
+                        google.configuration = GIDConfiguration(clientID: clientID)
+                        _ = try await google.restorePreviousSignIn()
+                    },
+                    disconnect: { try await google.disconnect() },
+                    signOut: { google.signOut() }
+                )
             }
         case .apple:
             guard let window = UIApplication.shared.kraxlerKeyWindow else { throw VerificationFailure.unavailable }
@@ -187,7 +201,25 @@ extension AuthenticationClient {
         }
     }
 
-    // Only called after fresh Apple reauthentication and confirmed Kraxler cleanup.
+    // Google disconnect needs the original SDK session. It revokes access and
+    // signs out in one operation. A restored session may belong to another person.
+    static func finishGoogleDeletion(
+        expectedID: String?, currentID: () -> String?, restore: () async throws -> Void,
+        disconnect: () async throws -> Void, signOut: () -> Void
+    ) async -> DeletionResult {
+        guard let expectedID, !expectedID.isEmpty else { return .deletedNeedsGoogleDisconnect }
+        do {
+            if currentID() == nil { try await restore() }
+            guard currentID() == expectedID else { return .deletedNeedsGoogleDisconnect }
+            try await disconnect()
+            return .deleted
+        } catch {
+            if currentID() == expectedID { signOut() }
+            return .deletedNeedsGoogleDisconnect
+        }
+    }
+
+    // Only called after fresh Apple reauthentication and confirmed server preparation.
     // If Firebase cannot revoke the Apple grant, still delete the Firebase user
     // and explain the manual disconnect (Apple TN3194). Never mask a failed delete.
     static func finishAppleDeletion(
@@ -201,8 +233,8 @@ extension AuthenticationClient {
         } catch {
             result = .deletedNeedsAppleDisconnect
         }
-        try Task.checkCancellation()
-        try await deleteIdentity()
+        // The authorization code above is single-use. Only retry identity removal.
+        try await DeletionRetry.run(deleteIdentity)
         return result
     }
 }

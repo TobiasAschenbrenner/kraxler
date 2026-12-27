@@ -7,8 +7,6 @@ struct AccountDeletionDialog: View {
     let offlineCount: Int
     let confirm: (Bool) async -> Void
 
-    private var needsSignIn: Bool { session.deletionProblem == .signIn }
-
     var body: some View {
         ViewThatFits(in: .vertical) {
             content.fixedSize(horizontal: false, vertical: true)
@@ -43,11 +41,6 @@ struct AccountDeletionDialog: View {
                 offlineChoice.padding(.top, 19)
             }
 
-            if let problem = session.deletionProblem {
-                Text(problem.message).font(.subheadline).foregroundStyle(KraxlerDesign.warning)
-                    .padding(.top, KraxlerDesign.controlSpacing)
-                    .accessibilityIdentifier("delete-error")
-            }
             actions.padding(.top, 18)
         }
         .multilineTextAlignment(.center)
@@ -75,20 +68,16 @@ struct AccountDeletionDialog: View {
     private var actions: some View {
         GlassEffectContainer(spacing: 0) {
             VStack(spacing: 10) {
-                Button(role: needsSignIn ? nil : .destructive) {
-                    if needsSignIn {
-                        session.leaveDeletion()
-                    } else {
-                        Task { await confirm(removeDownloads) }
-                    }
+                Button(role: .destructive) {
+                    Task { await confirm(removeDownloads) }
                 } label: {
-                    Text(needsSignIn ? "Sign in again" : "Delete account")
+                    Text("Delete account")
                         .opacity(session.deleting ? 0 : 1)
                         .overlay { if session.deleting { ProgressView().tint(.white) } }
                         .cardActionLabel()
-                        .foregroundStyle(needsSignIn ? KraxlerDesign.actionColor : Color.white)
+                        .foregroundStyle(.white)
                         .glassEffect(
-                            .regular.tint(needsSignIn ? nil : KraxlerDesign.warning).interactive(),
+                            .regular.tint(KraxlerDesign.warning).interactive(),
                             in: .capsule
                         )
                 }

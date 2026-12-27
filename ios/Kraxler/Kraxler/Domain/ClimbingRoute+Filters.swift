@@ -6,21 +6,8 @@ extension ClimbingRoute {
             return false
         }
 
-        if let gradeSystem = filters.gradeSystem, grade.system != gradeSystem {
-            return false
-        }
-
-        if let gradeMin = filters.gradeMin,
-           let rank = grade.system.rank(for: gradeMin),
-           grade.rank < rank {
-            return false
-        }
-
-        if let gradeMax = filters.gradeMax,
-           let rank = grade.system.rank(for: gradeMax),
-           grade.rank > rank {
-            return false
-        }
+        guard grade.matches(scale: filters.gradeSystem, minimum: filters.gradeMin, maximum: filters.gradeMax)
+        else { return false }
 
         if !filters.styles.isEmpty,
            !styles.contains(where: filters.styles.contains) {
@@ -48,11 +35,5 @@ extension ClimbingRoute {
         }
 
         return true
-    }
-}
-
-private extension ClimbingRoute.GradeSystem {
-    nonisolated func rank(for value: String) -> Int? {
-        values.firstIndex(of: value).map { $0 + 1 }
     }
 }

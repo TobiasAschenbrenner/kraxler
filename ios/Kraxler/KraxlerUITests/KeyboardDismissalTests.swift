@@ -105,9 +105,15 @@ final class KeyboardDismissalTests: XCTestCase {
         app.buttons["map-search-clear"].tap()
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.exists)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
+        // The middle of Search now contains tappable suggestions. Aim at
+        // the unused space to the right of the area heading at any card size.
+        let heading = app.buttons["search-all-areas"]
+        XCTAssertTrue(heading.waitForExistence(timeout: 5))
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: app.frame.width - 36, dy: heading.frame.midY)).tap()
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 4))
         XCTAssertTrue(field.isHittable)
+        XCTAssertTrue(heading.exists)
     }
 
     func testRegistrationAndOnboarding() {

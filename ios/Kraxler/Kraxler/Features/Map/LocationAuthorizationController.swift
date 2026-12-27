@@ -53,7 +53,10 @@ final class LocationAuthorizationController: NSObject, CLLocationManagerDelegate
 
     func refreshAuthorizationStatus() {
         authorizationStatus = locationManager.authorizationStatus
-        if !isAuthorized { pendingFocus = nil }
+        if !isAuthorized {
+            pendingFocus = nil
+            lastFix = nil
+        }
     }
 
     func requestAuthorization() {
@@ -63,6 +66,19 @@ final class LocationAuthorizationController: NSObject, CLLocationManagerDelegate
 
         locationManager.requestWhenInUseAuthorization()
     }
+
+    // Use an authorized fix the map already requested. Opening Search must
+    // never prompt for permission, recenter the map or use a stale position.
+    func searchLocation(mapLocation: CLLocation?) -> CLLocation? {
+        guard isAuthorized else { return nil }
+        let puck = locationManager.accuracyAuthorization == .fullAccuracy ? mapLocation : nil
+        return [puck, lastFix].compactMap { $0 }.first {
+            $0.horizontalAccuracy >= 0 && CLLocationCoordinate2DIsValid($0.coordinate)
+                && abs($0.timestamp.timeIntervalSinceNow) < 300
+        }
+    }
+
+    private var lastFix: CLLocation?
 
     func requestCurrentLocation(mapLocation: CLLocation? = nil, onLocation: @escaping (CLLocation) -> Void) {
         guard isAuthorized else {
@@ -103,6 +119,7 @@ final class LocationAuthorizationController: NSObject, CLLocationManagerDelegate
 
         if let currentLocation {
             pendingFocus = nil
+            lastFix = currentLocation
             focus(currentLocation)
         } else if !hasRetried {
             hasRetried = true

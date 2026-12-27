@@ -50,7 +50,7 @@ private let symbolSize: CGFloat = 26
 private let ink = Color(red: 0.035, green: 0.18, blue: 0.31)
 private let ice = Color(red: 0.62, green: 0.91, blue: 1)
 
-private struct AreaPin: View {
+struct AreaPin: View {
     let count: Int
     let hasNearbyRoutes: Bool
     let isSelected: Bool

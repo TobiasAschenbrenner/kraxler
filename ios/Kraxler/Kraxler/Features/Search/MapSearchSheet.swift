@@ -1,3 +1,4 @@
+import CoreLocation
 import SwiftUI
 
 struct MapSearchSheet: View {
@@ -16,13 +17,17 @@ struct MapSearchSheet: View {
 
     let climbingRepository: ClimbingRepository
     let personalRoutesStore: PersonalRoutesStore?
+    let history: SearchHistory
+    let preferences: ClimbingPreferences
+    let location: CLLocation?
     @Binding var query: String
     let closeCard: () -> Void
     let onSelectArea: (ClimbingArea) -> Void
 
     @Environment(\.cardSections) private var sections
     @State private var retry = 0
-    @State private var selectedRoute: ClimbingRoute?
+    @State private var selectedRoute: SearchRoute?
+    @State private var page: SearchLanding.Page?
     @State private var searchState: SearchState = .idle
     @FocusState private var isSearchFocused: Bool
 
@@ -39,11 +44,14 @@ struct MapSearchSheet: View {
     // A navigation stack paints an opaque base over the map. Keep results mounted
     // under route details so Back preserves the query and scroll position.
     private var navigationContent: some View {
-        VStack(spacing: 0) {
-            searchHeader
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Preserve the field (and keyboard focus) as search results change.
+        // Only the two glass controls sit above the scrolling content.
+        ZStack { content }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if page == nil { searchHeader }
         }
+        .scrollEdgeEffectHidden(for: .top)
         .opacity(selectedRoute == nil ? 1 : 0)
         .accessibilityHidden(selectedRoute != nil)
         .allowsHitTesting(selectedRoute == nil)
@@ -52,7 +60,8 @@ struct MapSearchSheet: View {
                 RouteDetailScreen(
                     routeID: route.id,
                     climbingRepository: climbingRepository,
-                    initialRoute: route,
+                    initialRoute: route.route,
+                    area: route.area,
                     header: RouteCardHeader(origin: "search", closeCard: closeCard, onBack: { selectedRoute = nil }),
                     personalRoutesStore: personalRoutesStore
                 )
@@ -111,7 +120,18 @@ struct MapSearchSheet: View {
     private var content: some View {
         switch searchState {
         case .idle:
-            Color.clear
+            SearchLanding(
+                repository: climbingRepository,
+                history: history,
+                preferences: preferences.payload(onboarding: nil),
+                ticked: Set((personalRoutesStore?.routes ?? []).filter(\.isTicked).map(\.routeId)),
+                location: location,
+                page: $page,
+                dismissKeyboard: { isSearchFocused = false },
+                openArea: onSelectArea,
+                openRoute: { selectedRoute = $0 },
+                closeCard: closeCard
+            )
 
         case .loading:
             RouteListPlaceholder(label: "Searching…")
@@ -142,6 +162,7 @@ struct MapSearchSheet: View {
                         ForEach(results.areas) { area in
                             Button {
                                 isSearchFocused = false
+                                history.record(area: area, fromMap: false)
                                 onSelectArea(area)
                             } label: {
                                 SearchAreaRow(area: area)
@@ -159,7 +180,8 @@ struct MapSearchSheet: View {
                         ForEach(results.routes) { route in
                             Button {
                                 isSearchFocused = false
-                                selectedRoute = route
+                                history.record(route: route, parentID: nil)
+                                selectedRoute = SearchRoute(route: route, area: nil)
                             } label: {
                                 SearchRouteRow(route: route)
                                     .contentShape(Rectangle())
@@ -202,8 +224,8 @@ struct MapSearchSheet: View {
         }
 
         do {
-            try await Task.sleep(for: .milliseconds(300))
             searchState = .loading
+            try await Task.sleep(for: .milliseconds(300))
             let response = try await climbingRepository.search(trimmedQuery)
             try Task.checkCancellation()
             searchState = .loaded(response.value, response.source)

@@ -32,6 +32,14 @@ final class ClimbingRepository {
     var networkRevision: Int { connectivity?.revision ?? 0 }
     var connectionRevision: Int { networkRevision &+ inventoryRevision }
     private var inventoryRevision = 0
+    @ObservationIgnored private var recentDiscovery: DiscoveryCache?
+    private struct DiscoveryCache {
+        let date: Date
+        let revision: Int
+        let areas: [ClimbingArea]
+        let window: MapBounds
+        let entries: [MapRoute]
+    }
     private var usableAreaIDs: Set<String>?
 
     func updateOfflineInventory(_ areaIDs: Set<String>) {
@@ -94,6 +102,12 @@ final class ClimbingRepository {
         try Task.checkCancellation()
         if isOffline { return try downloadedRoutes(for: areaID, filters: filters) }
         do {
+            // The server compares ranks within a single system. Match bounded
+            // grade filters locally so converted grades survive the request.
+            if filters.gradeMin != nil || filters.gradeMax != nil {
+                let routes = try await apiClient.routes(for: areaID)
+                return ClimbingContentResponse(value: routes.filter { $0.matches(filters) }, source: .remote)
+            }
             return ClimbingContentResponse(
                 value: try await apiClient.routes(for: areaID, filters: filters), source: .remote
             )
@@ -134,6 +148,67 @@ final class ClimbingRepository {
             east: point.longitude + 0.1, north: point.latitude + 0.1
         )
         return try? await apiClient.areas(in: bounds).first { $0.id == id }
+    }
+
+    func discovery(near location: CLLocation?, preferences: ProfilePreferences = .init(styles: []),
+                   excluding ticked: Set<String> = []) async throws -> SearchDiscovery {
+        let revision = connectionRevision
+        if !isOffline {
+            do {
+                let cache = recentDiscovery.flatMap {
+                    $0.revision == revision && -$0.date.timeIntervalSinceNow < 300 ? $0 : nil
+                }
+                let areas: [ClimbingArea]
+                if let cache { areas = cache.areas }
+                else { areas = try await apiClient.areas(in: .world) }
+                try Task.checkCancellation()
+                let ordered = await SearchDiscovery.orderForDisplay(areas, near: location)
+                guard var window = SearchDiscovery.routeWindow(for: ordered) else {
+                    return SearchDiscovery(ordered: ordered, entries: [], source: .remote)
+                }
+                let entries: [MapRoute]
+                if let cache, cache.window.covers(window) {
+                    entries = cache.entries
+                    window = cache.window
+                } else {
+                    entries = try await apiClient.mapRoutes(in: window)
+                    try Task.checkCancellation()
+                    recentDiscovery = DiscoveryCache(date: .now, revision: revision, areas: areas,
+                                                     window: window, entries: entries)
+                }
+                let nearby = await SearchDiscovery.prepare(ordered: ordered, entries: entries,
+                                                           source: .remote, window: window)
+                // A region can consist entirely of sport crags. Make at most
+                // one wider summary request when a preference is underserved.
+                guard !preferences.styles.isEmpty,
+                      let wider = SearchDiscovery.routeWindow(for: ordered, limit: 48),
+                      !window.covers(wider) else { return nearby }
+                let matches = await nearby.suggestedRoutes(for: preferences, excluding: ticked)
+                guard nearby.needsMoreMatches(matches, for: preferences) else { return nearby }
+                try Task.checkCancellation()
+                guard revision == connectionRevision else { throw CancellationError() }
+                do {
+                    let additional = try await apiClient.mapRoutes(in: wider)
+                    try Task.checkCancellation()
+                    recentDiscovery = DiscoveryCache(date: .now, revision: revision, areas: areas,
+                                                     window: wider, entries: additional)
+                    return await SearchDiscovery.prepare(ordered: ordered, entries: additional,
+                                                         source: .remote, window: wider)
+                } catch {
+                    try Self.checkCancellation(error)
+                    if isOffline || Self.isConnectionLoss(error) { throw error }
+                    return nearby
+                }
+            } catch {
+                try Self.checkCancellation(error)
+                guard isOffline || Self.isConnectionLoss(error) else { throw error }
+            }
+        }
+        // Never mix cached online IDs with the usable download inventory.
+        let local = try downloadedAreas(in: .world)
+        let entries = try offlineStore?.mapRoutes(in: .world, allowed: usableAreaIDs) ?? []
+        let ordered = await SearchDiscovery.orderForDisplay(local.value, near: location)
+        return await SearchDiscovery.prepare(ordered: ordered, entries: entries, source: .offline, window: .world)
     }
 
     func search(_ query: String) async throws -> ClimbingContentResponse<SearchResults> {

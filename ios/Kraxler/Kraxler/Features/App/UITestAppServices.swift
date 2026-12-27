@@ -8,6 +8,18 @@ extension AppServices {
         let signedIn = arguments.contains("-ui-test-authenticated")
         guard signedIn || arguments.contains("-ui-test-signed-out") else { return nil }
 
+        if arguments.contains("-ui-test-history") {
+            SearchHistory.erase(for: "ui-test-account", from: .standard)
+            let history = SearchHistory(accountID: "ui-test-account", defaults: .standard)
+            let ids = ["cuvier", "roethelfels"] + (0..<10).map { "east-\($0)" }
+            for (index, id) in ids.enumerated().reversed() {
+                let area = ClimbingArea(id: id, name: id, type: .climbingArea,
+                                        location: .init(type: "Point", coordinates: [0, 0]))
+                history.record(area: area, fromMap: index.isMultiple(of: 2),
+                               now: index < 3 ? .now : Date.now.addingTimeInterval(-8 * 86400))
+            }
+        }
+
         let account = signedIn
             ? AuthenticatedAccount(id: "ui-test-account", email: "climber@example.com")
             : nil

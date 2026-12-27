@@ -214,6 +214,9 @@ struct MapScreen: View {
             MapSearchSheet(
                 climbingRepository: climbingRepository,
                 personalRoutesStore: personalRoutesStore,
+                history: profile.searchHistory,
+                preferences: profile.preferences,
+                location: locationAuthorization.searchLocation(mapLocation: camera.latestLocation),
                 query: $searchQuery,
                 closeCard: closeCard
             ) { area in
@@ -229,7 +232,7 @@ struct MapScreen: View {
                 areas: model.visibleAreas,
                 climbingRepository: climbingRepository,
                 personalRoutesStore: personalRoutesStore,
-                openArea: { present(.area($0)) },
+                openArea: openMapArea,
                 closeCard: closeCard
             )
         case .library:
@@ -262,10 +265,15 @@ struct MapScreen: View {
         )
     }
 
+    private func openMapArea(_ area: ClimbingArea) {
+        profile.searchHistory.record(area: area, fromMap: true)
+        present(.area(area))
+    }
+
     private func selectMarker(_ marker: ClimbingMarker) {
         if case .areas(let areas, let nearby) = marker, nearby.isEmpty {
             if areas.count == 1 {
-                present(.area(areas[0]))
+                openMapArea(areas[0])
                 return
             }
             if camera.expand(areas, from: model.markerStore.zoom, animated: !reduceMotion) {

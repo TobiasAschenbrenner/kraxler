@@ -32,7 +32,7 @@ let climbingAreaId: Types.ObjectId;
 
 const verifyAuthToken: AuthTokenVerifier = async (token) => {
   if (token === "alice-token") {
-    return { userId: "alice", authTime: Math.floor(Date.now() / 1000) };
+    return { userId: "alice", provider: "password", authTime: Math.floor(Date.now() / 1000) };
   }
 
   if (token === "bob-token") {
@@ -42,7 +42,10 @@ const verifyAuthToken: AuthTokenVerifier = async (token) => {
   throw new InvalidAuthTokenError();
 };
 
-const app = createApp({ verifyAuthToken });
+const app = createApp({
+  verifyAuthToken,
+  identityDeletion: { available: async () => true, isAbsent: async () => false, remove: async () => {} },
+});
 
 const authenticated = (method: "get" | "put", path: string, token = "alice-token") =>
   request(app)[method](path).set("Authorization", `Bearer ${token}`);
@@ -294,7 +297,10 @@ it("clears only the caller's activity and protects public areas, routes and topo
   await RouteModel.updateOne({ _id: routeId }, { $set: { topos } });
   await authenticated("put", path).send(state).expect(200);
   await authenticated("put", path, "bob-token").send(state).expect(200);
-  await request(app).delete("/api/v1/me/account-data").auth("alice-token", { type: "bearer" })
+  await request(app).post("/api/v1/me/account/prepare").auth("alice-token", { type: "bearer" })
+    .send({ confirm: true }).expect(200);
+  expect(await PersonalRouteModel.countDocuments({ userId: "alice" })).toBe(1);
+  await request(app).delete("/api/v1/me/account").auth("alice-token", { type: "bearer" })
     .send({ confirm: true }).expect(200);
   await authenticated("put", path).send(state).expect(409);
   expect(await PersonalRouteModel.countDocuments({ userId: "alice" })).toBe(0);

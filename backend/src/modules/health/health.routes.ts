@@ -37,6 +37,7 @@ export function accountDeletionReadiness(identity?: IdentityDeletion): RequestHa
     }
     const ready = await probe && databaseIsReady();
     response.set("Cache-Control", "no-store");
+    response.set("Kraxler-Account-Deletion", "identity-first");
     response.status(ready ? 200 : 503).json({ status: ready ? "ready" : "not_ready" });
   };
 }

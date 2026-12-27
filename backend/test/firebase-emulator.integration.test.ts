@@ -84,24 +84,39 @@ it.skipIf(process.env.KRAXLER_AUTH_EMULATOR !== "1")("deletes an older active se
     const admin = getAuth(demo);
     const email = randomUUID() + "@example.test";
     const password = randomUUID();
-    const create = async () => {
-      const record = await admin.createUser({ email, password, emailVerified: true });
+    const signIn = async () => {
       const response = await fetch(auth + "signInWithPassword?key=demo", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password, returnSecureToken: true }),
       });
-      const result = await response.json() as { idToken: string; localId: string };
+      expect(response.ok).toBe(true);
+      return await response.json() as { idToken: string; localId: string };
+    };
+    const create = async () => {
+      const record = await admin.createUser({ email, password, emailVerified: true });
+      const result = await signIn();
       expect(result.localId).toBe(record.uid);
       return result;
     };
     const verify = firebaseTokenVerifier(() => admin);
+    let failFirstRemoval = true;
     const app = createApp({
       verifyAuthToken: async (token, checkRevoked) => ({
         ...await verify(token, checkRevoked),
         // Model a day-old sign-in without changing the emulator's token or clock.
         authTime: Math.floor(Date.now() / 1000) - 86_400,
       }),
-      identityDeletion: { available: async () => true, remove: uid => admin.deleteUser(uid) },
+      identityDeletion: {
+        available: async () => true,
+        async remove(uid) {
+          if (failFirstRemoval) {
+            failFirstRemoval = false;
+            throw new Error("Simulated Firebase outage");
+          }
+          await admin.deleteUser(uid);
+        },
+        isAbsent: async uid => (await admin.getUsers([{ uid }])).notFound.length === 1,
+      },
     });
     const first = await create();
     const put = (token: string) => request(app).put("/api/v1/me/profile").auth(token, { type: "bearer" })
@@ -110,9 +125,19 @@ it.skipIf(process.env.KRAXLER_AUTH_EMULATOR !== "1")("deletes an older active se
     const erase = (path: string) => request(app).delete("/api/v1/me/" + path)
       .auth(first.idToken, { type: "bearer" }).send({ confirm: true });
     await erase("account-data").expect(401);
-    await erase("account/data").expect(200);
+    await request(app).post("/api/v1/me/account/prepare").auth(first.idToken, { type: "bearer" })
+      .send({ confirm: true }).expect(200, { data: { prepared: true } });
+    expect(await UserProfileModel.countDocuments({ userId: first.localId })).toBe(1);
     expect((await admin.getUser(first.localId)).email).toBe(email);
-    await erase("account").expect(200, { data: { identityDeleted: true } });
+    await erase("account").expect(503);
+    const retry = await signIn();
+    expect(retry.localId).toBe(first.localId);
+    const restored = await request(app).get("/api/v1/me/profile").auth(retry.idToken, { type: "bearer" }).expect(200);
+    expect(restored.body.data.displayName).toBe("Example");
+    await request(app).post("/api/v1/me/account/prepare").auth(retry.idToken, { type: "bearer" })
+      .send({ confirm: true }).expect(200);
+    await request(app).delete("/api/v1/me/account").auth(retry.idToken, { type: "bearer" })
+      .send({ confirm: true }).expect(200, { data: { identityDeleted: true } });
     await expect(admin.getUser(first.localId)).rejects.toMatchObject({ code: "auth/user-not-found" });
     await erase("account").expect(401);
     const second = await create();

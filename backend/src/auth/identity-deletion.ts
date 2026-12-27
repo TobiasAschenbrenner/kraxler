@@ -6,6 +6,7 @@ import { getFirebaseApp } from "./auth-token.js";
 export interface IdentityDeletion {
   available(): Promise<boolean>;
   remove(uid: string): Promise<void>;
+  isAbsent(uid: string): Promise<boolean>;
 }
 
 const permission = "firebaseauth.users.delete";
@@ -33,6 +34,16 @@ export async function canDeleteIdentity(app: App, transport = fetch): Promise<bo
 
 export const firebaseIdentityDeletion: IdentityDeletion = {
   available: async () => canDeleteIdentity(getFirebaseApp()),
+  async isAbsent(uid) {
+    try {
+      await getAuth(getFirebaseApp()).getUser(uid);
+      return false;
+    } catch (error) {
+      // Transport, IAM and configuration failures are never proof of deletion.
+      if (error instanceof Error && "code" in error && error.code === "auth/user-not-found") return true;
+      throw error;
+    }
+  },
   async remove(uid) {
     try {
       await getAuth(getFirebaseApp()).deleteUser(uid);

@@ -66,6 +66,9 @@ nonisolated struct SearchDiscovery {
 
     let source: ClimbingContentSource
     let areas: [SearchArea]
+    var nearbyAreas: [SearchArea] { Array(areas.prefix(6)) }
+
+    static let suggestionLimit = 5
     private let byID: [String: SearchArea]
     private let routes: [String: MapRoute]
     private let window: MapBounds
@@ -89,11 +92,11 @@ nonisolated struct SearchDiscovery {
 
     /// Fetch map summaries in one window around the nearest crags. Topos and
     /// descriptions are still fetched only after a route is opened.
-    static func routeWindow(for ordered: [(ClimbingArea, Double?)]) -> MapBounds? {
+    static func routeWindow(for ordered: [(ClimbingArea, Double?)], limit: Int = 12) -> MapBounds? {
         let crags = ordered.lazy.map(\.0).filter { $0.type == .climbingArea }
         guard let anchor = crags.first?.location.coordinate else { return nil }
         var south = anchor.latitude, north = south, west = anchor.longitude, east = west
-        for crag in crags.prefix(12) {
+        for crag in crags.prefix(limit) {
             let point = crag.location.coordinate
             let delta = point.longitude - anchor.longitude
             let lon = point.longitude + (delta > 180 ? -360 : delta < -180 ? 360 : 0)
@@ -152,18 +155,50 @@ nonisolated struct SearchDiscovery {
             !ticked.contains(item.id) && (filters.isEmpty || filters.contains { item.route.matches($0) })
         }
         let grouped = Dictionary(grouping: available, by: \.climbingAreaId)
-        // Give each nearby crag a turn before filling remaining slots.
-        let candidates = areas.compactMap { area -> [SearchRoute]? in
-            guard let entries = grouped[area.id] else { return nil }
-            return entries.sorted { $0.id < $1.id }.prefix(5).map { SearchRoute(route: $0.route, area: area.area) }
+        // Keep the nearest-first order within each discipline. Take one
+        // route per crag before taking a second from the same crag.
+        typealias Discipline = ClimbingRoute.Discipline
+        var pools: [Discipline: [[MapRoute]]] = [:]
+        var order: [Discipline] = []
+        for area in areas {
+            guard let entries = grouped[area.id] else { continue }
+            let disciplines = Dictionary(grouping: entries, by: \.route.discipline)
+            for discipline in Discipline.allCases {
+                guard let group = disciplines[discipline] else { continue }
+                if pools[discipline] == nil { order.append(discipline) }
+                pools[discipline, default: []].append(Array(group.sorted { $0.id < $1.id }.prefix(Self.suggestionLimit)))
+            }
+        }
+
+        // With two well-supplied disciplines the nearest gets three slots
+        // and the other gets two. Empty pools give their turn to the rest.
+        let queues = pools.mapValues { groups in
+            var queue: [MapRoute] = []
+            for index in 0..<Self.suggestionLimit {
+                for group in groups where group.indices.contains(index) {
+                    queue.append(group[index])
+                    if queue.count == Self.suggestionLimit { return queue }
+                }
+            }
+            return queue
         }
         var result: [SearchRoute] = []
-        for index in 0..<5 {
-            for group in candidates where group.indices.contains(index) {
-                result.append(group[index])
-                if result.count == 5 { return result }
+        for turn in 0..<Self.suggestionLimit {
+            for discipline in order {
+                guard let queue = queues[discipline], turn < queue.count else { continue }
+                let item = queue[turn]
+                result.append(SearchRoute(route: item.route, area: byID[item.climbingAreaId]?.area))
+                if result.count == Self.suggestionLimit { return result }
             }
         }
         return result
+    }
+
+    func needsMoreMatches(_ suggestions: [SearchRoute], for preferences: ProfilePreferences) -> Bool {
+        guard source == .remote, !preferences.styles.isEmpty else { return false }
+        let minimum = Self.suggestionLimit / preferences.styles.count
+        return suggestions.count < Self.suggestionLimit || preferences.styles.contains { style in
+            suggestions.count { $0.route?.discipline == style.discipline } < minimum
+        }
     }
 }

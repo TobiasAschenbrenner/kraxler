@@ -42,7 +42,6 @@ struct SearchAreaStrip: View {
 struct SearchRows<Item: Identifiable, Row: View>: View {
     let items: [Item]
     @ViewBuilder let row: (Item) -> Row
-    @Environment(\.cardSections) private var sections
 
     var body: some View {
         VStack(spacing: 0) {
@@ -51,7 +50,10 @@ struct SearchRows<Item: Identifiable, Row: View>: View {
                 if item.id != items.last?.id { Divider().padding(.leading, 60) }
             }
         }
-        .background(sections.result, in: .rect(cornerRadius: KraxlerDesign.cardRadius))
+        .background {
+            CardSectionFill(\.result)
+                .clipShape(.rect(cornerRadius: KraxlerDesign.cardRadius))
+        }
     }
 }
 

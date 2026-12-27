@@ -48,6 +48,79 @@ final class SearchDiscoveryUITests: XCTestCase {
         app.terminate()
     }
 
+    func testLastRecentsPageStaysAlignedWhileCardResizes() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark", extra: ["-ui-test-markers", "-ui-test-history"])
+        app.buttons["map-search-button"].tap()
+        let grabber = app.buttons["Sheet Grabber"].firstMatch
+        XCTAssertTrue(grabber.waitForExistence(timeout: 5))
+        grabber.tap()
+        waitForStablePosition(of: grabber)
+        // Eight visits produce the partially populated final page in the recording.
+        for id in ["cuvier", "roethelfels", "east-0", "east-1"] {
+            let remove = app.buttons["remove-recent-area-\(id)"]
+            XCTAssertTrue(remove.waitForExistence(timeout: 4))
+            remove.tap()
+        }
+        let first = app.buttons["recent-area-east-2"]
+        first.swipeLeft()
+        app.buttons["recent-area-east-5"].swipeLeft()
+        let last = app.buttons["recent-area-east-8"]
+        XCTAssertTrue(last.isHittable)
+        let x = last.frame.minX
+        let full = grabber.frame.minY
+        capture("Last page expanded")
+        for delta in [250.0, -250.0] {
+            let start = grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: delta)),
+                        withVelocity: .slow, thenHoldForDuration: 0.3)
+            waitForStablePosition(of: grabber)
+            if delta > 0 { XCTAssertGreaterThan(grabber.frame.minY, full + 150) }
+            else { XCTAssertEqual(grabber.frame.minY, full, accuracy: 2) }
+            XCTAssertTrue(last.isHittable)
+            XCTAssertEqual(last.frame.minX, x, accuracy: 1)
+            capture(delta > 0 ? "Last page half height" : "Last page re-expanded")
+        }
+        app.terminate()
+    }
+
+    func testScrollBehindSearchAndRecentsHeaders() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark", extra: ["-ui-test-markers", "-ui-test-history"])
+        app.buttons["map-search-button"].tap()
+        let grabber = app.buttons["Sheet Grabber"].firstMatch
+        XCTAssertTrue(grabber.waitForExistence(timeout: 6))
+        grabber.tap()
+        waitForStablePosition(of: grabber)
+        let field = app.textFields["map-search-field"]
+        let original = field.frame
+        let heading = app.buttons["search-all-areas"]
+        XCTAssertTrue(heading.waitForExistence(timeout: 5))
+        let headingY = heading.frame.minY
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.8))
+        let drag = CGVector(dx: 0, dy: -116)
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -62)),
+                    withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertEqual(field.frame.minY, original.minY, accuracy: 1)
+        XCTAssertTrue(app.buttons["map-search-close"].isHittable)
+        XCTAssertLessThan(heading.frame.minY, headingY - 10)
+        capture("Search under glass")
+        app.buttons["search-all-recents"].tap()
+        let back = app.buttons["search-discovery-back"]
+        waitForStablePosition(of: back)
+        let y = back.frame.minY
+        let firstVisit = app.buttons["recent-area-cuvier"]
+        let firstY = firstVisit.frame.minY
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(drag),
+                    withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertEqual(back.frame.minY, y, accuracy: 1)
+        XCTAssertLessThan(firstVisit.frame.minY, firstY - 60)
+        capture("Recents under glass")
+        back.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 3))
+        app.terminate()
+    }
+
     func testBrowseAndManageRecents() throws {
         continueAfterFailure = false
         let app = launchApp(appearance: "light", extra: ["-ui-test-markers", "-ui-test-history"])
@@ -60,6 +133,8 @@ final class SearchDiscoveryUITests: XCTestCase {
         let back = app.buttons["search-discovery-back"]
         waitForStablePosition(of: back)
         XCTAssertTrue(app.buttons["all-areas-cuvier"].exists)
+        let areaRows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'all-areas-'"))
+        XCTAssertEqual(areaRows.count, 6)
         capture("All areas")
         back.tap()
         let first = app.buttons["recent-area-cuvier"]

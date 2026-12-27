@@ -23,7 +23,7 @@ struct SearchLanding: View {
     @State private var removed: [SearchHistory.Visit] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.mapCardActions) private var actions
-    @Environment(\.cardSections) private var sections
+    @Environment(\.mapCardWidth) private var cardWidth
 
     private struct Request: Equatable {
         let revision: Int
@@ -53,7 +53,7 @@ struct SearchLanding: View {
         .task(id: request) {
             failed = false
             do {
-                let result = try await repository.discovery(near: location)
+                let result = try await repository.discovery(near: location, preferences: preferences, excluding: ticked)
                 let matches = await result.suggestedRoutes(for: preferences, excluding: ticked)
                 try Task.checkCancellation()
                 guard request.revision == repository.connectionRevision else { return }
@@ -88,7 +88,7 @@ struct SearchLanding: View {
                 VStack(alignment: .leading, spacing: KraxlerDesign.sectionGroupSpacing) {
                     if !catalog.areas.isEmpty {
                         section(areaTitle, destination: .areas) {
-                            SearchAreaStrip(areas: Array(catalog.areas.prefix(6)), select: selectArea)
+                            SearchAreaStrip(areas: catalog.nearbyAreas, select: selectArea)
                         }
                     }
                     if !recents.isEmpty {
@@ -122,17 +122,21 @@ struct SearchLanding: View {
             .cardScrolling()
         case .areas:
             detail(areaTitle) {
+                let list = catalog.source == .offline ? catalog.areas : catalog.nearbyAreas
                 LazyVStack(spacing: 0) {
-                    ForEach(catalog.areas) { area in
+                    ForEach(list) { area in
                         Button { selectArea(area.area) } label: {
                             DiscoveryRow(area: area)
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("all-areas-\(area.id)")
-                        if area.id != catalog.areas.last?.id { Divider().padding(.leading, 72) }
+                        if area.id != list.last?.id { Divider().padding(.leading, 80) }
                     }
                 }
-                .background(sections.result, in: .rect(cornerRadius: KraxlerDesign.cardRadius))
+                .background {
+                    CardSectionFill(\.result)
+                        .clipShape(.rect(cornerRadius: KraxlerDesign.cardRadius))
+                }
             }
         case .recents:
             detail("Recents") {
@@ -181,7 +185,14 @@ struct SearchLanding: View {
     }
 
     private func detail(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
-        VStack(spacing: 0) {
+        ScrollView {
+            VStack(spacing: KraxlerDesign.sectionGroupSpacing) { content() }
+                .padding(.horizontal, KraxlerDesign.pagePadding)
+                .padding(.top, KraxlerDesign.cardContentGap)
+                .padding(.bottom, removed.isEmpty ? 24 : 72)
+        }
+        .cardScrolling()
+        .scrollingCardHeader {
             CardHeader {
                 CardBackButton().accessibilityIdentifier("search-discovery-back")
                 Text(title)
@@ -190,13 +201,6 @@ struct SearchLanding: View {
                     .accessibilityAddTraits(.isHeader)
                 CardCloseButton(action: closeCard)
             }
-            ScrollView {
-                VStack(spacing: KraxlerDesign.sectionGroupSpacing) { content() }
-                    .padding(.horizontal, KraxlerDesign.pagePadding)
-                    .padding(.top, KraxlerDesign.cardContentGap)
-                    .padding(.bottom, removed.isEmpty ? 24 : 72)
-            }
-            .cardScrolling()
         }
         .cardBackNavigation { page = nil }
     }
@@ -206,19 +210,25 @@ struct SearchLanding: View {
         if recents.count <= 3 {
             recentRows(recents, total: recents.count)
         } else {
+            // Each page fills a fixed viewport, including the last page.
+            // Peeking at the neighbors outside it keeps paging independent
+            // of the card's changing margins during a vertical drag.
+            let gap: CGFloat = 10
+            let inset = KraxlerDesign.pagePadding + KraxlerDesign.halfCardInset / 2
             ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 10) {
+                HStack(alignment: .top, spacing: 0) {
                     ForEach(0..<((recents.count + 2) / 3), id: \.self) { index in
                         recentRows(Array(recents.dropFirst(index * 3).prefix(3)), total: recents.count)
-                            .containerRelativeFrame(.horizontal) { width, _ in width - 18 }
+                            .padding(.horizontal, gap / 2)
+                            .containerRelativeFrame(.horizontal)
                     }
                 }
-                .scrollTargetLayout()
             }
-            .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
+            .scrollTargetBehavior(.paging)
             .scrollIndicators(.hidden)
-            .contentMargins(.horizontal, KraxlerDesign.pagePadding, for: .scrollContent)
-            .padding(.horizontal, -KraxlerDesign.pagePadding)
+            .scrollClipDisabled()
+            .frame(width: cardWidth.map { max(1, $0 - 2 * inset + gap) })
+            .frame(minWidth: 0, maxWidth: .infinity)
             .environment(\.isScrollEnabled, true)
         }
     }

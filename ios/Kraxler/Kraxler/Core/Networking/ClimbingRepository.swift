@@ -150,7 +150,8 @@ final class ClimbingRepository {
         return try? await apiClient.areas(in: bounds).first { $0.id == id }
     }
 
-    func discovery(near location: CLLocation?) async throws -> SearchDiscovery {
+    func discovery(near location: CLLocation?, preferences: ProfilePreferences = .init(styles: []),
+                   excluding ticked: Set<String> = []) async throws -> SearchDiscovery {
         let revision = connectionRevision
         if !isOffline {
             do {
@@ -162,19 +163,42 @@ final class ClimbingRepository {
                 else { areas = try await apiClient.areas(in: .world) }
                 try Task.checkCancellation()
                 let ordered = await SearchDiscovery.orderForDisplay(areas, near: location)
-                guard let window = SearchDiscovery.routeWindow(for: ordered) else {
+                guard var window = SearchDiscovery.routeWindow(for: ordered) else {
                     return SearchDiscovery(ordered: ordered, entries: [], source: .remote)
                 }
                 let entries: [MapRoute]
-                if let cache, cache.window == window {
+                if let cache, cache.window.covers(window) {
                     entries = cache.entries
+                    window = cache.window
                 } else {
                     entries = try await apiClient.mapRoutes(in: window)
                     try Task.checkCancellation()
                     recentDiscovery = DiscoveryCache(date: .now, revision: revision, areas: areas,
                                                      window: window, entries: entries)
                 }
-                return await SearchDiscovery.prepare(ordered: ordered, entries: entries, source: .remote, window: window)
+                let nearby = await SearchDiscovery.prepare(ordered: ordered, entries: entries,
+                                                           source: .remote, window: window)
+                // A region can consist entirely of sport crags. Make at most
+                // one wider summary request when a preference is underserved.
+                guard !preferences.styles.isEmpty,
+                      let wider = SearchDiscovery.routeWindow(for: ordered, limit: 48),
+                      !window.covers(wider) else { return nearby }
+                let matches = await nearby.suggestedRoutes(for: preferences, excluding: ticked)
+                guard nearby.needsMoreMatches(matches, for: preferences) else { return nearby }
+                try Task.checkCancellation()
+                guard revision == connectionRevision else { throw CancellationError() }
+                do {
+                    let additional = try await apiClient.mapRoutes(in: wider)
+                    try Task.checkCancellation()
+                    recentDiscovery = DiscoveryCache(date: .now, revision: revision, areas: areas,
+                                                     window: wider, entries: additional)
+                    return await SearchDiscovery.prepare(ordered: ordered, entries: additional,
+                                                         source: .remote, window: wider)
+                } catch {
+                    try Self.checkCancellation(error)
+                    if isOffline || Self.isConnectionLoss(error) { throw error }
+                    return nearby
+                }
             } catch {
                 try Self.checkCancellation(error)
                 guard isOffline || Self.isConnectionLoss(error) else { throw error }

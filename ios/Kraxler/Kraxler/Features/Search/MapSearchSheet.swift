@@ -44,11 +44,14 @@ struct MapSearchSheet: View {
     // A navigation stack paints an opaque base over the map. Keep results mounted
     // under route details so Back preserves the query and scroll position.
     private var navigationContent: some View {
-        VStack(spacing: 0) {
+        // Preserve the field (and keyboard focus) as search results change.
+        // Only the two glass controls sit above the scrolling content.
+        ZStack { content }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .safeAreaInset(edge: .top, spacing: 0) {
             if page == nil { searchHeader }
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .scrollEdgeEffectHidden(for: .top)
         .opacity(selectedRoute == nil ? 1 : 0)
         .accessibilityHidden(selectedRoute != nil)
         .allowsHitTesting(selectedRoute == nil)

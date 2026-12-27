@@ -10,12 +10,54 @@ struct SearchDiscoveryTests {
                      location: .init(type: "Point", coordinates: [longitude, 0]))
     }
 
-    private func entry(_ id: String, in area: ClimbingArea, grade: String = "V3") -> MapRoute {
+    private func entry(_ id: String, in area: ClimbingArea, grade: String = "V3",
+                       discipline: ClimbingRoute.Discipline = .bouldering) -> MapRoute {
         MapRoute(climbingAreaId: area.id, route: ClimbingRoute(
             id: id, areaId: area.id, name: id, location: area.location,
-            discipline: .bouldering, grade: .init(system: .vScale, value: grade, rank: 7),
+            discipline: discipline,
+            grade: .init(system: discipline == .bouldering ? .vScale : .french, value: grade, rank: 7),
             styles: [], lengthMeters: nil, pitches: nil, description: nil
         ))
+    }
+
+    @Test
+    func nearbyStripAndListShareSixWithoutDroppingDistantRoutesOrHistory() async {
+        let crags = (1...14).map { area("site-\($0)") }
+        let entries = crags.prefix(6).map { entry($0.id, in: $0, grade: "6a", discipline: .sport) }
+            + (1...4).map { entry("b\($0)", in: crags[13]) }
+            + [entry("hard", in: crags[13], grade: "V9")]
+        let catalog = SearchDiscovery(ordered: crags.map { ($0, nil) }, entries: entries, source: .remote)
+        #expect(catalog.nearbyAreas.map(\.area) == Array(crags.prefix(6)))
+        let history = SearchHistory.Visit(id: .area(crags[13].id), date: .now, fromMap: true, routeLabel: nil)
+        #expect(catalog.recents([history]).first?.id == history.id)
+
+        let preferences = ProfilePreferences(styles: [
+            .init(discipline: .bouldering, scale: .fontainebleau, minimum: "6A", maximum: "6B"),
+            .init(discipline: .sport, scale: .french, minimum: nil, maximum: nil)
+        ])
+        let mix = await catalog.suggestedRoutes(for: preferences, excluding: ["b1"])
+        #expect(mix.map(\.id) == ["site-1", "b2", "site-2", "b3", "site-3"])
+        #expect(!catalog.needsMoreMatches(mix, for: preferences))
+        let sparse = await catalog.suggestedRoutes(for: preferences, excluding: ["b1", "b2", "b3"])
+        #expect(sparse.map(\.id) == ["site-1", "b4", "site-2", "site-3", "site-4"])
+        #expect(catalog.needsMoreMatches(sparse, for: preferences))
+
+        let offline = SearchDiscovery(ordered: crags.map { ($0, nil) }, entries: entries, source: .offline)
+        #expect(!offline.needsMoreMatches(sparse, for: preferences))
+        #expect(offline.areas.count == 14)
+    }
+
+    @Test
+    func mixedCragKeepsMinorityDisciplineAndRespectsSingleDiscipline() async {
+        let crag = area("mixed")
+        let entries = (1...8).map { entry("a\($0)", in: crag, grade: "6a", discipline: .sport) }
+            + [entry("b", in: crag), entry("c", in: crag, grade: "6a", discipline: .trad)]
+        let catalog = SearchDiscovery(ordered: [(crag, 200)], entries: entries, source: .offline)
+        let all = await catalog.suggestedRoutes(for: .init(styles: []), excluding: [])
+        #expect(all.map(\.id) == ["a1", "c", "b", "a2", "a3"])
+        let trad = ProfilePreferences.Style(discipline: .trad, scale: .french, minimum: nil, maximum: nil)
+        let only = await catalog.suggestedRoutes(for: .init(styles: [trad]), excluding: [])
+        #expect(only.map(\.id) == ["c"])
     }
 
     @Test
@@ -118,6 +160,48 @@ struct SearchDiscoveryTests {
 }
 
 extension KraxlerTests {
+    @Test
+    func expandsPastSportCragsOnlyWhenNeededAndReusesExpandedSummaries() async throws {
+        let areas = (1...13).map { number in
+            ClimbingArea(id: String(number), name: "Area \(number)", type: .climbingArea,
+                         location: .init(type: "Point", coordinates: [Double(number), 1]))
+        }
+        let entries = areas.map { area in
+            let boulder = area.id == "13"
+            return MapRoute(climbingAreaId: area.id, route: ClimbingRoute(
+                id: "route-\(area.id)", areaId: area.id, name: "Test", location: area.location,
+                discipline: boulder ? .bouldering : .sport,
+                grade: .init(system: boulder ? .vScale : .french, value: boulder ? "V3" : "6a", rank: 7),
+                styles: [], lengthMeters: nil, pitches: nil, description: nil))
+        }
+        let calls = ThreadSafeCounter()
+        let client = makeClient { request in
+            let data: Data
+            if request.url?.path == "/api/v1/areas" {
+                data = try JSONEncoder().encode(areas)
+            } else {
+                #expect(request.url?.path == "/api/v1/map-routes")
+                _ = calls.incrementAndGet()
+                let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems?.first?.value
+                let east = try #require(query?.split(separator: ",").dropFirst(2).first.flatMap { Double($0) })
+                data = try JSONEncoder().encode(entries.filter { $0.route.location.coordinate.longitude <= east })
+            }
+            return Self.response(for: request, body: "{\"data\":\(String(decoding: data, as: UTF8.self))}")
+        }
+        let repository = ClimbingRepository(apiClient: client)
+        let sport = ProfilePreferences.Style(discipline: .sport, scale: .french, minimum: nil, maximum: nil)
+        _ = try await repository.discovery(near: nil, preferences: .init(styles: [sport]))
+        #expect(calls.value == 1)
+        let both = ProfilePreferences(styles: [
+            sport, .init(discipline: .bouldering, scale: .vScale, minimum: nil, maximum: nil)
+        ])
+        let expanded = try await repository.discovery(near: nil, preferences: both)
+        let mix = await expanded.suggestedRoutes(for: both, excluding: [])
+        #expect(mix.map(\.id) == ["route-1", "route-13", "route-2", "route-3", "route-4"])
+        _ = try await repository.discovery(near: nil, preferences: both)
+        #expect(calls.value == 2)
+    }
+
     @Test
     func discoveryCachesSummariesButNeverUsesAnOnlineResultAfterDisconnect() async throws {
         let calls = ThreadSafeCounter()

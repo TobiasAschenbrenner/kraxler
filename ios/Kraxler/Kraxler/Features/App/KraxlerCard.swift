@@ -16,6 +16,7 @@ struct KraxlerCard<Content: View>: View {
             GeometryReader { screen in
                 let inset = max(0, screen.size.height - available.size.height)
                 panel(height: screen.size.height, bottomInset: max(inset, available.safeAreaInsets.bottom))
+                    .environment(\.mapCardWidth, screen.size.width)
             }
             .ignoresSafeArea([.keyboard, .container], edges: .bottom)
         }
@@ -201,6 +202,8 @@ struct MapCardActions {
 }
 
 extension EnvironmentValues {
+    // Stable across a drag, including the floating card's side margins.
+    @Entry var mapCardWidth: CGFloat?
     @Entry var isMapCardExpanded = true
     @Entry var mapBackdropBlur: CGFloat = 0
     @Entry var mapCardActions: MapCardActions?

@@ -20,6 +20,10 @@ Check slow drags in both directions, release halfway, and try Back from a route 
 
 With fewer than two characters in the field, show up to six illustrated areas in a freely scrolling strip. Page Recents three at a time, up to nine. Keep up to five suggested routes in a vertical list. Both horizontal gestures work at half height. Use the same rock artwork in the strip and area list. The pictures illustrate climbing styles and do not identify the geology of a particular site.
 
+Let content scroll behind the Search field and Close button. Use the shared translucent header for detail lists. Show the same six areas in the online list as in the strip. Keep the full list of downloads accessible offline. Check the last page of eight Recents during a slow drag in both directions. Its horizontal position should stay fixed.
+
+Alternate matching disciplines in Suggested routes and rotate through crags within each discipline. Respect grades and skip ticks. For two disciplines with enough matches, the nearer one gets three spots and the other gets two. Online, start with route summaries around the first 12 crags and widen once to the first 48 if needed. Offline, use only downloads.
+
 Keep the most recent 30 distinct selections per account on the device. Opening an area pin counts as a visit. Filter for usable downloads before selecting the offline preview or clearing a group. Check that removing an item brings the next one forward and that Undo restores the original order.
 
 Distances are straight-line estimates from a recent authorized location. Without a fix, sort areas alphabetically and hide distances. Grade ranges use approximate comparisons between Font and V-scale or French and UIAA. Always display the original grade. Choosing only a grade system in Filters limits results to that system.

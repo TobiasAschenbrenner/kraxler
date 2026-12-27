@@ -100,17 +100,22 @@ final class OnboardingUITests: XCTestCase {
     }
 
     func testSaveFailureRetainsNameForRetry() {
-        let app = start("google", appearance: "light", extra: ["-ui-test-fail-profile-once"])
+        let app = start("google", appearance: "light", extra: ["-ui-test-fail-profile-once", "-ui-test-slow-profile"])
         let field = app.textFields["onboarding-name"]
         field.tap()
         field.typeText(" Summit")
         let next = app.buttons["onboarding-continue"]
         next.tap()
-        XCTAssertTrue(app.staticTexts["Couldn’t save profile. Try again."].waitForExistence(timeout: 5))
+        let sport = app.buttons["preference-sport"]
+        XCTAssertTrue(sport.waitForExistence(timeout: 2))
+        sport.tap()
+        XCTAssertTrue(sport.isSelected)
+        XCTAssertTrue(app.staticTexts["Couldn’t save profile. Try again."].waitForExistence(timeout: 6))
+        app.buttons["Back"].tap()
         XCTAssertEqual(field.value as? String, "Alex Summit")
         XCTAssertTrue(app.buttons["onboarding-skip"].isHittable)
         next.tap()
-        XCTAssertTrue(app.buttons["preference-sport"].waitForExistence(timeout: 5))
+        XCTAssertTrue(sport.isSelected)
         app.buttons["onboarding-skip"].tap()
         XCTAssertTrue(app.buttons["map-search-button"].waitForExistence(timeout: 8))
         openExpandedProfile(in: app)

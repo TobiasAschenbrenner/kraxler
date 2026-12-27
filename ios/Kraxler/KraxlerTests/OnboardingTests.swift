@@ -73,6 +73,60 @@ extension KraxlerTests {
     }
 
     @Test
+    func onboardingCanEditDuringUploadAndReusesTheSavedPhoto() async {
+        var draft = ProfileDraft(account: nil)
+        let uploads = OnboardingProfileSave(initial: draft.update)
+        var requests: [UserProfile] = []
+        let (started, signal) = AsyncStream<Void>.makeStream()
+        let (gate, resume) = AsyncStream<Void>.makeStream()
+        func save(_ payload: UserProfile) async {
+            requests.append(payload)
+            if requests.count == 1 {
+                signal.yield()
+                for await _ in gate {}
+            }
+        }
+
+        draft.avatarData = Data([1, 2, 3])
+        let first = draft.update
+        uploads.submit(first, save: save)
+        for await _ in started { break }
+        uploads.submit(first, save: save)
+        draft.displayName = "Alex"
+        uploads.submit(draft.update, save: save)
+        #expect(requests == [first])
+        resume.finish()
+        let succeeded = await uploads.waitForSave()
+        #expect(succeeded)
+        #expect(requests == [first, UserProfile(displayName: "Alex", usesDefaultAvatar: false)])
+
+        uploads.submit(draft.update, save: save)
+        _ = await uploads.waitForSave()
+        #expect(requests.count == 2)
+        draft.avatarData = nil
+        draft.usesDefaultAvatar = true
+        uploads.submit(draft.update, save: save)
+        _ = await uploads.waitForSave()
+        #expect(requests.last == draft.update)
+    }
+
+    @Test
+    func onboardingRetriesThePhotoAfterAnUploadFailure() async {
+        var draft = ProfileDraft(account: nil)
+        let uploads = OnboardingProfileSave(initial: draft.update)
+        draft.avatarData = Data([1, 2, 3])
+        uploads.submit(draft.update) { _ in throw URLError(.notConnectedToInternet) }
+        let first = await uploads.waitForSave()
+        #expect(!first && uploads.failed)
+
+        var retried: UserProfile?
+        uploads.submit(draft.update) { retried = $0 }
+        let saved = await uploads.waitForSave()
+        #expect(saved && !uploads.failed)
+        #expect(retried == draft.update)
+    }
+
+    @Test
     func unsyncedPreferencesSurviveRelaunchAndDoNotLeakOrLoseTheSetupDecision() async throws {
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))

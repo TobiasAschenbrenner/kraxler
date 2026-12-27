@@ -18,7 +18,12 @@ extension AppServices {
         let container = makeContainer(inMemory: true)
         return AppServices(
             authSession: session,
-            apiClient: .uiTestCapture { try await session.idTokenIfAvailable() },
+            apiClient: .uiTestCapture {
+                if arguments.contains("-ui-test-slow-profile"), session.needsOnboarding {
+                    try await Task.sleep(for: .seconds(5))
+                }
+                return try await session.idTokenIfAvailable()
+            },
             modelContainer: container,
             offlineTopoStore: OfflineTopoStore(directory: directory, session: APIClient.uiTestCaptureSession()),
             offlineMapStore: UITestOfflineMapStore(database: OfflineClimbingStore(modelContainer: container))

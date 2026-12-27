@@ -12,10 +12,12 @@ struct ProfileAvatar: View {
                     .resizable()
                     .scaledToFill()
             } else if let photoURL, photoURL.scheme == "https" {
-                AsyncImage(url: photoURL) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    placeholder
+                RemoteProfileImage(url: photoURL) { image in
+                    if let image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        placeholder
+                    }
                 }
             } else {
                 placeholder
@@ -32,6 +34,21 @@ struct ProfileAvatar: View {
             Image(systemName: "person.fill")
                 .font(.system(size: size * 0.46))
                 .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Map and profile share one in-memory thumbnail across card changes and link renewal.
+struct RemoteProfileImage<Content: View>: View {
+    let url: URL?
+    @ViewBuilder let content: (Image?) -> Content
+    @Environment(SessionAvatar.self) private var avatar: SessionAvatar?
+
+    var body: some View {
+        if let id = SessionAvatar.id(for: url) {
+            content(avatar?.image(for: id))
+        } else {
+            AsyncImage(url: url) { phase in content(phase.image) }
         }
     }
 }

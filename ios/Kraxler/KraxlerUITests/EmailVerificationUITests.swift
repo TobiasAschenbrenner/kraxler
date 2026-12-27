@@ -175,7 +175,7 @@ final class EmailVerificationUITests: XCTestCase {
         XCTAssertFalse(skip.exists)
     }
 
-    func testProviderEmailsStayManagedWithoutASecondVerificationStep() {
+    func testProviderEmailsShowOnlyTheReadOnlyAddress() {
         continueAfterFailure = false
         for provider in ["Apple", "Google"] {
             let app = XCUIApplication()
@@ -186,7 +186,10 @@ final class EmailVerificationUITests: XCTestCase {
             XCTAssertFalse(app.staticTexts["verification-title"].exists)
             openExpandedProfile(in: app)
             app.buttons["profile-edit"].tap()
-            XCTAssertTrue(app.staticTexts["Managed by " + provider].waitForExistence(timeout: 5))
+            let email = app.staticTexts["profile-email"]
+            XCTAssertTrue(email.waitForExistence(timeout: 5))
+            XCTAssertEqual(email.label, provider == "Apple" ? "climber@icloud.com" : "climber@gmail.com")
+            XCTAssertFalse(app.staticTexts["Managed by " + provider].exists)
             XCTAssertFalse(app.buttons["profile-change-email"].exists)
             app.terminate()
         }

@@ -38,7 +38,13 @@ struct ProfilePhotoEditor: View {
         ProfilePortrait(data: draft.avatarData, photoURL: draft.usesDefaultAvatar ? nil : draft.avatarURL) {
             photoMenu
         }
-        .photosPicker(isPresented: $choosingPhoto, selection: $selectedPhoto, matching: .images)
+        .overlay {
+            if isLoadingPhoto {
+                ProgressView().padding(8).background(.regularMaterial, in: .circle)
+            }
+        }
+        .photosPicker(isPresented: $choosingPhoto, selection: $selectedPhoto, matching: .images,
+                      preferredItemEncoding: .current)
         .task(id: selectedPhoto) { await loadPhoto() }
     }
 
@@ -73,7 +79,8 @@ struct ProfilePhotoEditor: View {
         do {
             guard let data = try await selectedPhoto.loadTransferable(type: Data.self),
                   !Task.isCancelled,
-                  let resized = ProfilePhoto.jpegThumbnail(from: data)
+                  let resized = await ProfilePhoto.jpegThumbnail(from: data),
+                  !Task.isCancelled
             else {
                 if !Task.isCancelled { errorMessage = "Choose another photo." }
                 return
@@ -87,7 +94,7 @@ struct ProfilePhotoEditor: View {
 }
 
 enum ProfilePhoto {
-    static func jpegThumbnail(from data: Data) -> Data? {
+    @concurrent static func jpegThumbnail(from data: Data) async -> Data? {
         guard data.count <= 20_000_000,
               let source = CGImageSourceCreateWithData(data as CFData, nil),
               let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [

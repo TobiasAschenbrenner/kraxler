@@ -60,15 +60,8 @@ struct EditProfileScreen: View {
                     .accessibilityValue(email)
                     .accessibilityIdentifier("profile-change-email")
                 } else {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(account?.email ?? "Not available")
-                            .accessibilityIdentifier("profile-email")
-                        if let provider = account?.provider, provider != .password {
-                            Text(provider == .apple ? "Managed by Apple" : "Managed by Google")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
+                    Text(account?.email ?? "Not available")
+                        .accessibilityIdentifier("profile-email")
                 }
             }
             .listRowBackground(sections.group)

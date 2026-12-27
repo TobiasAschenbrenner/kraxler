@@ -42,7 +42,7 @@ user's position and nearby climbing areas on the map.
 
 New email accounts enter setup after verification. Apple and Google use Firebase's new-user result. The app remembers unfinished setup per account on this device. Existing users can open Profile directly without doing setup again.
 
-Continue saves a changed name or photo through the existing profile API. Skip on the first step keeps the provider details or the default avatar and “Climber” name. Skip on the second keeps the profile and discards the style selections. Both skips leave grades unrestricted. Get started saves the selected disciplines with Any for unset bounds. Preferred hand stays in Profile.
+Continue opens climbing preferences immediately and saves a changed name or photo in parallel. Finishing the second step waits for any remaining upload. A failed save keeps the draft and grade selections available for retry. Skip on the first step keeps the provider details or the default avatar and “Climber” name. Skip on the second keeps the profile and discards the style selections. Both skips leave grades unrestricted. Get started saves the selected disciplines with Any for unset bounds. Preferred hand stays in Profile.
 
 The app caches choices by account. Pending preferences and the setup result sync when the profile API advertises support, on launch or reconnect. Older servers still handle names and photos. The map opens without waiting for preference sync.
 
@@ -81,5 +81,5 @@ TEST_RUNNER_KRAXLER_AUTH_EMULATOR=1 xcodebuild test \
 - Check that saved routes and ticks still belong to the same account. Relaunch offline with a verified account and open a downloaded area.
 - Register with an existing address. Check the inline warning and Sign in link. Only the email should carry over. Enter a wrong password and check that editing clears the warning.
 - Choose Forgot password, send the reset link, and check the countdown. Set a new password in the browser, then sign in again. Check expired, previously used and mismatched links in the local test environment.
-- Check Apple and Google sign-in separately. New accounts should see setup with available provider details. Returning accounts should reach the map directly. Both should display a provider-managed address in Profile.
+- Check Apple and Google sign-in separately. New accounts should see setup with available provider details. Returning accounts should reach the map directly. Edit Profile should show just the read-only email address for both providers.
 - Check invalid, expired and reused links once [branded delivery](../backend/README.md#enable-branded-email-on-the-existing-server) is enabled. Until then, the current server uses Firebase's standard messages. No Resend key belongs in the iPhone app.

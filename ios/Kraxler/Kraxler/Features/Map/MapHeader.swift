@@ -51,10 +51,10 @@ struct MapHeader: View {
         let remote = profile?.avatarBase64 == nil && photoURL?.scheme == "https" ? photoURL : nil
         // Keep the image request alive across card changes. The button itself
         // must leave the hierarchy while Profile or a full card is open.
-        return AsyncImage(url: remote) { phase in
+        return RemoteProfileImage(url: remote) { image in
             if showsProfile {
                 Button(action: onProfile) {
-                    MapProfilePhoto(profile: profile, image: phase.image)
+                    MapProfilePhoto(profile: profile, image: image)
                         .equatable()
                         .frame(width: KraxlerDesign.controlSize, height: KraxlerDesign.controlSize)
                         .background { Color.clear.glassEffect(.regular.interactive(), in: .circle) }

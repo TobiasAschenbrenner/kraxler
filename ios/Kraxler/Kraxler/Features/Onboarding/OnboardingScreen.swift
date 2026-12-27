@@ -7,6 +7,7 @@ struct OnboardingFlow<Home: View>: View {
     @ViewBuilder let home: (ProfileStore) -> Home
     @Environment(AuthSession.self) private var session
     @State private var store: ProfileStore
+    @State private var avatar = SessionAvatar()
 
     init(account: AuthenticatedAccount, apiClient: APIClient, @ViewBuilder home: @escaping (ProfileStore) -> Home) {
         self.account = account
@@ -20,6 +21,10 @@ struct OnboardingFlow<Home: View>: View {
             OnboardingScreen(account: account, apiClient: apiClient, store: store)
         } else {
             home(store)
+                .environment(avatar)
+                .task(id: store.value?.avatarURL) {
+                    await avatar.load(store.value?.avatarURL)
+                }
         }
     }
 }
@@ -33,7 +38,8 @@ private struct OnboardingScreen: View {
     @State private var preferences = ClimbingPreferences()
     @State private var choosingStyles = false
     @State private var loadingPhoto = false
-    @State private var saving = false
+    @State private var profileSave: OnboardingProfileSave
+    @State private var finishing = false
     @State private var error: String?
     @FocusState private var editingName: Bool
 
@@ -41,7 +47,9 @@ private struct OnboardingScreen: View {
         self.account = account
         self.apiClient = apiClient
         self.store = store
-        _draft = State(initialValue: ProfileDraft(account: account))
+        let initial = ProfileDraft(profile: store.value, account: account)
+        _draft = State(initialValue: initial)
+        _profileSave = State(initialValue: OnboardingProfileSave(initial: initial.update))
     }
 
     var body: some View {
@@ -61,16 +69,18 @@ private struct OnboardingScreen: View {
                 .contentMargins(.horizontal, KraxlerDesign.pagePadding, for: .scrollContent)
                 .contentMargins(.top, geometry.size.height < 760 ? 32 : 54, for: .scrollContent)
                 .scrollDismissesKeyboard(.interactively)
-                .disabled(saving)
+                .disabled(finishing)
                 footer
             }
         }
         .background { KraxlerScreenBackground(showsTopography: true) }
         .tint(KraxlerDesign.accent)
         .cardBackNavigation(enabled: choosingStyles) {
+            guard !finishing else { return }
             error = nil
             choosingStyles = false
         }
+        .onDisappear { profileSave.cancel() }
     }
 
     private var navigation: some View {
@@ -85,11 +95,13 @@ private struct OnboardingScreen: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(choosingStyles ? "Step 2 of 2" : "Step 1 of 2")
             if choosingStyles {
-                CardBackButton().frame(maxWidth: .infinity, alignment: .leading)
+                CardBackButton()
+                    .disabled(finishing)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             Button("Skip") { finish(.skipped) }
                 .buttonStyle(KraxlerPillButtonStyle())
-                .disabled(saving)
+                .disabled(finishing)
                 .accessibilityIdentifier("onboarding-skip")
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
@@ -125,18 +137,20 @@ private struct OnboardingScreen: View {
 
     private var footer: some View {
         VStack(spacing: KraxlerDesign.controlSpacing) {
-            if let message = draft.nameTooLong && !choosingStyles ? "Use up to 80 characters." : error {
+            if choosingStyles && profileSave.failed {
+                Text("Couldn’t save profile. Try again.").foregroundStyle(KraxlerDesign.warning).font(.subheadline)
+            } else if let message = draft.nameTooLong && !choosingStyles ? "Use up to 80 characters." : error {
                 Text(message).foregroundStyle(KraxlerDesign.warning).font(.subheadline)
             }
             Button(action: advance) {
-                if saving || loadingPhoto {
+                if finishing {
                     ProgressView()
                 } else {
                     Text(choosingStyles ? "Get started" : "Continue")
                 }
             }
             .buttonStyle(KraxlerPrimaryButtonStyle(prominent: true))
-            .disabled(saving || loadingPhoto || draft.nameTooLong)
+            .disabled(finishing || loadingPhoto || draft.nameTooLong)
             .accessibilityIdentifier("onboarding-continue")
         }
         .padding(.horizontal, KraxlerDesign.pagePadding)
@@ -144,41 +158,43 @@ private struct OnboardingScreen: View {
     }
 
     private func advance() {
-        guard !saving, !loadingPhoto, !draft.nameTooLong else { return }
+        guard !finishing, !loadingPhoto, !draft.nameTooLong else { return }
         if choosingStyles {
             finish(.completed)
             return
         }
         editingName = false
         error = nil
-        let update = draft.update
-        let current = ProfileDraft(profile: store.value, account: account).update
-        guard update != current else {
-            choosingStyles = true
-            return
-        }
-        saving = true
-        Task {
-            defer { saving = false }
-            do {
-                let profile = try await apiClient.updateUserProfile(update)
-                guard session.account?.id == account.id else { return }
-                store.value = profile
-                draft = ProfileDraft(profile: profile, account: account)
-                choosingStyles = true
-            } catch {
-                self.error = "Couldn’t save profile. Try again."
-            }
+        choosingStyles = true
+        submitProfile()
+    }
+
+    private func submitProfile() {
+        profileSave.submit(draft.update) { [session, account, apiClient, store] update in
+            guard session.account?.id == account.id else { throw CancellationError() }
+            let profile = try await apiClient.updateUserProfile(update)
+            try Task.checkCancellation()
+            guard session.account?.id == account.id else { throw CancellationError() }
+            store.value = profile
         }
     }
 
     private func finish(_ outcome: ProfilePreferences.Outcome) {
-        guard !saving, session.account?.id == account.id else { return }
-        do {
-            try store.save(outcome == .skipped ? ClimbingPreferences() : preferences, onboarding: outcome)
-            session.finishOnboarding(for: account.id)
-        } catch {
-            self.error = "Couldn’t save preferences. Try again."
+        guard !finishing, session.account?.id == account.id else { return }
+        error = nil
+        finishing = true
+        if choosingStyles && profileSave.failed { submitProfile() }
+        Task {
+            defer { finishing = false }
+            let saved = await profileSave.waitForSave()
+            // Skip on the profile step can discard a failed edit. Step two keeps it.
+            guard (saved || !choosingStyles), session.account?.id == account.id else { return }
+            do {
+                try store.save(outcome == .skipped ? ClimbingPreferences() : preferences, onboarding: outcome)
+                session.finishOnboarding(for: account.id)
+            } catch {
+                self.error = "Couldn’t save preferences. Try again."
+            }
         }
     }
 }

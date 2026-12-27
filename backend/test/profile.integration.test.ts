@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { Types } from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server-core";
 import request from "supertest";
@@ -10,15 +11,17 @@ import { UserProfileModel } from "../src/modules/profile/profile.model.js";
 import { AccountActivity, reconcileDeletions, withPrivateWrite } from "../src/modules/deletion/account-deletion.js";
 import { PersonalRouteModel } from "../src/modules/personal-routes/personal-route.model.js";
 import { ApiError } from "../src/errors/api-error.js";
+import { createAvatarStorage } from "../src/modules/profile/avatar-storage.js";
 
 const uploadedPhoto = {
   url: "https://res.cloudinary.com/kraxler/image/upload/v1/kraxler/test/avatars/photo.jpg",
   publicId: "kraxler/test/avatars/photo",
 };
-const avatars = { upload: vi.fn(), remove: vi.fn() };
+const download = "https://api.cloudinary.com/v1_1/kraxler/image/download?signature=temporary";
+const avatars = { upload: vi.fn(), remove: vi.fn(), downloadUrl: vi.fn() };
 
 const identity = { available: vi.fn(), remove: vi.fn(), isAbsent: vi.fn() };
-const app = createApp({ verifyAuthToken: async (token, checkRevoked) => {
+const makeApp = () => createApp({ verifyAuthToken: async (token, checkRevoked) => {
   if (token === "recent-apple") {
     expect(checkRevoked).toBe(true);
     return { userId: "alice", authTime: Math.floor(Date.now() / 1000), provider: "apple.com" };
@@ -35,14 +38,18 @@ const app = createApp({ verifyAuthToken: async (token, checkRevoked) => {
   }
   throw new InvalidAuthTokenError();
 }, avatarStorage: avatars, identityDeletion: identity });
+let app: ReturnType<typeof makeApp>;
 let database: MongoMemoryServer;
 const profile = { displayName: "Tobias", avatarBase64: null, usesDefaultAvatar: false };
-const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString("base64");
+const jpeg = (await sharp({ create: { width: 256, height: 256, channels: 3, background: "blue" } })
+  .jpeg().toBuffer()).toString("base64");
 beforeEach(() => {
+  app = makeApp();
   identity.isAbsent.mockReset().mockResolvedValue(false);
   identity.available.mockReset().mockResolvedValue(true);
   identity.remove.mockReset().mockResolvedValue(undefined);
-  avatars.upload.mockReset().mockResolvedValue(uploadedPhoto);
+  avatars.upload.mockReset().mockResolvedValue({ publicId: uploadedPhoto.publicId });
+  avatars.downloadUrl.mockReset().mockReturnValue(download);
   avatars.remove.mockReset().mockResolvedValue(undefined);
 });
 
@@ -97,20 +104,54 @@ describe("user profiles", () => {
     expect(await UserProfileModel.countDocuments()).toBe(0);
   });
 
+  it("rejects damaged JPEGs and oversized bodies before upload or storing any changes", async () => {
+    const uploadStream = vi.fn();
+    const storage = createAvatarStorage({
+      cloudName: "test", apiKey: "123", apiSecret: "test-only", avatarFolder: "kraxler/test/avatars",
+    }, { uploadStream, remove: vi.fn() });
+    const isolated = createApp({ verifyAuthToken: async () => ({ userId: "alice" }), avatarStorage: storage });
+    const send = (avatarBase64: string) => request(isolated).put("/api/v1/me/profile")
+      .auth("alice", { type: "bearer" }).send({ ...profile, avatarBase64 });
+    const damaged = Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString("base64");
+    expect((await send(damaged)).status).toBe(400);
+    expect((await send("a".repeat(102_400))).status).toBe(413);
+    expect(uploadStream).not.toHaveBeenCalled();
+    expect(await UserProfileModel.countDocuments()).toBe(0);
+  });
+
   it("uploads custom photos to Cloudinary and stores only their references", async () => {
     const response = await request(app).put("/api/v1/me/profile").auth("alice", { type: "bearer" })
       .send({ ...profile, avatarBase64: jpeg });
     expect(response.status).toBe(200);
     expect(avatars.upload).toHaveBeenCalledWith(Buffer.from(jpeg, "base64"));
-    expect(response.body.data.avatarUrl).toBe(uploadedPhoto.url);
+    expect(response.body.data.avatarUrl).toBe(download);
     expect(response.body.data.avatarBase64).toBeNull();
     expect(response.body.data.avatarPublicId).toBeUndefined();
     const stored = await UserProfileModel.findOne({ userId: "alice" }).lean();
-    expect(stored?.avatarUrl).toBe(uploadedPhoto.url);
+    expect(stored?.avatarUrl).toBeNull();
     expect(stored?.avatarPublicId).toBe(uploadedPhoto.publicId);
     expect(stored?.avatarBase64).toBeNull();
     const bob = await request(app).get("/api/v1/me/profile").auth("bob", { type: "bearer" });
     expect(bob.body.data.avatarUrl).toBeNull();
+    expect(avatars.downloadUrl).toHaveBeenCalledExactlyOnceWith(uploadedPhoto.publicId);
+    avatars.downloadUrl.mockReturnValueOnce(download + "-fresh");
+    const read = await request(app).get("/api/v1/me/profile").auth("alice", { type: "bearer" });
+    expect(read.body.data.avatarUrl).toBe(download + "-fresh");
+    expect(read.headers["cache-control"]).toContain("no-store");
+    const edit = await request(app).put("/api/v1/me/profile").auth("alice", { type: "bearer" })
+      .send({ ...profile, displayName: "Alex" });
+    expect(edit.body.data.avatarUrl).toBe(download);
+    expect(avatars.upload).toHaveBeenCalledTimes(1);
+  });
+
+  it("throttles repeated photo submissions per account without blocking edits or removal", async () => {
+    const send = (uid: string, photo: string | null) => request(app).put("/api/v1/me/profile")
+      .auth(uid, { type: "bearer" }).send({ ...profile, avatarBase64: photo, usesDefaultAvatar: !photo });
+    for (let count = 0; count < 6; count++) expect((await send("alice", jpeg)).status).toBe(200);
+    expect((await send("alice", jpeg)).status).toBe(429);
+    expect(avatars.upload).toHaveBeenCalledTimes(6);
+    expect((await send("alice", null)).status).toBe(200);
+    expect((await send("bob", jpeg)).status).toBe(200);
   });
 
   it("keeps the existing Cloudinary photo when only the name changes", async () => {
@@ -128,7 +169,7 @@ describe("user profiles", () => {
     const response = await request(app).put("/api/v1/me/profile").auth("alice", { type: "bearer" })
       .send({ ...profile, avatarBase64: jpeg });
     expect(response.status).toBe(200);
-    expect(response.body.data.avatarUrl).toBe(uploadedPhoto.url);
+    expect(response.body.data.avatarUrl).toBe(download);
     expect(avatars.remove).toHaveBeenCalledExactlyOnceWith("kraxler/test/avatars/old");
   });
 
@@ -173,7 +214,7 @@ describe("user profiles", () => {
       .send({ ...profile, avatarBase64: jpeg });
     expect(migrated.status).toBe(200);
     expect(migrated.body.data.avatarBase64).toBeNull();
-    expect(migrated.body.data.avatarUrl).toBe(uploadedPhoto.url);
+    expect(migrated.body.data.avatarUrl).toBe(download);
   });
 
   it("rejects a concurrent replacement and cleans up its unused upload", async () => {
@@ -185,7 +226,7 @@ describe("user profiles", () => {
       const id = ++count;
       if (count === 2) release();
       await bothUploaded;
-      return { url: `${uploadedPhoto.url}?test=${id}`, publicId: `photo-${id}` };
+      return { publicId: `photo-${id}` };
     });
     const results = await Promise.all(["First", "Second"].map((displayName) => request(app)
       .put("/api/v1/me/profile").auth("alice", { type: "bearer" }).send({ ...profile, displayName, avatarBase64: jpeg })));
@@ -224,7 +265,7 @@ describe("onboarding and climbing preferences", () => {
     expect(edit.body.data.preferences).toEqual(preferences);
     const styles = [{ discipline: "bouldering", scale: "fontainebleau", minimum: "6A" }];
     expect((await save({ styles })).status).toBe(200);
-    expect((await read()).body.data).toEqual({ ...profile, avatarUrl: uploadedPhoto.url,
+    expect((await read()).body.data).toEqual({ ...profile, avatarUrl: download,
       preferences: { styles, onboarding: "completed" } });
     expect(avatars.upload).toHaveBeenCalledTimes(1);
     expect(avatars.remove).not.toHaveBeenCalled();

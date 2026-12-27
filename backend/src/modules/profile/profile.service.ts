@@ -3,18 +3,19 @@ import type { AvatarStorage, StoredAvatar } from "./avatar-storage.js";
 import { UserProfileModel, type UserProfile } from "./profile.model.js";
 import type { ProfilePreferences, ProfileUpdate } from "./profile.validation.js";
 
-type ProfileFields = Pick<UserProfile, "displayName" | "avatarBase64" | "avatarUrl" | "usesDefaultAvatar" | "preferences">;
+type ProfileFields = Pick<UserProfile, "displayName" | "avatarBase64" | "avatarUrl" | "avatarPublicId" | "usesDefaultAvatar" | "preferences">;
 
-const serializeProfile = (profile: ProfileFields | null) => ({
+const serializeProfile = (profile: ProfileFields | null, avatars: AvatarStorage) => ({
   displayName: profile?.displayName ?? null,
   avatarBase64: profile?.avatarBase64 ?? null,
-  avatarUrl: profile?.avatarUrl ?? null,
+  // Only public legacy records have a stored URL. Sign new links on each owner response.
+  avatarUrl: profile?.avatarUrl ?? (profile?.avatarPublicId ? avatars.downloadUrl(profile.avatarPublicId) : null),
   usesDefaultAvatar: profile?.usesDefaultAvatar ?? false,
   ...(profile?.preferences && { preferences: profile.preferences }),
 });
 
-export const getUserProfile = async (userId: string) =>
-  serializeProfile(await UserProfileModel.findOne({ userId }).lean().exec());
+export const getUserProfile = async (userId: string, avatars: AvatarStorage) =>
+  serializeProfile(await UserProfileModel.findOne({ userId }).lean().exec(), avatars);
 
 // Only touch preference fields. Profile edits and avatar cleanup have a separate lifecycle.
 export const updatePreferences = async (userId: string, update: ProfilePreferences) => {
@@ -58,7 +59,7 @@ export const updateUserProfile = async (
         displayName: update.displayName,
         usesDefaultAvatar: clearPhoto,
         avatarBase64: uploaded || clearPhoto ? null : current?.avatarBase64 ?? null,
-        avatarUrl: uploaded?.url ?? (clearPhoto ? null : current?.avatarUrl ?? null),
+        avatarUrl: uploaded || clearPhoto ? null : current?.avatarUrl ?? null,
         avatarPublicId: uploaded?.publicId ?? (clearPhoto ? null : current?.avatarPublicId ?? null),
         __v: (current?.__v ?? 0) + 1,
       } },
@@ -75,5 +76,5 @@ export const updateUserProfile = async (
   if (current?.avatarPublicId && current.avatarPublicId !== profile.avatarPublicId) {
     await removeUnused(current.avatarPublicId);
   }
-  return serializeProfile(profile);
+  return serializeProfile(profile, avatars);
 };

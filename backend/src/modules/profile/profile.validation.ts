@@ -2,14 +2,12 @@ import { z } from "zod";
 
 import { gradeRankFor, gradeSystems } from "../routes/grade.js";
 import { routeDisciplines } from "../routes/route.model.js";
+import { hasAvatarEnvelope, maxAvatarBytes } from "./avatar-image.js";
 
-const avatarSchema = z.string().max(65_536).refine((value) => {
+const avatarSchema = z.string().max(4 * Math.ceil(maxAvatarBytes / 3)).refine((value) => {
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value)) return false;
   const image = Buffer.from(value, "base64");
-  return image.length <= 49_152 && image.length >= 4
-    && image.toString("base64") === value
-    && image[0] === 0xff && image[1] === 0xd8 && image[2] === 0xff
-    && image.at(-2) === 0xff && image.at(-1) === 0xd9;
+  return hasAvatarEnvelope(image) && image.toString("base64") === value;
 }, "Use a JPEG avatar smaller than 48 KB.");
 
 export const profileSchema = z.object({

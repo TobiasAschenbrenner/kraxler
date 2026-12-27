@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { protectPrivateAccess } from "../deletion/account-deletion.js";
 
 import type { AuthTokenVerifier } from "../../auth/auth-token.js";
 import { createRequireAuthentication } from "../../middleware/require-authentication.js";
@@ -13,6 +14,7 @@ export const createPersonalRouteRouter = (
 ): Router => {
   const router = Router();
   router.use(createRequireAuthentication(verifyAuthToken));
+  router.use("/me/routes", protectPrivateAccess(verifyAuthToken));
   router.get("/me/routes", listPersonalRoutes);
   router.get("/me/routes/:routeId", getPersonalRouteState);
   router.put("/me/routes/:routeId", putPersonalRouteState);

@@ -2,6 +2,27 @@ import XCTest
 
 @MainActor
 final class ProfileCardTests: XCTestCase {
+    func testProfilePhotoSurvivesOfflineRelaunch() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["KRAXLER_TEST_AVATAR"] = UUID().uuidString
+        for offline in [false, true] {
+            app.launchArguments = ["-ui-test-authenticated", offline ? "-ui-test-offline" : "-ui-test-profile-photo"]
+            app.launch()
+            let profile = app.buttons["map-profile-button"]
+            XCTAssertTrue(profile.waitForExistence(timeout: 10))
+            if offline {
+                let indicator = app.descendants(matching: .any)["map-offline-indicator"].firstMatch
+                XCTAssertTrue(indicator.waitForExistence(timeout: 5))
+            }
+            profile.tap()
+            let portrait = app.descendants(matching: .any)["profile-portrait"].firstMatch
+            XCTAssertTrue(portrait.wait(for: \.label, toEqual: "Profile photo", timeout: 5))
+            capturePortrait(offline ? "Offline after relaunch" : "Online before relaunch")
+            app.terminate()
+        }
+    }
+
     func testProfileSettingsDuringSlowExpansion() {
         continueAfterFailure = false
         for appearance in ["light", "dark"] {

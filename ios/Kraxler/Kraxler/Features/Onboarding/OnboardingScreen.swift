@@ -7,7 +7,6 @@ struct OnboardingFlow<Home: View>: View {
     @ViewBuilder let home: (ProfileStore) -> Home
     @Environment(AuthSession.self) private var session
     @State private var store: ProfileStore
-    @State private var avatar = SessionAvatar()
 
     init(account: AuthenticatedAccount, apiClient: APIClient, @ViewBuilder home: @escaping (ProfileStore) -> Home) {
         self.account = account
@@ -17,14 +16,15 @@ struct OnboardingFlow<Home: View>: View {
     }
 
     var body: some View {
-        if session.needsOnboarding {
-            OnboardingScreen(account: account, apiClient: apiClient, store: store)
-        } else {
-            home(store)
-                .environment(avatar)
-                .task(id: store.value?.avatarURL) {
-                    await avatar.load(store.value?.avatarURL)
-                }
+        Group {
+            if session.needsOnboarding {
+                OnboardingScreen(account: account, apiClient: apiClient, store: store)
+            } else {
+                home(store)
+            }
+        }
+        .task(id: store.value) {
+            await session.avatar.load(profile: store.value, account: account)
         }
     }
 }
@@ -175,6 +175,7 @@ private struct OnboardingScreen: View {
             let profile = try await apiClient.updateUserProfile(update)
             try Task.checkCancellation()
             guard session.account?.id == account.id else { throw CancellationError() }
+            session.avatar.didSave(profile, upload: update.avatarData, accountID: account.id)
             store.value = profile
         }
     }

@@ -1,14 +1,13 @@
 import SwiftUI
 
 struct ProfilePortrait<Control: View>: View {
-    let data: Data?
-    let photoURL: URL?
+    let image: Image?
     @ViewBuilder let control: Control
 
     var body: some View {
-        ProfileAvatar(data: data, photoURL: photoURL, size: 84)
+        ProfileAvatar(image: image, size: 84)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(data == nil && photoURL == nil ? "Default profile photo" : "Profile photo")
+            .accessibilityLabel(image == nil ? "Default profile photo" : "Profile photo")
             .accessibilityIdentifier("profile-portrait")
             .padding(.horizontal, 12)
             .padding(.bottom, 8)

@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ProfileIdentityHeader: View {
+    @Environment(AuthSession.self) private var session
     let profile: UserProfile?
     let account: AuthenticatedAccount?
     let loadFailed: Bool
@@ -28,16 +29,11 @@ struct ProfileIdentityHeader: View {
     }
 
     private var portrait: some View {
-        ProfilePortrait(data: profile?.avatarData, photoURL: photoURL) {
+        ProfilePortrait(image: session.avatar.image) {
             Button(action: edit) { PortraitIcon(symbol: "pencil") }
                 .accessibilityLabel("Edit profile")
                 .accessibilityIdentifier("profile-edit")
                 .disabled(profile == nil)
         }
-    }
-
-    private var photoURL: URL? {
-        guard let profile else { return account?.photoURL }
-        return profile.photoURL(providerURL: account?.photoURL)
     }
 }

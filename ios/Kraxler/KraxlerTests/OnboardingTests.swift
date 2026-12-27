@@ -62,7 +62,8 @@ extension KraxlerTests {
         let user = AuthenticatedAccount(id: "a", email: "private@example.test", displayName: " Alex ",
                                         photoURL: url, provider: .google)
         var draft = ProfileDraft(account: user)
-        #expect(draft.avatarURL == url)
+        #expect(draft.hasSavedPhoto)
+        #expect(draft.update.avatarData == nil)
         #expect(draft.update.displayName == "Alex")
         #expect(draft.update.avatarURL == nil)
         draft.displayName = "   "

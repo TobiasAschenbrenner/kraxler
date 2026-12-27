@@ -122,13 +122,16 @@ struct EditProfileScreen: View {
     }
 
     private func save() async {
-        guard !isSaving, !isLoadingPhoto else { return }
+        guard !isSaving, !isLoadingPhoto, let account else { return }
         editingName = false
         isSaving = true
         errorMessage = nil
         defer { isSaving = false }
         do {
-            let profile = try await apiClient.updateUserProfile(draft.update)
+            let update = draft.update
+            let profile = try await apiClient.updateUserProfile(update)
+            guard session.account?.id == account.id else { return }
+            session.avatar.didSave(profile, upload: update.avatarData, accountID: account.id)
             onSave(profile)
             dismiss()
         } catch {

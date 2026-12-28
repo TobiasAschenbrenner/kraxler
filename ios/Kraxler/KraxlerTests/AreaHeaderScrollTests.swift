@@ -2,42 +2,31 @@ import SwiftUI
 import Testing
 @testable import Kraxler
 
-@MainActor
 struct AreaHeaderScrollTests {
-    private func position(_ distance: CGFloat, height: CGFloat = 1100) -> AreaHeaderScroll.Position {
-        .init(ScrollGeometry(
-            contentOffset: CGPoint(x: 0, y: distance - 180),
+    private func position(_ distance: CGFloat, inset: CGFloat, height: CGFloat = 1100) -> CardTitlePosition {
+        let geometry = ScrollGeometry(
+            contentOffset: CGPoint(x: 0, y: distance - inset),
             contentSize: CGSize(width: 430, height: height),
-            contentInsets: EdgeInsets(top: 180, leading: 0, bottom: 0, trailing: 0),
+            contentInsets: EdgeInsets(top: inset, leading: 0, bottom: 0, trailing: 0),
             containerSize: CGSize(width: 430, height: 800)
-        ))
+        )
+        return CardTitlePosition(geometry: geometry, centersTitle: true)
     }
 
-    @Test func dragThroughHandoffAndReverseWithoutFlicker() {
-        let header = AreaHeaderScroll()
-        header.update(position(18), reduceMotion: false)
-        #expect(header.distance == 18)
-        #expect(!header.compact)
-        header.update(position(36), reduceMotion: false)
-        #expect(header.compact)
-        header.update(position(33), reduceMotion: false)
-        #expect(header.compact)
-        header.update(position(28), reduceMotion: false)
-        #expect(!header.compact)
-        #expect(position(195) == position(370))
+    @Test(arguments: [CGFloat]([-15, 0, 6.5, 10, 35, 185]))
+    func scrollingSummaryMatchesInsetSettingsTitle(distance: CGFloat) {
+        let area = position(distance, inset: 0)
+        let settings = position(distance, inset: 80)
+        #expect(area == settings)
+        #expect(area.compact == (distance >= CardTitlePosition.handoff))
+        let expectedLift: CGFloat = min(CardTitlePosition.handoff, max(0, distance))
+        #expect(area.lift == expectedLift)
     }
 
-    @Test func bounceShortListsAndHalfCardsShowTheExpandedTitle() {
-        let header = AreaHeaderScroll()
-        header.update(position(-15), reduceMotion: true)
-        #expect(header.distance == 0)
-        header.update(position(90, height: 650), reduceMotion: true)
-        #expect(!header.compact)
-        #expect(header.distance == 0)
-        header.update(position(90), reduceMotion: true)
-        #expect(header.compact)
-        header.reset()
-        #expect(!header.compact)
-        #expect(header.distance == 0)
+    @Test func shortScrollableListUsesSameHandoffInBothDirections() {
+        let positions = [0.0, 9.0, 10.0, 12.0, 9.0, 0.0].map {
+            position($0, inset: 0, height: 812).compact
+        }
+        #expect(positions == [false, false, true, true, false, false])
     }
 }

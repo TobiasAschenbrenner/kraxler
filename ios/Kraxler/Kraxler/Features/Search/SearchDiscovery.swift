@@ -14,22 +14,9 @@ nonisolated struct SearchArea: Identifiable {
         let km = (metres / 1_000).formatted(.number.precision(.fractionLength(0...(metres < 10_000 ? 1 : 0))))
         return "\(km) km"
     }
-
-    // Illustrative, not a claim about the local geology. Avoid the specialty
-    // formations until we have explicit information for a particular crag.
-    static func illustration(id: String, discipline: ClimbingRoute.Discipline?) -> String {
-        let options: [Int] = switch discipline {
-        case .bouldering: Array(1...8)
-        case .sport: Array(9...16)
-        case .trad: Array(17...24)
-        case nil: [27, 31, 32, 33, 34, 35, 36, 37]
-        }
-        let seed = id.utf8.reduce(UInt32(2166136261)) { ($0 ^ UInt32($1)) &* 16777619 }
-        return "SearchRock\(options[Int(seed) % options.count])"
-    }
 }
 
-nonisolated struct SearchRoute: Identifiable {
+nonisolated struct SearchRoute: Identifiable, Hashable {
     let id: String
     let name: String
     let grade: String
@@ -117,7 +104,7 @@ nonisolated struct SearchDiscovery {
             let group = groups[area.id]
             let discipline = ClimbingRoute.Discipline.dominant(in: (group ?? []).lazy.map(\.route.discipline))
             return SearchArea(area: area, metres: metres, routeCount: group?.count,
-                              rock: SearchArea.illustration(id: area.id, discipline: discipline))
+                              rock: ClimbingArea.illustration(id: area.id, discipline: discipline))
         }
         byID = Dictionary(allAreas.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         areas = allAreas.filter { source == .offline || $0.area.type == .climbingArea }

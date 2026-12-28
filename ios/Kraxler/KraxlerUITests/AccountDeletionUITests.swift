@@ -4,19 +4,21 @@ import XCTest
 final class AccountDeletionUITests: XCTestCase {
     private func openConfirmation(_ app: XCUIApplication, captureProfile: Bool = false) {
         openExpandedProfile(in: app)
-        app.buttons["profile-edit"].tap()
+        app.buttons["profile-account"].tap()
         let button = app.buttons["profile-delete-account"]
         XCTAssertTrue(button.waitForExistence(timeout: 5))
         if !button.isHittable { app.collectionViews.firstMatch.swipeUp() }
-        if captureProfile { snapshot("Edit profile account", app) }
+        if captureProfile { snapshot("Account", app) }
         button.tap()
         XCTAssertTrue(app.buttons["delete-confirm"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.staticTexts["Delete account?"].exists)
         XCTAssertTrue(app.staticTexts["This permanently deletes your profile, photo, saved routes and ticks."].exists)
         XCTAssertFalse(app.secureTextFields["delete-password"].exists)
         XCTAssertFalse(app.staticTexts["Shared on this iPhone"].exists)
-        let save = app.buttons["profile-save"]
-        XCTAssertFalse(save.exists && save.isHittable)
+        for id in ["profile-edit", "account-close", "Back"] {
+            let action = app.buttons[id]
+            XCTAssertFalse(action.exists && action.isHittable, id)
+        }
         XCTAssertTrue(app.buttons["delete-confirm"].isEnabled)
     }
 
@@ -38,7 +40,7 @@ final class AccountDeletionUITests: XCTestCase {
         choice.tap()
         XCTAssertTrue(choice.isSelected)
         app.buttons["delete-cancel"].tap()
-        XCTAssertTrue(app.buttons["profile-save"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["profile-edit"].waitForExistence(timeout: 4))
         app.buttons["profile-delete-account"].tap()
         XCTAssertFalse(choice.isSelected)
         app.buttons["delete-confirm"].tap()
@@ -99,7 +101,7 @@ final class AccountDeletionUITests: XCTestCase {
         XCTAssertFalse(choice.isSelected)
         outside.tap()
         XCTAssertTrue(confirm.waitForNonExistence(timeout: 4))
-        XCTAssertTrue(app.buttons["profile-save"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["profile-edit"].waitForExistence(timeout: 4))
     }
 
     func testOneOfflineArea() {
@@ -108,7 +110,7 @@ final class AccountDeletionUITests: XCTestCase {
         openConfirmation(app)
         XCTAssertEqual(app.buttons["delete-downloads"].label, "Also remove 1 offline area")
         app.buttons["delete-cancel"].tap()
-        XCTAssertTrue(app.buttons["profile-save"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["profile-edit"].waitForExistence(timeout: 4))
     }
 
     func testSocialProvidersUseTheirOwnConfirmationWithoutPassword() {

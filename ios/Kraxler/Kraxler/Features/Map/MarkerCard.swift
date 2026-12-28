@@ -59,7 +59,7 @@ struct MarkerCard: View {
                 identifier: areas.isEmpty ? "route-group" : "area-group", closeCard: closeCard
             )
         }
-        .containerBackground(.clear, for: .navigation)
+        .cardPageBackground()
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: MapRoute.self) { detail($0, showsBack: true) }
     }

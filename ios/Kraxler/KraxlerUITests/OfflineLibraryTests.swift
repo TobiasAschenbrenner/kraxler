@@ -25,6 +25,12 @@ final class OfflineLibraryTests: XCTestCase {
         tick.tap()
         let done = app.buttons["stamp-done"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
+        let ticket = app.descendants(matching: .any)["summit-stamp"].firstMatch
+        XCTAssertTrue(ticket.label.contains("Fight Gravity"))
+        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screenshot.name = "Offline sport Postmark"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
         done.tap()
         XCTAssertFalse(app.images["route-pending-sync"].exists)
         XCTAssertEqual(tick.value as? String, "Selected")

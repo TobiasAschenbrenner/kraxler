@@ -1,21 +1,28 @@
 import SwiftUI
 
 struct AreaRouteList<Destination: View>: View {
+    let summary: AreaSummaryHeader
     let routes: [ClimbingRoute]
     let personalRoutesStore: PersonalRoutesStore?
-    @Binding var filters: RouteFilters
-    let headerScroll: AreaHeaderScroll
-    @Environment(\.isMapCardExpanded) private var expanded
     @ViewBuilder let destination: (ClimbingRoute) -> Destination
-
     @Environment(\.cardSections) private var sections
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private let overviewID = "area-overview"
 
     var body: some View {
-        if routes.isEmpty {
-            emptyState.padding(.bottom, AreaActionPill.bottomClearance)
-        } else {
-            List {
+        // A blank overview would still reserve a full list row below the pinned title.
+        let hasOverview = !summary.hasBackButton || !summary.filters.isEmpty
+        List {
+            if hasOverview {
+                Section {
+                    summary
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                        .id(overviewID)
+                }
+            }
+            Section {
                 ForEach(routes) { route in
                     NavigationLink {
                         destination(route)
@@ -26,30 +33,12 @@ struct AreaRouteList<Destination: View>: View {
                 }
                 .listRowBackground(sections.group)
             }
-            .cardScrolling(firstRow: routes.first?.id)
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .contentMargins(.top, 0, for: .scrollContent)
-            .contentMargins(.bottom, AreaActionPill.bottomClearance, for: .scrollContent)
-            .onScrollGeometryChange(for: AreaHeaderScroll.Position.self) { geometry in
-                AreaHeaderScroll.Position(geometry)
-            } action: { _, position in
-                if expanded { headerScroll.update(position, reduceMotion: reduceMotion) }
-            }
         }
-    }
-
-    @ViewBuilder
-    private var emptyState: some View {
-        if filters.isEmpty {
-            ContentUnavailableView("No routes yet", systemImage: "figure.climbing")
-        } else {
-            ContentUnavailableView {
-                Label("No matching routes", systemImage: "line.3.horizontal.decrease.circle")
-            } actions: {
-                Button("Clear filters") { filters = RouteFilters() }
-                    .buttonStyle(KraxlerPillButtonStyle())
-            }
-        }
+        .cardScrolling(firstRow: hasOverview ? overviewID : routes.first?.id)
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(0)
+        .scrollContentBackground(.hidden)
+        .contentMargins(.top, hasOverview ? 0 : KraxlerDesign.controlSpacing, for: .scrollContent)
+        .contentMargins(.bottom, AreaActionPill.bottomClearance, for: .scrollContent)
     }
 }

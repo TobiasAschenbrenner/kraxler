@@ -155,11 +155,50 @@ struct SearchDiscoveryTests {
         #expect(suggestions.allSatisfy { $0.grade == "V3" })
         let other = ProfilePreferences.Style(discipline: .sport, scale: .french, minimum: nil, maximum: nil)
         #expect(await catalog.suggestedRoutes(for: .init(styles: [other]), excluding: []).isEmpty)
-        #expect(catalog.areas.first?.rock == SearchArea.illustration(id: a.id, discipline: .bouldering))
+        #expect(catalog.areas.first?.rock == ClimbingArea.illustration(id: a.id, discipline: .bouldering))
     }
 }
 
 extension KraxlerTests {
+    @Test
+    func postmarkMatchesAreaArtEvenOnAMinorityRouteAndAfterFiltering() async throws {
+        let crag = Self.offlineArea
+        let routes = [ClimbingRoute.Discipline.sport, .bouldering, .bouldering].enumerated().map { index, style in
+            ClimbingRoute(id: "\(index)", areaId: "sector", name: "Test", location: crag.location,
+                          discipline: style, grade: .init(system: .french, value: "6a", rank: 7),
+                          styles: [], lengthMeters: nil, pitches: nil, description: nil)
+        }
+        let entries = routes.map { MapRoute(climbingAreaId: crag.id, route: $0) }
+        let calls = ThreadSafeCounter()
+        let client = makeClient { request in
+            _ = calls.incrementAndGet()
+            let data: Data
+            switch request.url?.path {
+            case "/api/v1/areas": data = try JSONEncoder().encode([crag])
+            case "/api/v1/map-routes": data = try JSONEncoder().encode(entries)
+            case "/api/v1/areas/area-1/routes":
+                data = try JSONEncoder().encode(request.url?.query == nil ? routes : [routes[0]])
+            default:
+                Issue.record("A ticket should not fetch artwork or route details")
+                data = Data("[]".utf8)
+            }
+            return Self.response(for: request, body: "{\"data\":\(String(decoding: data, as: UTF8.self))}")
+        }
+        let repository = ClimbingRepository(apiClient: client)
+        let standalone = repository.illustration(for: routes[0], parentID: crag.id)
+        #expect(standalone == ClimbingArea.illustration(id: crag.id, discipline: .sport))
+        #expect(calls.value == 0)
+        let catalog = try await repository.discovery(near: nil)
+        let rock = try #require(catalog.areas.first?.rock)
+        #expect(rock == ClimbingArea.illustration(id: crag.id, discipline: .bouldering))
+        #expect(repository.illustration(for: routes[0], parentID: crag.id) == rock)
+        let direct = ClimbingRepository(apiClient: client)
+        _ = try await direct.routes(for: crag.id)
+        _ = try await direct.routes(for: crag.id, filters: RouteFilters(discipline: .sport))
+        #expect(direct.illustration(for: routes[0], parentID: crag.id) == rock)
+        #expect(calls.value == 4)
+    }
+
     @Test
     func expandsPastSportCragsOnlyWhenNeededAndReusesExpandedSummaries() async throws {
         let areas = (1...13).map { number in

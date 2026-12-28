@@ -52,14 +52,31 @@ struct RouteDetailScreen: View {
         Group {
             if let header {
                 content
-                    .scrollingCardHeader { namedHeader(header) }
-                    .fadeBehindCardActions(visible: mapArea != nil)
+                    .scrollingCardHeader(showsMaterial: titleUnderHeader) {
+                        namedHeader(header)
+                            // Fade each line through the lower edge of the bar.
+                            // The area name and logo need an opaque backing until
+                            // the last line hands off to the compact title.
+                            .background {
+                                if expanded && !titleUnderHeader {
+                                    VStack(spacing: 0) {
+                                        KraxlerDesign.cardBackground
+                                        LinearGradient(colors: [KraxlerDesign.cardBackground, .clear],
+                                                       startPoint: .top, endPoint: .bottom)
+                                            .frame(height: KraxlerDesign.sectionSpacing)
+                                    }
+                                    .allowsHitTesting(false)
+                                }
+                            }
+                    }
+                    .scrollEdgeEffectHidden(for: .bottom)
+                    .cardPageBackground()
                     .preference(key: CardActionPreference.self,
                                 value: mapArea.map { .route($0, leaving: $leaving) })
                     .onAppear { leaving = false }
-                    .cardBackNavigation(enabled: header.showsBack) {
+                    .cardBackNavigation(enabled: header.showsBack, leaving: $leaving) {
                         leaving = true
-                        if let onBack = header.onBack { onBack() } else { dismiss() }
+                        dismiss()
                     }
             } else {
                 content
@@ -91,8 +108,9 @@ struct RouteDetailScreen: View {
     private func namedHeader(_ header: RouteCardHeader) -> RouteCardHeader {
         var result = header
         result.areaName = area?.name ?? areaName
-        if expanded, titleUnderHeader, case .loaded(let route, _) = routeState {
+        if case .loaded(let route, _) = routeState {
             result.routeName = route.name
+            result.compact = expanded && titleUnderHeader
         }
         return result
     }
@@ -104,6 +122,7 @@ struct RouteDetailScreen: View {
             RouteDetailPlaceholder()
 
         case .loaded(let route, _):
+            let parentID = area?.id ?? climbingAreaID
             let images = missingDownload ? [:] : climbingRepository.localTopoURLs(for: route)
             RouteDetailContent(
                 route: route, localTopoURLs: images, isInCard: header != nil,
@@ -112,7 +131,8 @@ struct RouteDetailScreen: View {
                 if let personalRoutesStore {
                     RouteLogControls(
                         route: route, store: personalRoutesStore, areaName: area?.name ?? areaName,
-                        climbingAreaID: area?.id ?? climbingAreaID, localTopo: route.topos?.first.flatMap { images[$0.id] }
+                        climbingAreaID: parentID,
+                        illustration: climbingRepository.illustration(for: route, parentID: parentID)
                     )
                     .id(route.id)
                 }

@@ -36,8 +36,9 @@ final class AreaDetailPanelTests: XCTestCase {
             XCTAssertTrue(app.buttons["route-link-marie-rose"].label.contains("Saved"))
             XCTAssertTrue(app.buttons["route-link-marie-rose"].label.contains("Ticked"))
             XCTAssertFalse(app.buttons["route-link-scampi-fritti"].label.contains("Ticked"))
-            XCTAssertEqual(app.staticTexts["area-routes-heading"].frame.minX,
-                app.staticTexts["area-detail-name"].frame.minX + 20, accuracy: 1)
+            XCTAssertFalse(app.staticTexts["area-routes-heading"].exists)
+            XCTAssertGreaterThanOrEqual(app.buttons["route-link-marie-rose"].frame.minY,
+                                        app.staticTexts["Mostly bouldering"].frame.maxY + 16)
             let filterPosition = filter.frame
             let downloadPosition = download.frame
             capture("\(appearance)-approved-area-card")
@@ -74,14 +75,13 @@ final class AreaDetailPanelTests: XCTestCase {
     }
 
     @MainActor
-    func testCompactAreaKeepsSummaryAndRestoresRoutesHeadingAtTop() {
+    func testCompactAreaKeepsSummaryAndRestoresSpacingAtTop() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-long-area"])
         _ = openCuvierFromSearch(in: app)
         let handle = app.buttons["area-detail-grabber"]
         let originalTop = handle.frame.minY
-        let heading = app.staticTexts["area-routes-heading"]
-        XCTAssertTrue(heading.exists)
+        XCTAssertFalse(app.staticTexts["area-routes-heading"].exists)
         let list = app.collectionViews.firstMatch
         list.swipeUp()
         waitForStablePosition(of: handle)
@@ -96,10 +96,10 @@ final class AreaDetailPanelTests: XCTestCase {
         let discipline = app.staticTexts["Mostly bouldering"]
         XCTAssertTrue(count.isHittable && grades.isHittable && discipline.isHittable)
         let first = app.buttons["route-link-marie-rose"]
-        XCTAssertGreaterThan(first.frame.minY, heading.frame.maxY)
+        let firstY = first.frame.minY
+        XCTAssertGreaterThanOrEqual(firstY, count.frame.maxY + 16)
         list.swipeUp()
         XCTAssertEqual(handle.frame.minY, fullTop, accuracy: 2)
-        XCTAssertTrue(heading.waitForNonExistence(timeout: 4))
         capture("Compact area name above scrolled routes")
         // Noninteractive labels behind the material are not tap targets on all iOS versions.
         for item in [count, grades, discipline] {
@@ -111,7 +111,7 @@ final class AreaDetailPanelTests: XCTestCase {
         }
         XCTAssertEqual(title.label, "Cuvier")
         XCTAssertLessThan(title.frame.height, originalTitle.height)
-        XCTAssertEqual(title.frame.minX, originalTitle.minX, accuracy: 1)
+        XCTAssertEqual(title.frame.midX, app.frame.midX, accuracy: 1)
         XCTAssertEqual(close.frame, originalClose)
         XCTAssertFalse(first.exists && first.isHittable)
         let last = app.buttons["route-link-long-18"]
@@ -123,10 +123,10 @@ final class AreaDetailPanelTests: XCTestCase {
         XCTAssertTrue(last.isHittable)
         XCTAssertLessThan(last.frame.maxY, filter.frame.minY)
         for _ in 0..<7 {
-            if heading.exists && first.isHittable { break }
+            if first.exists && abs(first.frame.minY - firstY) < 1 { break }
             list.swipeDown()
         }
-        XCTAssertTrue(heading.waitForExistence(timeout: 4))
+        XCTAssertEqual(first.frame.minY, firstY, accuracy: 1)
         XCTAssertTrue(count.isHittable && grades.isHittable && discipline.isHittable)
         XCTAssertEqual(title.frame, originalTitle)
         XCTAssertTrue(first.isHittable)
@@ -148,27 +148,33 @@ final class AreaDetailPanelTests: XCTestCase {
         let originalClose = close.frame
         let name = app.staticTexts["area-detail-name"]
         let originalTitle = name.frame
-        let heading = app.staticTexts["area-routes-heading"]
-        XCTAssertTrue(heading.waitForExistence(timeout: 4))
+        let count = app.staticTexts["22 routes"]
+        let originalCount = count.frame
+        XCTAssertGreaterThan(originalCount.minY, originalClose.maxY)
         let list = app.collectionViews.firstMatch
         func dragUp(_ distance: CGFloat) {
-            let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.6))
+            // Start on the summary itself to catch a separately pinned header.
+            let start = count.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
                         withVelocity: XCUIGestureVelocity(rawValue: 80), thenHoldForDuration: 0.5)
         }
-        dragUp(28)
+        let first = app.buttons["route-link-marie-rose"]
+        let originalGap = first.frame.minY - originalCount.maxY
+        dragUp(17)
         capture("Area title lifting before the handoff")
-        XCTAssertTrue(heading.exists)
+        XCTAssertEqual(first.frame.minY - count.frame.maxY, originalGap, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(count.frame.minY, originalClose.maxY)
+        XCTAssertEqual(count.frame.minY - name.frame.minY, originalCount.minY - originalTitle.minY, accuracy: 1)
         XCTAssertLessThan(name.frame.minY, originalTitle.minY)
         XCTAssertEqual(name.frame.height, originalTitle.height, accuracy: 1)
         XCTAssertEqual(close.frame, originalClose)
         dragUp(42)
         capture("Area title just after the handoff")
-        XCTAssertTrue(heading.waitForNonExistence(timeout: 3))
+        XCTAssertLessThanOrEqual(count.frame.maxY, originalClose.maxY + 1)
         XCTAssertLessThan(name.frame.height, originalTitle.height)
         XCTAssertEqual(close.frame, originalClose)
         list.swipeDown()
-        XCTAssertTrue(heading.waitForExistence(timeout: 4))
+        XCTAssertGreaterThan(count.frame.minY, originalClose.maxY)
         XCTAssertEqual(name.frame, originalTitle)
     }
 
@@ -188,24 +194,47 @@ final class AreaDetailPanelTests: XCTestCase {
         XCTAssertTrue(count.waitForExistence(timeout: 6))
         let grabber = app.buttons["area-detail-grabber"]
         waitForStablePosition(of: grabber)
+        let title = app.staticTexts["area-detail-name"]
+        let halfHeight = title.frame.height
+        let first = app.buttons["route-link-marie-rose"]
+        let gap = first.frame.minY - count.frame.maxY
+        XCTAssertGreaterThanOrEqual(gap, 16)
         grabber.swipeUp()
         waitForStablePosition(of: grabber)
         let list = app.collectionViews.firstMatch
-        let title = app.staticTexts["area-detail-name"]
         let expandedHeight = title.frame.height
         XCTAssertEqual(title.label, "Richard-Wagner-Fels")
-        let heading = app.staticTexts["area-routes-heading"]
+        XCTAssertEqual(halfHeight, expandedHeight, accuracy: 1)
+        XCTAssertEqual(first.frame.minY - count.frame.maxY, gap, accuracy: 1)
         let end = app.buttons["route-link-long-6"]
+        if expandedHeight > 48 {
+            // A wrapped line must scroll away with the list, instead of
+            // turning into a blank band when the compact bar takes over.
+            let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.7))
+            let firstY = first.frame.minY
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -29)),
+                        withVelocity: XCUIGestureVelocity(rawValue: 80), thenHoldForDuration: 0.4)
+            XCTAssertLessThan(first.frame.minY, firstY - 10)
+            XCTAssertEqual(title.frame.height, expandedHeight, accuracy: 1)
+            capture("Wrapped title while its extra line scrolls away")
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -34)),
+                        withVelocity: XCUIGestureVelocity(rawValue: 80), thenHoldForDuration: 0.4)
+            XCTAssertLessThan(title.frame.height, expandedHeight)
+            let close = app.buttons["area-detail-close"]
+            XCTAssertLessThanOrEqual(first.frame.minY - close.frame.maxY, 48)
+            capture("First route beneath the newly centered title")
+            list.swipeDown()
+            XCTAssertEqual(first.frame.minY, firstY, accuracy: 1)
+        }
         for pass in 1...2 {
             let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.7))
             // Stop at the reported position, then cross the full two-line header on the next pass.
             let distance: CGFloat = pass == 1 ? 78 : 130
             start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
                         withVelocity: .slow, thenHoldForDuration: 0.3)
-            if pass == 2 { XCTAssertFalse(heading.exists) }
+            if pass == 2 { XCTAssertLessThan(title.frame.height, expandedHeight) }
             capture("Wrapped title after a short drag \(pass)")
             list.swipeUp()
-            XCTAssertTrue(heading.waitForNonExistence(timeout: 3))
             XCTAssertLessThan(title.frame.height, expandedHeight)
             XCTAssertTrue(count.exists)
             XCTAssertGreaterThanOrEqual(count.frame.minY, title.frame.maxY - 1)
@@ -213,7 +242,7 @@ final class AreaDetailPanelTests: XCTestCase {
             XCTAssertTrue(end.isHittable)
             capture("Wrapped title at bottom \(pass)")
             list.swipeDown()
-            XCTAssertTrue(heading.waitForExistence(timeout: 3))
+            XCTAssertTrue(first.isHittable)
             XCTAssertEqual(title.frame.height, expandedHeight, accuracy: 1)
             XCTAssertEqual(grabber.value as? String, "Expanded")
         }
@@ -224,7 +253,7 @@ final class AreaDetailPanelTests: XCTestCase {
     @MainActor
     func testRouteScrollHandsOffTheRouteNameAndRestoresTheArea() {
         continueAfterFailure = false
-        let app = launchApp(appearance: "dark", extra: ["-ui-test-long-route"])
+        let app = launchApp(appearance: "light", extra: ["-ui-test-long-route"])
         _ = openCuvierFromSearch(in: app)
         app.buttons["area-detail-grabber"].tap()
         app.buttons["route-link-marie-rose"].tap()
@@ -238,10 +267,27 @@ final class AreaDetailPanelTests: XCTestCase {
         let pinned = app.staticTexts["route-header-name"]
         XCTAssertEqual(area.label, "Cuvier")
         XCTAssertFalse(pinned.exists)
+        // Pause where an opaque header used to slice off the top of the name.
+        let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.65))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -33)),
+                    withVelocity: XCUIGestureVelocity(rawValue: 75), thenHoldForDuration: 0.4)
+        XCTAssertTrue(route.isHittable)
+        XCTAssertFalse(pinned.exists)
+        capture("Route name approaching the buttons")
+
+        // Stop with the large title directly under the glass, where both
+        // copies used to be legible at once.
+        let drag = CGVector(dx: 0, dy: -route.frame.height - 30)
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(drag),
+                    withVelocity: XCUIGestureVelocity(rawValue: 95), thenHoldForDuration: 0.4)
+        XCTAssertTrue(pinned.waitForExistence(timeout: 3))
+        XCTAssertFalse(route.exists)
+        capture("Route name handoff just inside glass")
         scroll.swipeUp()
         XCTAssertFalse(route.isHittable)
         XCTAssertTrue(pinned.waitForExistence(timeout: 3))
         XCTAssertEqual(pinned.label, "La Marie-Rose")
+        XCTAssertEqual(pinned.frame.height, areaFrame.height, accuracy: 1)
         XCTAssertEqual(area.label, "Cuvier")
         XCTAssertGreaterThanOrEqual(area.frame.minY, pinned.frame.maxY - 1)
         XCTAssertLessThan(area.frame.height, pinned.frame.height)
@@ -419,7 +465,23 @@ final class AreaDetailPanelTests: XCTestCase {
         let close = app.buttons["area-route-close"]
         waitForStablePosition(of: close)
         let bounds = close.frame
-        app.scrollViews["route-detail-screen"].firstMatch.swipeUp()
+        let scroll = app.scrollViews["route-detail-screen"].firstMatch
+        let title = app.staticTexts["route-detail-name"]
+        let area = app.staticTexts["route-area-name"]
+        let areaFrame = area.frame
+        let height = title.frame.height
+        XCTAssertGreaterThan(height, bounds.height)
+        let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+        let drag = CGVector(dx: 0, dy: -height / 2 - 22)
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(drag),
+                    withVelocity: XCUIGestureVelocity(rawValue: 80), thenHoldForDuration: 0.4)
+        XCTAssertLessThan(title.frame.minY, areaFrame.maxY)
+        XCTAssertGreaterThan(title.frame.maxY, bounds.maxY)
+        XCTAssertEqual(area.frame, areaFrame)
+        XCTAssertFalse(app.staticTexts["route-header-name"].exists)
+        capture("Wrapped route passing below the area label")
+
+        scroll.swipeUp()
         let names = app.staticTexts.matching(identifier: "route-header-name")
         XCTAssertTrue(names.firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(names.count, 1)
@@ -484,7 +546,7 @@ final class AreaDetailPanelTests: XCTestCase {
         handle.swipeUp()
         waitForStablePosition(of: handle)
         XCTAssertEqual(handle.value as? String, "Expanded")
-        let header = app.staticTexts["Map & area filters"]
+        let header = app.staticTexts["Map & Area Filters"]
         let apply = app.buttons["filters-apply"]
         let originalHeader = header.frame
         let originalButton = apply.frame
@@ -551,7 +613,7 @@ final class AreaDetailPanelTests: XCTestCase {
             let app = launchApp(appearance: appearance)
             _ = openCuvierFromSearch(in: app)
             app.buttons["route-filter-button"].tap()
-            XCTAssertTrue(app.staticTexts["Map & area filters"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["Map & Area Filters"].waitForExistence(timeout: 5))
             XCTAssertFalse(app.progressIndicators["offline-download-progress"].exists)
             XCTAssertTrue(app.buttons["route-filter-button"].waitForNonExistence(timeout: 3))
             let clear = app.buttons["filters-clear"]

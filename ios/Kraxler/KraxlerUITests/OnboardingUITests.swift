@@ -63,7 +63,7 @@ final class OnboardingUITests: XCTestCase {
         next.tap()
         XCTAssertTrue(app.buttons["map-search-button"].waitForExistence(timeout: 10))
         openExpandedProfile(in: app)
-        XCTAssertEqual(app.staticTexts["profile-name"].label, "Alex Smith")
+        XCTAssertEqual(app.buttons["profile-account"].label, "Alex Smith")
         app.buttons["profile-preferences"].tap()
         XCTAssertTrue(sport.waitForExistence(timeout: 5))
         XCTAssertTrue(sport.isSelected)
@@ -92,7 +92,7 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["onboarding-skip"].tap()
         XCTAssertTrue(app.buttons["map-search-button"].waitForExistence(timeout: 10))
         openExpandedProfile(in: app)
-        XCTAssertEqual(app.staticTexts["profile-name"].label, "Alex")
+        XCTAssertEqual(app.buttons["profile-account"].label, "Alex")
         app.buttons["profile-preferences"].tap()
         XCTAssertTrue(sport.waitForExistence(timeout: 5))
         XCTAssertFalse(sport.isSelected)
@@ -119,7 +119,7 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["onboarding-skip"].tap()
         XCTAssertTrue(app.buttons["map-search-button"].waitForExistence(timeout: 8))
         openExpandedProfile(in: app)
-        XCTAssertEqual(app.staticTexts["profile-name"].label, "Alex Summit")
+        XCTAssertEqual(app.buttons["profile-account"].label, "Alex Summit")
     }
 
     private func capture(_ name: String) {

@@ -4,13 +4,13 @@ struct SummitStamp: Identifiable {
     let id = UUID()
     let route: ClimbingRoute
     let area: String?
-    let localTopo: URL?
+    let illustration: String
     let date: Date
 
-    init(route: ClimbingRoute, area: String?, localTopo: URL?, tickedAt: String?) {
+    init(route: ClimbingRoute, area: String?, illustration: String, tickedAt: String?) {
         self.route = route
         self.area = area
-        self.localTopo = localTopo
+        self.illustration = illustration
         date = tickedAt.flatMap { try? Date($0, strategy: .iso8601) } ?? .now
     }
 
@@ -21,28 +21,40 @@ struct SummitStamp: Identifiable {
     }
 }
 
+// Let the route own the tick and Undo action, but display the celebration
+// above the entire map without a full-screen cover's vertical transition.
+struct SummitStampPreference: PreferenceKey {
+    static var defaultValue: SummitStampView? { nil }
+
+    static func reduce(value: inout SummitStampView?, nextValue: () -> SummitStampView?) {
+        value = nextValue() ?? value
+    }
+}
+
 struct SummitStampView: View {
     let stamp: SummitStamp
     let undo: () async throws -> Void
     let done: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var entered = false
     @State private var stamped = false
     @State private var undoing = false
     @State private var undoFailed = false
 
+    private var revealed: Bool { entered || reduceMotion }
+
     var body: some View {
         GeometryReader { bounds in
             ScrollView {
                 VStack(spacing: 36) {
                     ticket
-                        .rotationEffect(.degrees(reduceMotion ? 0 : (entered ? -4 : 5)))
-                        .scaleEffect(entered || reduceMotion ? 1 : 0.8)
-                        .offset(y: entered || reduceMotion ? 0 : 90)
-                        .opacity(entered || reduceMotion ? 1 : 0)
+                        .rotationEffect(.degrees(reduceMotion ? 0 : -2.5))
+                        .scaleEffect(revealed ? 1 : 0.96)
                     controls
                 }
+                .opacity(revealed ? 1 : 0)
                 .frame(maxWidth: 324)
                 .padding(.horizontal, 28)
                 .padding(.vertical, 40)
@@ -50,12 +62,20 @@ struct SummitStampView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .background(.black.opacity(0.45))
-        .background(.ultraThinMaterial)
+        .background {
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .overlay(.black.opacity(0.45))
+                .ignoresSafeArea()
+                .opacity(revealed ? 1 : 0)
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { if !undoing { done() } }
         .sensoryFeedback(.success, trigger: stamped)
         .task {
-            withAnimation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.18)) {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
                 entered = true
             }
             if !reduceMotion {
@@ -69,66 +89,89 @@ struct SummitStampView: View {
     }
 
     private var ticket: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                KraxlerBrandMark(size: 46)
-                Spacer()
-                Text("CLIMB LOG").font(.subheadline.bold()).tracking(1.7)
-            }
-            .padding(.bottom, 16)
+        VStack(spacing: 0) {
+            Image("KraxlerMark")
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 38, height: 18)
+                .foregroundStyle(SummitArtwork.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            SummitArtwork(illustration: stamp.illustration, stamped: stamped, reduceMotion: reduceMotion)
 
-            SummitArtwork(stamp: stamp)
-                .frame(height: 190)
-                .clipShape(.rect(cornerRadius: 12))
-                .overlay(alignment: .bottomTrailing) {
-                    seal
-                        .rotationEffect(.degrees(reduceMotion ? 0 : 18))
-                        .scaleEffect(stamped || reduceMotion ? 1 : 1.8)
-                        .opacity(stamped || reduceMotion ? 1 : 0)
-                        .offset(x: 3, y: 22)
-                }
             Text(stamp.route.name)
                 .font(.title.bold())
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 30)
+                .padding(.top, 11)
             Text(stamp.details)
                 .font(.body.weight(.medium))
+                .foregroundStyle(Color(red: 0.27, green: 0.34, blue: 0.39))
                 .padding(.top, 5)
-            Rectangle()
-                .stroke(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
-                .frame(height: 1)
-                .opacity(0.3)
-                .padding(.vertical, 17)
-            HStack {
-                Text(stamp.date.formatted(date: .abbreviated, time: .omitted))
-                Spacer(minLength: 6)
-                Text(stamp.route.discipline.displayName)
-            }
-            .font(.system(.caption, design: .monospaced, weight: .semibold))
-            .textCase(.uppercase)
+            perforation.padding(.vertical, 19)
+            footer
         }
-        .padding(18)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 18)
+        .padding(.top, 20)
+        .padding(.bottom, 18)
         .foregroundStyle(Color(red: 0.04, green: 0.19, blue: 0.28))
-        .background(Color(red: 0.985, green: 0.98, blue: 0.95), in: .rect(cornerRadius: 24))
-        .shadow(color: .black.opacity(0.26), radius: 22, y: 12)
-        .accessibilityElement(children: .combine)
+        .background {
+            Image("TerrainContours")
+                .resizable()
+                .scaledToFill()
+                .foregroundStyle(.black.opacity(0.08))
+                .mask(LinearGradient(
+                    stops: [.init(color: .black, location: 0.29), .init(color: .clear, location: 0.72)],
+                    startPoint: .top, endPoint: .bottom
+                ))
+        }
+        .background(Color(red: 0.985, green: 0.965, blue: 0.91))
+        .clipShape(.rect(cornerRadius: 23))
+        .compositingGroup()
+        .shadow(color: .black.opacity(0.24), radius: 14, y: 12)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Route ticked. \(stamp.route.name), \(stamp.details)")
         .accessibilityIdentifier("summit-stamp")
     }
 
-    private var seal: some View {
-        VStack(spacing: 2) {
-            Image(systemName: "mountain.2.fill").font(.system(size: 26))
-            Text("SENT").font(.system(size: 13, weight: .heavy)).tracking(1.5)
+    private var perforation: some View {
+        GeometryReader { bounds in
+            Path { path in
+                path.move(to: .zero)
+                path.addLine(to: CGPoint(x: bounds.size.width, y: 0))
+            }
+            .stroke(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+            .opacity(0.3)
         }
-        .foregroundStyle(Color(red: 0, green: 0.28, blue: 0.43))
-        .frame(width: 80, height: 80)
+        .frame(height: 1)
         .overlay {
-            Circle().strokeBorder(Color(red: 0, green: 0.28, blue: 0.43), lineWidth: 3)
+            // Punch both edges at the divider, even if the footer wraps.
+            HStack {
+                Circle().frame(width: 16)
+                Spacer()
+                Circle().frame(width: 16)
+            }
+            .frame(height: 16)
+            .padding(.horizontal, -26)
+            .blendMode(.destinationOut)
         }
-        .padding(4)
-        .background(Color(red: 0.73, green: 0.93, blue: 1), in: Circle())
-        .shadow(color: .black.opacity(0.22), radius: 4, y: 3)
+    }
+
+    private var footer: some View {
+        let date = Text(stamp.date.formatted(date: .abbreviated, time: .omitted))
+        let discipline = Text(stamp.route.discipline.displayName)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                date.fixedSize()
+                Spacer(minLength: 0)
+                discipline.fixedSize()
+            }
+            VStack(spacing: 4) {
+                date
+                discipline
+            }
+        }
+        .font(.system(.caption, design: .monospaced, weight: .semibold))
+        .textCase(.uppercase)
     }
 
     private var controls: some View {
@@ -138,20 +181,29 @@ struct SummitStampView: View {
                     .foregroundStyle(.white)
                     .accessibilityIdentifier("undo-tick-error")
             }
-            HStack(spacing: 14) {
-                Button(undoing ? "Undoing…" : "Undo tick") {
+            // Keep each glass surface independent so the blue fill stays
+            // behind the Done label when the ticket appears.
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: KraxlerDesign.controlSpacing))
+                : AnyLayout(HStackLayout(spacing: KraxlerDesign.controlSpacing))
+            layout {
+                Button {
                     Task { await undoSelection() }
+                } label: {
+                    Text(undoing ? "Undoing…" : "Undo tick")
+                        .cardActionLabel()
+                        .foregroundStyle(.white)
+                        .glassEffect(.regular.tint(.black.opacity(0.26)).interactive(), in: .capsule)
                 }
+                .buttonStyle(.plain)
+                .environment(\.colorScheme, .dark)
                 .accessibilityIdentifier("undo-tick")
-                .foregroundStyle(.white)
-                .background(.black.opacity(0.48), in: Capsule())
                 Button("Done", action: done)
+                    .buttonStyle(CardPrimaryActionStyle())
                     .accessibilityIdentifier("stamp-done")
-                    .foregroundStyle(.black)
-                    .background(.white, in: Capsule())
             }
-            .buttonStyle(StampButtonStyle())
             .disabled(undoing)
+            .padding(.horizontal, 6)
         }
     }
 
@@ -161,16 +213,5 @@ struct SummitStampView: View {
         undoFailed = false
         defer { undoing = false }
         do { try await undo() } catch { undoFailed = true }
-    }
-}
-
-private struct StampButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.headline)
-            .padding(.horizontal, 24)
-            .frame(minHeight: 50)
-            .contentShape(Capsule())
-            .opacity(configuration.isPressed ? 0.65 : 1)
     }
 }

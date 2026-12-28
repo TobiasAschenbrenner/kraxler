@@ -26,13 +26,30 @@ struct MapSearchSheet: View {
 
     @Environment(\.cardSections) private var sections
     @State private var retry = 0
-    @State private var selectedRoute: SearchRoute?
-    @State private var page: SearchLanding.Page?
+    @State private var path = NavigationPath()
     @State private var searchState: SearchState = .idle
     @FocusState private var isSearchFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         navigationContent
+            // Start fading as soon as the path changes. During a paused
+            // swipe the root is visible too, but the field stays hidden until
+            // the pop commits. The capsule never slides with either page.
+            .overlayPreferenceValue(CardNavigationControls.self) { controls in
+                let visible = path.isEmpty && controls?.backPhase == .idle && controls?.backID == nil
+                ZStack {
+                    if visible {
+                        searchField
+                            .transition(.opacity)
+                    }
+                }
+                .animation(reduceMotion ? nil : .easeInOut(duration: visible ? 0.18 : 0.13), value: visible)
+                .padding(.trailing, KraxlerDesign.controlSize + KraxlerDesign.controlSpacing)
+                .padding(.horizontal, KraxlerDesign.pagePadding)
+                .padding(.top, KraxlerDesign.grabberHeight)
+                .frame(maxHeight: .infinity, alignment: .top)
+            }
             .cardInputFocus($isSearchFocused, inactive: false)
             .task(id: SearchRequest(
                 query: query, connectionRevision: climbingRepository.connectionRevision, retry: retry
@@ -41,79 +58,76 @@ struct MapSearchSheet: View {
             }
     }
 
-    // A navigation stack paints an opaque base over the map. Keep results mounted
-    // under route details so Back preserves the query and scroll position.
+    // Putting lists and routes on the same clear stack keeps the query and
+    // scroll position alive beneath an interactive Back gesture.
     private var navigationContent: some View {
-        // Preserve the field (and keyboard focus) as search results change.
-        // Only the two glass controls sit above the scrolling content.
-        ZStack { content }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if page == nil { searchHeader }
-        }
-        .scrollEdgeEffectHidden(for: .top)
-        .opacity(selectedRoute == nil ? 1 : 0)
-        .accessibilityHidden(selectedRoute != nil)
-        .allowsHitTesting(selectedRoute == nil)
-        .overlay {
-            if let route = selectedRoute {
-                RouteDetailScreen(
-                    routeID: route.id,
-                    climbingRepository: climbingRepository,
-                    initialRoute: route.route,
-                    area: route.area,
-                    header: RouteCardHeader(origin: "search", closeCard: closeCard, onBack: { selectedRoute = nil }),
-                    personalRoutesStore: personalRoutesStore
-                )
-            }
+        NavigationStack(path: $path) {
+            ZStack { content }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaInset(edge: .top, spacing: 0) { searchHeader }
+                .scrollEdgeEffectHidden(for: .top)
+                .cardPageBackground()
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: SearchRoute.self) { route in
+                    RouteDetailScreen(
+                        routeID: route.id,
+                        climbingRepository: climbingRepository,
+                        initialRoute: route.route,
+                        area: route.area,
+                        header: RouteCardHeader(origin: "search", closeCard: closeCard),
+                        personalRoutesStore: personalRoutesStore
+                    )
+                    .toolbar(.hidden, for: .navigationBar)
+                }
         }
     }
 
     private var searchHeader: some View {
-        CardHeader {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .accessibilityHidden(true)
-                TextField("Area or route name", text: $query)
-                    .textFieldStyle(.plain)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
-                    .focused($isSearchFocused)
-                    .onSubmit { isSearchFocused = false }
-                    .accessibilityLabel("Search areas and routes")
-                    .accessibilityIdentifier("map-search-field")
-
-                if !query.isEmpty {
-                    Button {
-                        query = ""
-                        isSearchFocused = true
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Clear search text")
-                    .accessibilityIdentifier("map-search-clear")
-                }
-            }
-            .padding(.leading, 16)
-            .padding(.trailing, query.isEmpty ? 16 : 4)
-            .frame(minHeight: KraxlerDesign.cardPillHeight)
-            .contentShape(Capsule())
-            .onTapGesture { isSearchFocused = true }
-            .dismissKeyboardOnOutsideTap(when: isSearchFocused)
-            .glassEffect(.regular.interactive(), in: .capsule)
-
-            CardCloseButton {
-                isSearchFocused = false
-                closeCard()
-            }
-            .accessibilityLabel("Close search")
-            .accessibilityIdentifier("map-search-close")
+        CardHeader(close: CardCloseButton(identifier: "map-search-close", label: "Close search") {
+            isSearchFocused = false
+            closeCard()
+        }) {
+            Color.clear.frame(height: KraxlerDesign.controlSize)
         }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .accessibilityHidden(true)
+            TextField("Area or route name", text: $query)
+                .textFieldStyle(.plain)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .focused($isSearchFocused)
+                .onSubmit { isSearchFocused = false }
+                .accessibilityLabel("Search areas and routes")
+                .accessibilityIdentifier("map-search-field")
+
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                    isSearchFocused = true
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search text")
+                .accessibilityIdentifier("map-search-clear")
+            }
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, query.isEmpty ? 16 : 4)
+        .frame(minHeight: KraxlerDesign.cardPillHeight)
+        .contentShape(Capsule())
+        .onTapGesture { isSearchFocused = true }
+        .dismissKeyboardOnOutsideTap(when: isSearchFocused)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .frame(minHeight: KraxlerDesign.controlSize)
     }
 
     @ViewBuilder
@@ -126,10 +140,9 @@ struct MapSearchSheet: View {
                 preferences: preferences.payload(onboarding: nil),
                 ticked: Set((personalRoutesStore?.routes ?? []).filter(\.isTicked).map(\.routeId)),
                 location: location,
-                page: $page,
+                path: $path,
                 dismissKeyboard: { isSearchFocused = false },
                 openArea: onSelectArea,
-                openRoute: { selectedRoute = $0 },
                 closeCard: closeCard
             )
 
@@ -171,7 +184,7 @@ struct MapSearchSheet: View {
                             .accessibilityIdentifier("search-area-\(area.id)")
                         }
                     }
-                    .listRowBackground(sections.result)
+                    .listRowBackground(sections.group)
                     .id("area-results")
                 }
 
@@ -181,7 +194,7 @@ struct MapSearchSheet: View {
                             Button {
                                 isSearchFocused = false
                                 history.record(route: route, parentID: nil)
-                                selectedRoute = SearchRoute(route: route, area: nil)
+                                path.append(SearchRoute(route: route, area: nil))
                             } label: {
                                 SearchRouteRow(route: route)
                                     .contentShape(Rectangle())
@@ -190,7 +203,7 @@ struct MapSearchSheet: View {
                             .accessibilityIdentifier("search-route-\(route.id)")
                         }
                     }
-                    .listRowBackground(sections.result)
+                    .listRowBackground(sections.group)
                     .id("route-results")
                 }
             }

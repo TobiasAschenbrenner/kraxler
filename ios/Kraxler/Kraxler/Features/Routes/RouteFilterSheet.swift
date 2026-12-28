@@ -3,6 +3,7 @@ import SwiftUI
 struct RouteFilterSheet: View {
     let preview: RouteFilterPreview
     let retry: () async -> Void
+    let isMapFilter: Bool
     let onBack: () -> Void
     let onApply: (RouteFilters) -> Void
 
@@ -15,12 +16,14 @@ struct RouteFilterSheet: View {
         filters: RouteFilters,
         preview: RouteFilterPreview,
         retry: @escaping () async -> Void,
+        isMapFilter: Bool = false,
         onBack: @escaping () -> Void,
         onApply: @escaping (RouteFilters) -> Void
     ) {
         hadFilters = !filters.isEmpty
         self.preview = preview
         self.retry = retry
+        self.isMapFilter = isMapFilter
         self.onBack = onBack
         self.onApply = onApply
         _draft = State(initialValue: filters)
@@ -44,14 +47,22 @@ struct RouteFilterSheet: View {
         }
         .cardScrolling()
         .scrollingCardHeader {
-            CardFormHeader(title: "Map & area filters") {
+            CardFormHeader(title: "Map & Area Filters") {
                 Button("Clear") { draft = RouteFilters() }
                     .accessibilityIdentifier("filters-clear")
                     .disabled(draft.isEmpty)
             }
         }
         .contentMargins(.bottom, KraxlerDesign.cardActionClearance + KraxlerDesign.sectionSpacing, for: .scrollContent)
-        .fadeBehindCardActions(fullWidth: true)
+        // This form has a full-width fixed button. Only it needs a bottom fade.
+        .mask {
+            VStack(spacing: 0) {
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: KraxlerDesign.controlSize)
+                Color.clear.frame(height: KraxlerDesign.cardActionClearance)
+            }
+        }
         .preference(key: CardActionPreference.self, value: .filters(FilterApplyButton(
             preview: preview, draft: $draft, hadFilters: hadFilters, leaving: $leaving,
             retry: { retries += 1 }, apply: {
@@ -59,8 +70,8 @@ struct RouteFilterSheet: View {
                 back()
             }
         )))
-        .cardBackNavigation(action: back)
-        .containerBackground(.clear, for: .navigation)
+        .cardBackNavigation(local: isMapFilter, leaving: $leaving, action: back)
+        .cardPageBackground()
         .toolbar(.hidden, for: .navigationBar)
         .tint(KraxlerDesign.actionColor)
         .task(id: retries) {

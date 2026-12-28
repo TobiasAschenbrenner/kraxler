@@ -3,7 +3,8 @@ import XCTest
 @MainActor
 final class SummitStampTests: XCTestCase {
     func testTickUndoDoneAndUntickKeepAnExistingBookmark() {
-        let app = openSavedRoute()
+        let app = openSavedRoute(extraArguments: ["-ui-test-gallery"])
+        XCTAssertTrue(app.otherElements["route-topo-scampi-fritti-0"].waitForExistence(timeout: 5))
         let tick = app.buttons["route-tick-button"]
         let bookmark = app.buttons["route-save-button"]
         XCTAssertEqual(bookmark.value as? String, "Selected")
@@ -17,14 +18,25 @@ final class SummitStampTests: XCTestCase {
         XCTAssertTrue(ticket.label.contains("Scampi Fritti"))
         XCTAssertTrue(ticket.label.contains("6C"))
         XCTAssertTrue(ticket.label.contains("Cuvier"))
-        capture("Summit stamp")
-        app.buttons["undo-tick"].tap()
+        let undo = app.buttons["undo-tick"]
+        XCTAssertEqual(undo.frame.height, 46, accuracy: 1)
+        XCTAssertEqual(done.frame.height, 46, accuracy: 1)
+        XCTAssertEqual(undo.frame.width, done.frame.width, accuracy: 1)
+        XCTAssertFalse(app.staticTexts["CLIMB LOG"].exists)
+        capture("Postmark for a route with a topo")
+        // The overlay must block the route and map even outside the ticket.
+        XCTAssertFalse(tick.exists && tick.isHittable)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        XCTAssertTrue(done.exists)
+        undo.tap()
         XCTAssertTrue(done.waitForNonExistence(timeout: 5))
         XCTAssertEqual(tick.value as? String, "Not selected")
         XCTAssertEqual(bookmark.value as? String, "Selected")
 
         tick.tap()
         XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertTrue(ticket.isHittable)
+        XCTAssertFalse(tick.exists && tick.isHittable)
         done.tap()
         XCTAssertTrue(done.waitForNonExistence(timeout: 5))
         XCTAssertEqual(tick.value as? String, "Selected")
@@ -63,10 +75,27 @@ final class SummitStampTests: XCTestCase {
         XCTAssertTrue(app.buttons["library-route-scampi-fritti"].exists)
     }
 
-    private func openSavedRoute(failing: Bool = false) -> XCUIApplication {
+    func testPostmarkSupportsLargerText() {
+        let app = openSavedRoute(appearance: "light", extraArguments: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"
+        ])
+        app.buttons["route-tick-button"].tap()
+        let done = app.buttons["stamp-done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 6))
+        let undo = app.buttons["undo-tick"]
+        XCTAssertLessThan(undo.frame.maxY, done.frame.minY)
+        XCTAssertTrue(undo.isHittable)
+        XCTAssertTrue(done.isHittable)
+        capture("Large text Postmark")
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+    }
+
+    private func openSavedRoute(failing: Bool = false, appearance: String = "dark",
+                                extraArguments: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-test-authenticated", "-appAppearance", "dark"]
+        app.launchArguments = ["-ui-test-authenticated", "-appAppearance", appearance] + extraArguments
         if failing { app.launchArguments.append("-ui-test-log-failure") }
         app.launch()
         XCTAssertTrue(app.buttons["map-search-button"].waitForExistence(timeout: 12))

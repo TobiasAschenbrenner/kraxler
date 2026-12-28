@@ -1,69 +1,73 @@
 import SwiftUI
 
 struct SummitArtwork: View {
-    let stamp: SummitStamp
-    @State private var downloadedImage: UIImage?
+    let illustration: String
+    let stamped: Bool
+    let reduceMotion: Bool
+
+    static let ink = Color(red: 0.07, green: 0.40, blue: 0.51)
 
     var body: some View {
-        ridge
+        Color.clear
+            .aspectRatio(1.46, contentMode: .fit)
             .overlay {
-                if let downloadedImage {
-                    Image(uiImage: downloadedImage).resizable().scaledToFill()
-                } else if stamp.localTopo == nil, let topo = stamp.route.topos?.first {
-                    AsyncImage(url: topo.imageUrl) { phase in
-                        if let image = phase.image {
-                            image.resizable().scaledToFill()
-                        }
+                GeometryReader { bounds in
+                    let width = bounds.size.width
+                    ZStack(alignment: .bottom) {
+                        Circle()
+                            .fill(LinearGradient(
+                                colors: [Color(red: 1, green: 0.73, blue: 0.45),
+                                         Color(red: 1, green: 0.87, blue: 0.64)],
+                                startPoint: .top, endPoint: .bottom
+                            ))
+                            .frame(width: width * 0.57)
+                            .padding(.bottom, bounds.size.height * 0.08)
+                        Image(illustration)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: width * 0.8)
+                            .shadow(color: .brown.opacity(0.13), radius: 2, y: 4)
+                            .padding(.bottom, 2)
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 }
             }
-            .clipped()
-            .accessibilityHidden(true)
-            .task(id: stamp.localTopo) {
-                guard let url = stamp.localTopo else { return }
-                let data = await Task.detached(priority: .utility) {
-                    try? Data(contentsOf: url, options: .mappedIfSafe)
-                }.value
-                guard !Task.isCancelled, let data else { return }
-                downloadedImage = UIImage(data: data)
+            .overlay(alignment: .topTrailing) {
+                postmark
+                    .rotationEffect(.degrees(reduceMotion ? 0 : 13))
+                    .scaleEffect(stamped || reduceMotion ? 1 : 1.8)
+                    .opacity(stamped || reduceMotion ? 1 : 0)
+                    .offset(y: -21)
             }
+            .accessibilityHidden(true)
     }
 
-    // The illustrated ridge also fills the ticket for routes without a photo.
-    private var ridge: some View {
-        Canvas { context, size in
-            context.scaleBy(x: size.width / 300, y: size.height / 190)
-            func face(_ color: Color, _ points: [CGPoint]) {
-                var outline = Path()
-                outline.addLines(points)
-                outline.closeSubpath()
-                context.fill(outline, with: .color(color))
-            }
-            let sky = Gradient(colors: [
-                Color(red: 0.41, green: 0.77, blue: 0.91),
-                Color(red: 1, green: 0.89, blue: 0.69),
-            ])
-            context.fill(Path(CGRect(x: 0, y: 0, width: 300, height: 190)),
-                         with: .linearGradient(sky, startPoint: .zero, endPoint: CGPoint(x: 0, y: 135)))
-            let ivory = Color(red: 1, green: 0.98, blue: 0.87)
-            let distant = Color(red: 0.42, green: 0.66, blue: 0.74)
-            let rock = Color(red: 0.11, green: 0.39, blue: 0.51)
-            let near = Color(red: 0.04, green: 0.2, blue: 0.3)
-            context.fill(Path(ellipseIn: CGRect(x: 189, y: 19, width: 58, height: 58)), with: .color(ivory))
-            face(distant, [.init(x: 0, y: 78), .init(x: 35, y: 56), .init(x: 125, y: 127),
-                           .init(x: 202, y: 68), .init(x: 225, y: 91), .init(x: 278, y: 51),
-                           .init(x: 300, y: 73), .init(x: 300, y: 190), .init(x: 0, y: 190)])
-            face(rock, [.init(x: 0, y: 140), .init(x: 71, y: 81), .init(x: 89, y: 85),
-                        .init(x: 134, y: 32), .init(x: 160, y: 66), .init(x: 172, y: 69),
-                        .init(x: 274, y: 166), .init(x: 0, y: 190)])
-            face(near, [.init(x: 134, y: 32), .init(x: 151, y: 97), .init(x: 173, y: 123),
-                        .init(x: 215, y: 157), .init(x: 260, y: 153), .init(x: 172, y: 69),
-                        .init(x: 160, y: 66)])
-            face(ivory, [.init(x: 101, y: 71), .init(x: 134, y: 32), .init(x: 160, y: 66),
-                         .init(x: 138, y: 54), .init(x: 125, y: 73), .init(x: 124, y: 57)])
-            face(near, [.init(x: 0, y: 99), .init(x: 87, y: 144), .init(x: 129, y: 156),
-                        .init(x: 226, y: 120), .init(x: 300, y: 85), .init(x: 300, y: 190),
-                        .init(x: 0, y: 190)])
+    private var postmark: some View {
+        VStack(spacing: 2) {
+            Image(systemName: "mountain.2.fill").font(.system(size: 21))
+            Text("SENT").font(.system(size: 12, weight: .heavy)).tracking(1.4)
         }
+        .frame(width: 76, height: 76)
+        .overlay {
+            Circle().strokeBorder(lineWidth: 2)
+            Circle().strokeBorder(lineWidth: 1.2).padding(5)
+        }
+        .overlay(alignment: .leading) {
+            Path { path in
+                for y: CGFloat in [7, 15, 23] {
+                    path.move(to: CGPoint(x: 0, y: y))
+                    path.addCurve(to: CGPoint(x: 41, y: y),
+                                  control1: CGPoint(x: 16, y: y - 10),
+                                  control2: CGPoint(x: 25, y: y + 10))
+                    path.addCurve(to: CGPoint(x: 72, y: y),
+                                  control1: CGPoint(x: 54, y: y - 8),
+                                  control2: CGPoint(x: 61, y: y - 4))
+                }
+            }
+            .stroke(style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
+            .frame(width: 72, height: 30)
+            .offset(x: -72)
+        }
+        .foregroundStyle(Self.ink)
     }
 }

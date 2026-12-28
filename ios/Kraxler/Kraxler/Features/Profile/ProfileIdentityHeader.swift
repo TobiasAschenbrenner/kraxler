@@ -1,41 +1,28 @@
 import SwiftUI
 
+extension ProfileStore {
+    func displayName(for session: AuthSession) -> String {
+        value?.displayName ?? session.profileIdentity.displayName ?? session.account?.displayName ?? "Climber"
+    }
+}
+
 struct ProfileIdentityHeader: View {
-    @Environment(AuthSession.self) private var session
-    let profile: UserProfile?
-    let account: AuthenticatedAccount?
-    let loadFailed: Bool
-    let edit: (() -> Void)?
-    let retry: () async -> Void
+    let name: String
+    let image: Image?
 
     var body: some View {
-        VStack(spacing: 4) {
-            portrait
-
-            Text(profile?.displayName ?? session.profileIdentity.displayName ?? account?.displayName ?? "Climber")
-                .font(.title2.bold())
-                .accessibilityIdentifier("profile-name")
-
-            if loadFailed {
-                Button("Retry loading profile", systemImage: "arrow.clockwise") {
-                    Task { await retry() }
-                }
-                .buttonStyle(KraxlerLinkButtonStyle())
+        HStack(spacing: KraxlerDesign.controlSpacing) {
+            ProfileAvatar(image: image, size: 60)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(name).font(KraxlerDesign.navigationTitle).foregroundStyle(.primary)
+                Text("Account").font(.subheadline).foregroundStyle(.secondary)
             }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.forward")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
         }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, KraxlerDesign.pagePadding)
-    }
-
-    private var portrait: some View {
-        ProfilePortrait(image: session.profileIdentity.image) {
-            if let edit {
-                Button(action: edit) { PortraitIcon(symbol: "pencil") }
-                    .accessibilityLabel("Edit profile")
-                    .accessibilityIdentifier("profile-edit")
-                    .disabled(profile == nil)
-            }
-        }
+        .padding(.vertical, 15)
+        .contentShape(Rectangle())
     }
 }

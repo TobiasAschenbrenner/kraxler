@@ -86,7 +86,12 @@ final class SearchDiscoveryUITests: XCTestCase {
 
     func testScrollBehindSearchAndRecentsHeaders() {
         continueAfterFailure = false
-        let app = launchApp(appearance: "dark", extra: ["-ui-test-markers", "-ui-test-history"])
+        // At default text size all four suggestions fit on a Pro Max.
+        // Make the content genuinely scrollable before testing the glass.
+        let app = launchApp(appearance: "dark", extra: [
+            "-ui-test-markers", "-ui-test-history",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"
+        ])
         app.buttons["map-search-button"].tap()
         let grabber = app.buttons["Sheet Grabber"].firstMatch
         XCTAssertTrue(grabber.waitForExistence(timeout: 6))
@@ -109,6 +114,7 @@ final class SearchDiscoveryUITests: XCTestCase {
         let back = app.buttons["search-discovery-back"]
         waitForStablePosition(of: back)
         let y = back.frame.minY
+        XCTAssertFalse(field.exists)
         let firstVisit = app.buttons["recent-area-cuvier"]
         let firstY = firstVisit.frame.minY
         start.press(forDuration: 0.1, thenDragTo: start.withOffset(drag),
@@ -116,8 +122,17 @@ final class SearchDiscoveryUITests: XCTestCase {
         XCTAssertEqual(back.frame.minY, y, accuracy: 1)
         XCTAssertLessThan(firstVisit.frame.minY, firstY - 60)
         capture("Recents under glass")
-        back.tap()
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.035, dy: 0.55))
+        // Cancelling a short swipe leaves the field off the detail page.
+        edge.press(forDuration: 0.1, thenDragTo: edge.withOffset(CGVector(dx: 85, dy: 0)),
+                   withVelocity: .slow, thenHoldForDuration: 0.35)
+        XCTAssertTrue(back.isHittable)
+        XCTAssertFalse(field.exists)
+        edge.press(forDuration: 0.1, thenDragTo: edge.withOffset(CGVector(dx: 295, dy: 0)),
+                   withVelocity: .slow, thenHoldForDuration: 0.1)
         XCTAssertTrue(field.waitForExistence(timeout: 3))
+        XCTAssertEqual(field.frame, original)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
         app.terminate()
     }
 
@@ -158,7 +173,11 @@ final class SearchDiscoveryUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Older"].exists)
         undo.tap()
         XCTAssertTrue(app.staticTexts["This week"].waitForExistence(timeout: 3))
-        back.tap()
+        // Returning from the list should also work from the card body,
+        // while the same direction above moved the carousel a page.
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.55))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: app.frame.width * 0.64, dy: 0)),
+                    withVelocity: .slow, thenHoldForDuration: 0.1)
         XCTAssertTrue(app.textFields["map-search-field"].waitForExistence(timeout: 3))
         app.terminate()
     }

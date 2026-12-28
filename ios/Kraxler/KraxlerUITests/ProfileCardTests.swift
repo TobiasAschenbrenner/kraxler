@@ -16,6 +16,7 @@ final class ProfileCardTests: XCTestCase {
                 XCTAssertTrue(indicator.waitForExistence(timeout: 5))
             }
             profile.tap()
+            app.buttons["profile-account"].tap()
             let portrait = app.descendants(matching: .any)["profile-portrait"].firstMatch
             XCTAssertTrue(portrait.wait(for: \.label, toEqual: "Profile photo", timeout: 5))
             let name = app.staticTexts["profile-name"]
@@ -73,15 +74,15 @@ final class ProfileCardTests: XCTestCase {
         app.buttons["map-profile-button"].tap()
         let handle = app.buttons["profile-grabber"]
         waitForStablePosition(of: handle)
-        let edit = app.buttons["profile-edit"]
-        let offset = edit.frame.midY - handle.frame.midY
+        let account = app.buttons["profile-account"]
+        let offset = account.frame.midY - handle.frame.midY
         let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.14))
         start.press(forDuration: 0.2, thenDragTo: end,
                     withVelocity: XCUIGestureVelocity(rawValue: 65), thenHoldForDuration: 0.3)
         waitForStablePosition(of: handle)
         XCTAssertEqual(handle.value as? String, "Expanded")
-        XCTAssertEqual(edit.frame.midY - handle.frame.midY, offset, accuracy: 1)
+        XCTAssertEqual(account.frame.midY - handle.frame.midY, offset, accuracy: 1)
         XCTAssertTrue(app.switches["profile-mobile-downloads"].firstMatch.isHittable)
         // Pull on the list itself so the card and the Form both see the gesture.
         let full = app.buttons["profile-preferences"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -91,7 +92,7 @@ final class ProfileCardTests: XCTestCase {
         waitForStablePosition(of: handle)
         XCTAssertEqual(handle.value as? String, "Collapsed")
         capturePortrait("Profile after slow collapse")
-        XCTAssertEqual(edit.frame.midY - handle.frame.midY, offset, accuracy: 1)
+        XCTAssertEqual(account.frame.midY - handle.frame.midY, offset, accuracy: 1)
     }
 
     func testPortraitControlsKeepTheirTapAreaAndOpenThePhotoMenu() {
@@ -100,26 +101,30 @@ final class ProfileCardTests: XCTestCase {
             let hasPhoto = appearance == "dark"
             let app = launchApp(appearance: appearance, extra: hasPhoto ? ["-ui-test-profile-photo"] : [])
             app.buttons["map-profile-button"].tap()
-            let pencil = app.buttons["profile-edit"]
+            app.buttons["profile-account"].tap()
+            let edit = app.buttons["profile-edit"]
             let camera = app.buttons["profile-change-photo"]
             for height in ["half", "full"] {
                 if height == "full" {
                     app.buttons["Back"].tap()
                     app.buttons["profile-grabber"].tap()
                 }
-                XCTAssertTrue(pencil.waitForExistence(timeout: 5))
-                assertCardButton(pencil)
-                let pencilCenter = pencil.frame.midX
-                capturePortrait(appearance + "-" + height + "-pencil")
-
-                pencil.tap()
+                XCTAssertTrue(edit.waitForExistence(timeout: 5))
+                XCTAssertTrue(edit.isHittable)
+                XCTAssertGreaterThanOrEqual(edit.frame.height, 44)
+                let portrait = app.descendants(matching: .any)["profile-portrait"].firstMatch
+                let accountPhoto = portrait.frame
+                XCTAssertEqual(accountPhoto.height, 100, accuracy: 1)
+                capturePortrait(appearance + "-" + height + "-account")
+                edit.tap()
                 XCTAssertTrue(camera.waitForExistence(timeout: 5))
                 assertCardButton(camera)
-                XCTAssertEqual(camera.frame.midX, pencilCenter, accuracy: 1)
+                XCTAssertTrue(camera.isHittable)
                 capturePortrait(appearance + "-" + height + "-camera")
                 let originalFrame = camera.frame
-                let portrait = app.descendants(matching: .any)["profile-portrait"].firstMatch
                 let photoFrame = portrait.frame
+                XCTAssertEqual(photoFrame.midX, accountPhoto.midX, accuracy: 1)
+                XCTAssertEqual(photoFrame.midY, accountPhoto.midY, accuracy: 1)
                 XCTAssertEqual(photoFrame.height, 84, accuracy: 1)
                 let choose = app.buttons["Choose photo"]
                 camera.tap()
@@ -148,6 +153,37 @@ final class ProfileCardTests: XCTestCase {
         add(attachment)
     }
 
+    func testSettingsHeaderOnSlowReversal() {
+        continueAfterFailure = false
+        // Leave enough content to scroll even on a Pro Max.
+        let app = launchApp(appearance: "light", extra: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXL"
+        ])
+        openExpandedProfile(in: app)
+        let title = app.staticTexts["profile-title"]
+        let original = title.frame
+        let start = app.collectionViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.38, dy: 0.55))
+        func drag(_ points: CGFloat) {
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: points)),
+                        withVelocity: XCUIGestureVelocity(rawValue: 48), thenHoldForDuration: 0.35)
+        }
+
+        // Pause with the large title slightly lifted, on both sides of a
+        // trip past the threshold. Neither pause should show a divider.
+        drag(-17)
+        XCTAssertLessThan(title.frame.minY, original.minY)
+        XCTAssertEqual(title.frame.minX, original.minX, accuracy: 1)
+        capturePortrait("Settings just before compact")
+        drag(-22)
+        XCTAssertEqual(title.frame.midX, app.frame.midX, accuracy: 1)
+        capturePortrait("Settings compact")
+        drag(22)
+        XCTAssertEqual(title.frame.minX, original.minX, accuracy: 1)
+        capturePortrait("Settings just after compact")
+        drag(26)
+        XCTAssertEqual(title.frame, original)
+    }
+
     func testAppearanceAndVersionRemainAccessibleInExpandedProfile() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -167,8 +203,12 @@ final class ProfileCardTests: XCTestCase {
         // The glass settles between physical pixels on a 3x display.
         XCTAssertEqual(close.frame.midY, originalHeader.midY, accuracy: 0.5)
         XCTAssertEqual(close.frame.midX, originalHeader.midX, accuracy: 0.5)
-        XCTAssertEqual(title.frame, titleFrame)
-        XCTAssertEqual(title.frame.midY, close.frame.midY, accuracy: 1)
+        XCTAssertTrue(title.exists)
+        XCTAssertEqual(title.label, "Settings")
+        XCTAssertFalse(app.buttons["profile-header-name"].exists)
+        if title.frame.height < titleFrame.height {
+            XCTAssertEqual(title.frame.midX, app.frame.midX, accuracy: 1)
+        }
         capturePortrait("Scrolled profile header")
         XCTAssertTrue(version.waitForExistence(timeout: 5))
         XCTAssertTrue(version.isHittable)
@@ -176,11 +216,19 @@ final class ProfileCardTests: XCTestCase {
         let picker = app.segmentedControls.firstMatch
         let choices = ["System", "Light", "Dark"].map { picker.buttons[$0] }
         let original = try XCTUnwrap(choices.first(where: { $0.isSelected }))
-        defer { original.tap() }
         for choice in choices {
             choice.tap()
             XCTAssertTrue(choice.isSelected)
         }
+        original.tap()
+        // A short profile may already fit, with no extra scroll space.
+        if title.frame.height < titleFrame.height {
+            list.swipeDown()
+            waitForStablePosition(of: title)
+        }
+        XCTAssertTrue(title.waitForExistence(timeout: 3))
+        XCTAssertEqual(app.buttons["profile-grabber"].value as? String, "Expanded")
+        XCTAssertEqual(title.frame, titleFrame)
     }
 
     func testMenuPositionsAndReturnToScrolledDownloads() {
@@ -293,6 +341,60 @@ final class ProfileCardTests: XCTestCase {
         XCTAssertTrue(app.buttons["preference-sport"].isSelected)
     }
 
+    func testDownloadedAreaKeepsCenteredSummaryWhileScrolling() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "light", extra: ["-ui-test-long-area"])
+        _ = openCuvierFromSearch(in: app)
+        app.buttons["offline-download-button"].tap()
+        XCTAssertTrue(app.buttons["offline-download-menu"].waitForExistence(timeout: 10))
+        app.buttons["area-detail-close"].tap()
+        let handle = openExpandedProfile(in: app)
+        app.buttons["profile-downloads"].tap()
+        let downloads = app.staticTexts["downloaded-areas-screen"]
+        XCTAssertTrue(downloads.waitForExistence(timeout: 5))
+        let titleHeight = downloads.frame.height
+        app.buttons["open-download-cuvier"].tap()
+        let back = app.buttons["area-downloads-back"]
+        let close = app.buttons["area-detail-close"]
+        let title = app.staticTexts["area-detail-name"]
+        let count = app.staticTexts["22 routes"]
+        XCTAssertTrue(count.waitForExistence(timeout: 6))
+        waitForStablePosition(of: back)
+        let nameFrame = title.frame
+        XCTAssertEqual(nameFrame.height, titleHeight, accuracy: 1)
+        let details = [count, app.staticTexts["6A–6C+"], app.staticTexts["Mostly bouldering"]]
+        let frames = details.map { $0.frame }
+        let detailsFrame = frames.reduce(CGRect.null) { $0.union($1) }
+        // On wider phones the row also has a leading icon outside the text frames.
+        XCTAssertEqual(detailsFrame.midX, app.frame.midX, accuracy: 12)
+        XCTAssertLessThan(detailsFrame.maxX, close.frame.minX)
+        XCTAssertEqual(nameFrame.midX, app.frame.midX, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(detailsFrame.minY, nameFrame.maxY - 1)
+        XCTAssertGreaterThan(detailsFrame.minX, back.frame.maxX)
+        XCTAssertLessThanOrEqual(detailsFrame.maxY, close.frame.maxY + 1)
+        capturePortrait("Downloaded area at rest")
+        let first = app.buttons["route-link-marie-rose"]
+        XCTAssertTrue(first.isHittable)
+        let gap = first.frame.minY - close.frame.maxY
+        XCTAssertGreaterThanOrEqual(gap, 16)
+        XCTAssertLessThan(gap, 36)
+        first.swipeUp()
+        XCTAssertFalse(first.exists && first.isHittable)
+        XCTAssertEqual(title.frame, nameFrame)
+        XCTAssertEqual(details.map { $0.frame }, frames)
+        capturePortrait("Downloaded area scrolled")
+
+        handle.swipeDown()
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Collapsed")
+        XCTAssertTrue(first.isHittable)
+        XCTAssertEqual(title.frame.midX, app.frame.midX, accuracy: 1)
+        XCTAssertEqual(first.frame.minY - close.frame.maxY, gap, accuracy: 2)
+        XCTAssertGreaterThan(count.frame.minX, back.frame.maxX)
+        XCTAssertLessThanOrEqual(count.frame.maxY, close.frame.maxY + 1)
+        capturePortrait("Downloaded area collapsed")
+    }
+
     func testManagingAnAreaFromProfileUpdatesBothCards() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark")
@@ -308,9 +410,9 @@ final class ProfileCardTests: XCTestCase {
         let mobile = app.switches["profile-mobile-downloads"]
         XCTAssertTrue(mobile.exists)
         XCTAssertGreaterThan(mobile.frame.midY, downloads.frame.midY)
-        assertCardButton(app.buttons["profile-edit"])
-        let name = app.staticTexts["profile-name"]
-        XCTAssertEqual(name.frame.midX, app.frame.midX, accuracy: 2)
+        let account = app.buttons["profile-account"]
+        XCTAssertTrue(account.isHittable)
+        XCTAssertEqual(account.frame.midX, app.frame.midX, accuracy: 2)
         downloads.tap()
         let menu = app.buttons["download-actions-cuvier"]
         XCTAssertTrue(menu.waitForExistence(timeout: 5))

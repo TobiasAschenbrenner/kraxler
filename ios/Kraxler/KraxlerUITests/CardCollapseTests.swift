@@ -20,15 +20,24 @@ final class CardCollapseTests: XCTestCase {
         let app = launchApp(appearance: "dark", extra: ["-ui-test-download-menu-list"])
         app.buttons["map-profile-button"].tap()
         let handle = app.buttons["profile-grabber"]
-        let portrait = app.buttons["profile-edit"]
+        let portrait = app.buttons["profile-account"]
         waitForStablePosition(of: portrait)
         let portraitTop = portrait.frame.minY
         capture("Profile spacing")
         portrait.tap()
+        waitForStablePosition(of: app.buttons["profile-edit"])
+        assertCardButton(app.buttons["Back"])
+        assertCardButton(app.buttons["account-close"])
+        capture("Account spacing")
+        app.buttons["profile-edit"].tap()
         let camera = app.buttons["profile-change-photo"]
         waitForStablePosition(of: camera)
-        capture("Edit profile spacing")
-        XCTAssertEqual(camera.frame.minY, portraitTop, accuracy: 2)
+        capture("Name and photo spacing")
+        XCTAssertTrue(camera.isHittable)
+        app.buttons["Back"].tap()
+        waitForStablePosition(of: app.buttons["profile-edit"])
+        assertCardButton(app.buttons["Back"])
+        assertCardButton(app.buttons["account-close"])
         app.buttons["Back"].tap()
         waitForStablePosition(of: portrait)
         app.buttons["profile-preferences"].tap()
@@ -93,7 +102,8 @@ final class CardCollapseTests: XCTestCase {
         let firstY = first.frame.minY
         resize(handle, full: true)
         app.collectionViews.firstMatch.swipeUp()
-        XCTAssertTrue(app.staticTexts["area-routes-heading"].waitForNonExistence(timeout: 3))
+        XCTAssertLessThanOrEqual(app.staticTexts["22 routes"].frame.maxY,
+                                 app.buttons["area-detail-close"].frame.maxY + 1)
         // The visible rows after a flick depend on the screen height.
         XCTAssertFalse(first.exists && first.isHittable)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5)).tap()
@@ -136,7 +146,8 @@ final class CardCollapseTests: XCTestCase {
         let top = first.frame.minY
         resize(handle, full: true)
         app.collectionViews.firstMatch.swipeUp()
-        XCTAssertTrue(app.staticTexts["area-routes-heading"].waitForNonExistence(timeout: 3))
+        XCTAssertLessThanOrEqual(app.staticTexts["22 routes"].frame.maxY,
+                                 app.buttons["area-detail-close"].frame.maxY + 1)
         resize(handle, full: false)
         capture("Area after collapse")
         XCTAssertTrue(first.isHittable)

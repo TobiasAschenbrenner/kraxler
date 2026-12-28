@@ -22,7 +22,6 @@ struct CardSectionStyle {
     var tint: Color? { progress == 1 ? nil : fill(toward: .clear) }
     var group: Color { fill(toward: KraxlerDesign.sectionBackground) }
     var control: Color { fill(toward: KraxlerDesign.sectionBackground.opacity(0.66)) }
-    var result: Color { fill(toward: Color.primary.opacity(0.05)) }
 }
 
 extension EnvironmentValues {

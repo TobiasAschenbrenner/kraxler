@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ChangeEmailScreen: View {
     let current: String
+    let closeCard: () -> Void
 
     @Environment(AuthSession.self) private var session
     @Environment(\.cardSections) private var sections
@@ -35,17 +36,11 @@ struct ChangeEmailScreen: View {
         .contentMargins(.top, 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .scrollingCardHeader {
-            CardHeader {
-                CardBackButton()
-                Text("Change email")
-                    .font(KraxlerDesign.navigationTitle)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityAddTraits(.isHeader)
-                Color.clear.frame(width: KraxlerDesign.controlSize, height: 1)
-            }
+            CardDetailHeader(title: "Change email",
+                             close: CardCloseButton(identifier: "change-email-close", action: closeCard))
         }
-        .cardBackNavigation(action: goBack)
-        .containerBackground(.clear, for: .navigation)
+        .cardBackNavigation(local: pending != nil, action: goBack)
+        .cardPageBackground()
         .toolbar(.hidden, for: .navigationBar)
         .cardInputFocus($focused, inactive: nil)
         .onChange(of: session.emailUpdated) { _, updated in if updated { dismiss() } }
@@ -55,6 +50,7 @@ struct ChangeEmailScreen: View {
         .onDisappear {
             password = ""
             session.showChangeScreen(false)
+            if !session.emailUpdated { session.clearEmailFeedback() }
         }
     }
 

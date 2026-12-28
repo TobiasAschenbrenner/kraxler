@@ -35,7 +35,7 @@ struct ClimbingPreferencesScreen: View {
             }
         }
         .cardBackNavigation()
-        .containerBackground(.clear, for: .navigation)
+        .cardPageBackground()
         .toolbar(.hidden, for: .navigationBar)
     }
 

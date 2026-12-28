@@ -23,7 +23,7 @@ struct RouteListPlaceholder: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, KraxlerDesign.sectionSpacing)
-        .background(sections.result, in: .rect(cornerRadius: KraxlerDesign.cardRadius))
+        .background(sections.group, in: .rect(cornerRadius: KraxlerDesign.cardRadius))
         .padding(.horizontal, KraxlerDesign.pagePadding)
         .modifier(LoadingPlaceholder(label: label))
     }

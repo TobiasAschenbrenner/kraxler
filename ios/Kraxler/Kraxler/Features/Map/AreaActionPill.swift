@@ -54,22 +54,3 @@ extension View {
             .contentShape(Rectangle())
     }
 }
-
-extension View {
-    /// Fade the content itself. A scrolling list can draw past its frame into
-    /// the floating card's bottom inset, below a fixed background gradient.
-    func fadeBehindCardActions(visible: Bool = true, fullWidth: Bool = false) -> some View {
-        mask {
-            VStack(spacing: 0) {
-                Color.black
-                if visible {
-                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                        .frame(height: fullWidth ? KraxlerDesign.controlSize : AreaActionPill.bottomClearance)
-                    // Leave room under a full-width button without fading
-                    // the last available control once fully scrolled.
-                    if fullWidth { Color.clear.frame(height: KraxlerDesign.cardActionClearance) }
-                }
-            }
-        }
-    }
-}

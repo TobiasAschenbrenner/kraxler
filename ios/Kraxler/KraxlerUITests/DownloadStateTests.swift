@@ -40,8 +40,6 @@ final class DownloadStateTests: XCTestCase {
         waitForStablePosition(of: handle)
         let list = app.collectionViews.firstMatch
         list.swipeUp()
-        let heading = app.staticTexts["area-routes-heading"]
-        XCTAssertTrue(heading.waitForNonExistence(timeout: 4))
         let title = app.staticTexts["area-detail-name"]
         let close = app.buttons["area-detail-close"]
         let original = close.frame
@@ -56,7 +54,7 @@ final class DownloadStateTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(warning.frame.minY, title.frame.maxY)
         XCTAssertEqual(warning.frame.midY, summaryFrame.midY, accuracy: 2)
         XCTAssertEqual(close.frame, original)
-        XCTAssertFalse(heading.exists)
+        XCTAssertLessThanOrEqual(warning.frame.maxY, original.maxY + 1)
         XCTAssertTrue(cloud.exists)
         XCTAssertTrue(warning.waitForNonExistence(timeout: 6))
         XCTAssertEqual(count.frame, summaryFrame)

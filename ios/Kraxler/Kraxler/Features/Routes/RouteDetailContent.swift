@@ -8,7 +8,9 @@ struct RouteDetailContent<Actions: View>: View {
     let actions: Actions
     @Binding var titleUnderHeader: Bool
     @State private var titleHeight: CGFloat = 0
+    @ScaledMetric(relativeTo: .largeTitle) private var halfTitleLine: CGFloat = 20
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cardSections) private var sections
     @Environment(\.isMapCardExpanded) private var expanded
     private var compact: Bool { isInCard && !expanded }
@@ -65,15 +67,15 @@ struct RouteDetailContent<Actions: View>: View {
             .padding(.bottom, isInCard ? AreaActionPill.bottomClearance : 32)
         }
         .cardScrolling()
-        // The title is the first item. Measure it so wrapped names and larger
-        // text hand off to the bar only when their last line leaves the page.
+        // Start the handoff while the last line is leaving the viewport.
+        // Leave the title in layout so the grade and actions never jump.
         .onScrollGeometryChange(for: Bool.self) { geometry in
-            isInCard && titleHeight > 0
-                && geometry.contentOffset.y + geometry.contentInsets.top >= titleHeight + KraxlerDesign.cardContentGap
+            guard isInCard, titleHeight > 0 else { return false }
+            let covered = geometry.contentOffset.y + geometry.contentInsets.top - KraxlerDesign.cardContentGap
+            return covered >= max(titleHeight / 2, titleHeight - halfTitleLine)
         } action: { _, hidden in
             titleUnderHeader = hidden
         }
-        .containerBackground(.clear, for: .navigation)
         .accessibilityIdentifier("route-detail-screen")
     }
 
@@ -89,6 +91,9 @@ struct RouteDetailContent<Actions: View>: View {
             .font(KraxlerDesign.cardTitle)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { titleHeight = $0 }
             .accessibilityIdentifier("route-detail-name")
+            .opacity(expanded && titleUnderHeader ? 0 : 1)
+            .accessibilityHidden(expanded && titleUnderHeader)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: titleUnderHeader)
 
             HStack(spacing: 8) {
                 Text(route.grade.value)

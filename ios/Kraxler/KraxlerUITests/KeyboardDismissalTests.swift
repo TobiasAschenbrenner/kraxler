@@ -36,8 +36,10 @@ final class KeyboardDismissalTests: XCTestCase {
         exercise(app.textFields["map-search-field"], in: "map-search", text: "cuvier")
         app.buttons["map-search-close"].tap()
         app.buttons["map-profile-button"].tap()
+        app.buttons["profile-account"].tap()
         app.buttons["profile-edit"].tap()
         exercise(app.textFields["profile-name-field"], in: "profile", text: " Smith")
+        app.buttons["Back"].tap()
         app.buttons["profile-change-email"].tap()
         exercise(app.textFields["change-email-address"], in: "profile", text: "new@example.test")
         XCTAssertTrue(app.buttons["change-email-send"].isHittable)
@@ -51,13 +53,18 @@ final class KeyboardDismissalTests: XCTestCase {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark")
         openExpandedProfile(in: app)
+        app.buttons["profile-account"].tap()
         app.buttons["profile-edit"].tap()
         let name = app.textFields["profile-name-field"]
         name.tap()
         name.typeText(" Smith")
         let draft = name.value as? String
-        tapAway(app, at: app.staticTexts["Edit Profile"].firstMatch)
+        tapAway(app, at: app.staticTexts["Edit account"].firstMatch)
         XCTAssertEqual(name.value as? String, draft)
+        app.buttons["profile-save"].tap()
+        let saved = app.staticTexts["profile-name"]
+        XCTAssertTrue(saved.waitForExistence(timeout: 5))
+        XCTAssertEqual(saved.label, draft?.trimmingCharacters(in: .whitespacesAndNewlines))
         app.buttons["profile-change-email"].tap()
         let email = app.textFields["change-email-address"]
         email.tap()
@@ -66,10 +73,6 @@ final class KeyboardDismissalTests: XCTestCase {
         XCTAssertEqual(email.value as? String, "sample@example.test")
         XCTAssertFalse(app.secureTextFields["change-email-password"].exists)
         app.buttons["Back"].tap()
-        XCTAssertEqual(name.value as? String, draft)
-        app.buttons["profile-save"].tap()
-        let saved = app.staticTexts["profile-name"]
-        XCTAssertTrue(saved.waitForExistence(timeout: 5))
         XCTAssertEqual(saved.label, draft?.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 

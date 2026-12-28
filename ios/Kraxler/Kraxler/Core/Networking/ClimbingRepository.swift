@@ -42,6 +42,15 @@ final class ClimbingRepository {
     }
     private var usableAreaIDs: Set<String>?
 
+    // Keep only the locally bundled asset name. Opening a tick never loads a
+    // topo or requests an entire crag just to determine its dominant style.
+    @ObservationIgnored private var areaIllustrations: [String: String] = [:]
+
+    func illustration(for route: ClimbingRoute, parentID: String?) -> String {
+        let id = parentID ?? route.climbingArea?.id ?? route.areaId
+        return areaIllustrations[id] ?? ClimbingArea.illustration(id: id, discipline: route.discipline)
+    }
+
     func updateOfflineInventory(_ areaIDs: Set<String>) {
         guard usableAreaIDs != areaIDs else { return }
         usableAreaIDs = areaIDs
@@ -99,6 +108,17 @@ final class ClimbingRepository {
         for areaID: String,
         filters: RouteFilters = RouteFilters()
     ) async throws -> ClimbingContentResponse<[ClimbingRoute]> {
+        let response = try await fetchRoutes(for: areaID, filters: filters)
+        if filters.isEmpty, !response.value.isEmpty {
+            let style = ClimbingRoute.Discipline.dominant(in: response.value.lazy.map(\.discipline))
+            areaIllustrations[areaID] = ClimbingArea.illustration(id: areaID, discipline: style)
+        }
+        return response
+    }
+
+    private func fetchRoutes(
+        for areaID: String, filters: RouteFilters
+    ) async throws -> ClimbingContentResponse<[ClimbingRoute]> {
         try Task.checkCancellation()
         if isOffline { return try downloadedRoutes(for: areaID, filters: filters) }
         do {
@@ -152,6 +172,15 @@ final class ClimbingRepository {
 
     func discovery(near location: CLLocation?, preferences: ProfilePreferences = .init(styles: []),
                    excluding ticked: Set<String> = []) async throws -> SearchDiscovery {
+        let catalog = try await loadDiscovery(near: location, preferences: preferences, excluding: ticked)
+        for area in catalog.areas where area.routeCount != nil {
+            areaIllustrations[area.id] = area.rock
+        }
+        return catalog
+    }
+
+    private func loadDiscovery(near location: CLLocation?, preferences: ProfilePreferences,
+                               excluding ticked: Set<String>) async throws -> SearchDiscovery {
         let revision = connectionRevision
         if !isOffline {
             do {

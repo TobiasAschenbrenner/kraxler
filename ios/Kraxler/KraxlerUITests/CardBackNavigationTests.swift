@@ -2,7 +2,7 @@ import XCTest
 
 @MainActor
 final class CardBackNavigationTests: XCTestCase {
-    private func swipeRight(_ app: XCUIApplication, from x: CGFloat = 14, distance: CGFloat = 170) {
+    private func swipeRight(_ app: XCUIApplication, from x: CGFloat = 14, distance: CGFloat = 295) {
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.72))
             .withOffset(CGVector(dx: x, dy: 0))
         start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: distance, dy: 0)),
@@ -41,22 +41,137 @@ final class CardBackNavigationTests: XCTestCase {
         XCTAssertFalse(back.exists)
     }
 
-    func testOnlyLeadingEdgeGoesBackFromProfileChildren() {
+    func testMapCardSwitchesAndCompactTitles() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "light", extra: ["-ui-test-long-library"])
+        app.buttons["map-profile-button"].tap()
+        let settingsClose = app.buttons["profile-close"]
+        waitForStablePosition(of: settingsClose)
+        let position = settingsClose.frame
+        for (button, close) in [("map-search-button", "map-search-close"),
+                                ("map-profile-button", "profile-close"),
+                                ("map-library-button", "library-close")] {
+            app.buttons[button].tap()
+            let next = app.buttons[close]
+            XCTAssertTrue(next.waitForExistence(timeout: 4))
+            XCTAssertEqual(next.frame, position)
+        }
+
+        app.buttons["library-grabber"].tap()
+        waitForStablePosition(of: app.buttons["library-grabber"])
+        app.collectionViews.firstMatch.swipeUp()
+        let library = app.staticTexts["library-title"]
+        XCTAssertEqual(library.frame.midX, app.frame.midX, accuracy: 1)
+        let height = library.frame.height
+        func checkHeading(_ name: String) {
+            let text = app.staticTexts[name]
+            XCTAssertTrue(text.waitForExistence(timeout: 4))
+            XCTAssertEqual(text.frame.midX, app.frame.midX, accuracy: 1)
+            // The filter title can wrap at narrow widths without shrinking the font.
+            let lines: CGFloat = name == "Map & Area Filters" && text.frame.height > height * 1.5 ? 2 : 1
+            XCTAssertEqual(text.frame.height, height * lines, accuracy: 1)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "\(name) heading"
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+        checkHeading("library-title")
+        app.buttons["library-close"].tap()
+        app.buttons["map-filter-button"].tap()
+        checkHeading("Map & Area Filters")
+        app.buttons["Back"].tap()
+        openExpandedProfile(in: app)
+        app.buttons["profile-account"].tap()
+        checkHeading("Account")
+        app.buttons["Back"].tap()
+        let settings = app.staticTexts["profile-title"]
+        let original = settings.frame
+        app.collectionViews.firstMatch.swipeUp()
+        // The entire list fits on some larger devices.
+        if settings.frame.height < original.height { checkHeading("profile-title") }
+    }
+
+    func testFullHeightLightCardReturnsByDragAndTap() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "light")
+        let handle = openExpandedProfile(in: app)
+        let account = app.buttons["profile-account"]
+        account.tap()
+        let edit = app.buttons["profile-edit"]
+        waitForStablePosition(of: edit)
+        let frame = edit.frame
+        edit.tap()
+        let save = app.buttons["profile-save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.72))
+        let end = start.withOffset(CGVector(dx: app.frame.width * 0.68, dy: 0))
+        start.press(forDuration: 0.1, thenDragTo: end,
+                    withVelocity: XCUIGestureVelocity(rawValue: 160), thenHoldForDuration: 0.6)
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        waitForStablePosition(of: edit)
+        XCTAssertEqual(edit.frame, frame)
+
+        edit.tap()
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        app.buttons["Back"].tap()
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        waitForStablePosition(of: edit)
+        XCTAssertEqual(edit.frame, frame)
+        app.buttons["Back"].tap()
+        XCTAssertTrue(account.waitForExistence(timeout: 5))
+        waitForStablePosition(of: account)
+        XCTAssertEqual(handle.value as? String, "Expanded")
+    }
+
+    func testBackTracksAndCancelsFromInsideSettingsCards() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark")
         app.buttons["map-profile-button"].tap()
+        let account = app.buttons["profile-account"]
+        waitForStablePosition(of: account)
+        let closeFrame = app.buttons["profile-close"].frame
+        account.tap()
         let edit = app.buttons["profile-edit"]
         waitForStablePosition(of: edit)
+        XCTAssertTrue(app.staticTexts["Account"].exists)
+        XCTAssertTrue(edit.label.contains("Edit account"))
+        let back = app.buttons["Back"]
+        let original = back.frame
+        XCTAssertEqual(app.buttons["account-close"].frame, closeFrame)
         edit.tap()
         let save = app.buttons["profile-save"]
         XCTAssertTrue(save.waitForExistence(timeout: 5))
         checkHeaderAction(save, in: app)
-        swipeRight(app, from: 125)
+        XCTAssertEqual(back.frame, original)
+        XCTAssertFalse(app.buttons["account-close"].exists)
+        XCTAssertFalse(app.staticTexts["profile-email"].exists)
+        XCTAssertFalse(app.buttons["profile-delete-account"].exists)
+        swipeRight(app, from: app.frame.midX, distance: 80)
         XCTAssertTrue(save.isHittable)
+        XCTAssertFalse(app.buttons["account-close"].exists)
         swipeRight(app, distance: 18)
         XCTAssertTrue(save.isHittable)
+        // Release partway through a slow drag. UIKit should cancel the pop
+        // and leave both the editor and its Back action in place.
+        swipeRight(app, distance: 110)
+        XCTAssertTrue(save.isHittable)
+        XCTAssertEqual(back.frame, original)
+        swipeRight(app, from: app.frame.width * 0.3, distance: app.frame.width * 0.64)
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        XCTAssertEqual(back.frame, original)
+        XCTAssertEqual(app.buttons["account-close"].frame, closeFrame)
+        app.buttons["profile-change-email"].tap()
+        XCTAssertTrue(app.textFields["change-email-address"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["change-email-close"].frame, closeFrame)
+        XCTAssertEqual(back.frame, original)
         swipeRight(app)
         XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        XCTAssertEqual(back.frame, original)
+        XCTAssertEqual(app.buttons["account-close"].frame, closeFrame)
+        swipeRight(app, from: app.frame.width * 0.3, distance: app.frame.width * 0.64)
+        XCTAssertTrue(account.waitForExistence(timeout: 5))
+        XCTAssertFalse(back.exists)
         let grabber = app.buttons["profile-grabber"]
         XCTAssertEqual(grabber.value as? String, "Collapsed")
         grabber.swipeUp()
@@ -66,10 +181,10 @@ final class CardBackNavigationTests: XCTestCase {
         XCTAssertTrue(preferencesSave.waitForExistence(timeout: 5))
         checkHeaderAction(preferencesSave, in: app)
         swipeRight(app)
-        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        XCTAssertTrue(account.waitForExistence(timeout: 5))
         XCTAssertEqual(grabber.value as? String, "Expanded")
         swipeRight(app)
-        XCTAssertTrue(edit.isHittable)
+        XCTAssertTrue(account.isHittable)
     }
 
     private func checkHeaderAction(_ action: XCUIElement, in app: XCUIApplication) {
@@ -107,12 +222,17 @@ final class CardBackNavigationTests: XCTestCase {
         XCTAssertTrue(app.buttons["area-route-back"].waitForExistence(timeout: 5))
         let showArea = app.buttons["route-show-area"]
         XCTAssertTrue(showArea.waitForExistence(timeout: 4))
+        swipeRight(app, distance: 100)
+        XCTAssertTrue(showArea.isHittable)
+        XCTAssertTrue(app.buttons["area-route-back"].isHittable)
         swipeRight(app)
         XCTAssertTrue(route.waitForExistence(timeout: 5))
         XCTAssertFalse(showArea.exists)
         app.buttons["route-filter-button"].tap()
         let apply = app.buttons["filters-apply"]
         XCTAssertTrue(apply.waitForExistence(timeout: 5))
+        swipeRight(app, distance: 100)
+        XCTAssertTrue(apply.isHittable)
         checkHeaderAction(app.buttons["filters-clear"], in: app)
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Filter action in light mode"
@@ -146,6 +266,10 @@ final class CardBackNavigationTests: XCTestCase {
             waitForStablePosition(of: grabber)
             XCTAssertEqual(grabber.value as? String, height)
             XCTAssertTrue(open.waitForExistence(timeout: 5))
+            swipeRight(app, from: app.frame.midX, distance: 80)
+            XCTAssertTrue(open.isHittable)
+            XCTAssertTrue(app.buttons["downloads-back"].isHittable)
+            XCTAssertFalse(app.buttons["profile-close"].exists)
             row.swipeLeft()
             XCTAssertTrue(trash.waitForExistence(timeout: 4))
             XCTAssertTrue(trash.isHittable)
@@ -158,12 +282,13 @@ final class CardBackNavigationTests: XCTestCase {
             XCTAssertTrue(open.isHittable)
             open.tap()
             XCTAssertTrue(app.buttons["area-downloads-back"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["area-detail-close"].isHittable)
             swipeRight(app)
             XCTAssertTrue(open.waitForExistence(timeout: 5))
             XCTAssertEqual(grabber.value as? String, height)
         }
-        swipeRight(app)
-        XCTAssertTrue(app.buttons["profile-edit"].waitForExistence(timeout: 5))
+        swipeRight(app, from: app.frame.width * 0.3, distance: app.frame.width * 0.64)
+        XCTAssertTrue(app.buttons["profile-account"].waitForExistence(timeout: 5))
         XCTAssertEqual(grabber.value as? String, "Collapsed")
     }
 }

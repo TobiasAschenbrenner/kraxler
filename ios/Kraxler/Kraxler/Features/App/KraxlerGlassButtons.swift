@@ -120,6 +120,8 @@ struct CardBackButton: View {
 }
 
 struct CardCloseButton: View {
+    var identifier = "Close"
+    var label: LocalizedStringKey = "Close"
     let action: () -> Void
 
     var body: some View {
@@ -127,6 +129,7 @@ struct CardCloseButton: View {
             Image(systemName: "xmark")
         }
         .buttonStyle(KraxlerIconButtonStyle(inCard: true))
-        .accessibilityLabel("Close")
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
     }
 }

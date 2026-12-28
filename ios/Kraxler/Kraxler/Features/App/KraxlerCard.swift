@@ -34,9 +34,15 @@ struct KraxlerCard<Content: View>: View {
             // home indicator and keyboard inside the scrollable safe area.
             .safeAreaPadding(.bottom, max(0, bottomInset - margin))
             .environment(\.isMapCardExpanded, isExpanded)
+            .environment(\.mapCardBottomInset, bottomInset)
             .geometryGroup()
             .frame(maxWidth: .infinity)
             .frame(height: min(height, max(half, travel)) - margin, alignment: .top)
+            .overlayPreferenceValue(CardNavigationControls.self) { controls in
+                CardNavigationOverlay(controls: controls)
+                    .accessibilityHidden(backdropBlur > 0)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
             // Blur only the contents. Blurring the solid backing also fades its
             // outer pixels, letting the map show through a full-height card.
             .blur(radius: backdropBlur)
@@ -170,6 +176,25 @@ struct CardSurface: ViewModifier, Animatable {
     }
 }
 
+extension View {
+    func cardPageBackground() -> some View {
+        containerBackground(for: .navigation) { CardPageBackground() }
+    }
+}
+
+// A transparent page exposes the shadow behind the navigation stack
+// until the back animation finishes. Keep the glass on the outer card
+// during resizing and give only fully expanded pages a solid backing.
+private struct CardPageBackground: View {
+    @Environment(\.cardExpansion) private var expansion
+
+    var body: some View {
+        (expansion == 1 ? KraxlerDesign.cardBackground : Color.clear)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+    }
+}
+
 // The visible destination supplies its floating action. Only the outer card positions it.
 nonisolated enum CardAction: View {
     case area(AreaActionPill)
@@ -204,6 +229,7 @@ struct MapCardActions {
 extension EnvironmentValues {
     // Stable across a drag, including the floating card's side margins.
     @Entry var mapCardWidth: CGFloat?
+    @Entry var mapCardBottomInset: CGFloat = 0
     @Entry var isMapCardExpanded = true
     @Entry var mapBackdropBlur: CGFloat = 0
     @Entry var mapCardActions: MapCardActions?

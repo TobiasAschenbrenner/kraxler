@@ -5,7 +5,7 @@ struct RouteLogControls: View {
     let store: PersonalRoutesStore
     let areaName: String?
     let climbingAreaID: String?
-    let localTopo: URL?
+    let illustration: String
 
     @Environment(AuthSession.self) private var authSession
     @State private var isLoading = true
@@ -26,10 +26,9 @@ struct RouteLogControls: View {
             onTick: { await change(.tick) }
         )
         .task(id: authSession.account?.id) { await loadStatus() }
-        .fullScreenCover(item: $stamp) { stamp in
-            SummitStampView(stamp: stamp, undo: undoTick, done: { present(nil) })
-                .presentationBackground(.clear)
-        }
+        .preference(key: SummitStampPreference.self, value: stamp.map { tick in
+            SummitStampView(stamp: tick, undo: undoTick, done: { stamp = nil })
+        })
     }
 
     private func loadStatus() async {
@@ -63,7 +62,7 @@ struct RouteLogControls: View {
             errorMessage = nil
             if action == .tick, !previous.isTicked, confirmed.isTicked {
                 let name = areaName ?? store.routes.first { $0.id == route.id }?.areaName
-                present(SummitStamp(route: route, area: name, localTopo: localTopo, tickedAt: confirmed.tickedAt))
+                stamp = SummitStamp(route: route, area: name, illustration: illustration, tickedAt: confirmed.tickedAt)
             }
         } catch is CancellationError {
             return
@@ -75,7 +74,7 @@ struct RouteLogControls: View {
     private func undoTick() async throws {
         let confirmed = try await update(saved: state.isSaved, ticked: false)
         guard !confirmed.isTicked else { throw APIClientError.invalidResponse }
-        present(nil)
+        stamp = nil
     }
 
     private func update(saved: Bool, ticked: Bool) async throws -> PersonalRouteState {
@@ -83,12 +82,5 @@ struct RouteLogControls: View {
             route: route, areaName: areaName, climbingAreaID: climbingAreaID,
             isSaved: saved, isTicked: ticked
         )
-    }
-
-    private func present(_ value: SummitStamp?) {
-        // The stamp handles its own animation, including Reduce Motion.
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) { stamp = value }
     }
 }

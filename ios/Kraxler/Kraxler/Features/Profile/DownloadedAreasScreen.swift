@@ -10,7 +10,7 @@ struct DownloadedAreasScreen: View {
         downloadList
             .scrollingCardHeader { header }
             .cardBackNavigation()
-            .containerBackground(.clear, for: .navigation)
+            .cardPageBackground()
             .tint(KraxlerDesign.accent)
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .bottom) {
@@ -37,9 +37,7 @@ struct DownloadedAreasScreen: View {
     }
 
     private var header: some View {
-        CardHeader {
-            CardBackButton()
-                .accessibilityIdentifier("downloads-back")
+        CardHeader(backID: "downloads-back") {
             Text("Downloads")
                 .font(KraxlerDesign.navigationTitle)
                 .frame(maxWidth: .infinity)

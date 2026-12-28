@@ -9,72 +9,67 @@ struct ProfileScreen<Downloads: View>: View {
     @ViewBuilder let downloads: () -> Downloads
 
     @Environment(AuthSession.self) private var authSession
+    @Environment(\.mapCardBottomInset) private var bottomInset
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
-    @State private var signOutErrorMessage: String?
-    @State private var editing = false
+    @State private var showingAccount = false
 
     var body: some View {
         NavigationStack {
-            // Keep the Form's viewport flush with the rounded edge during a
-            // resize. Only the end of the scroll content needs home-indicator space.
-            GeometryReader { bounds in
-                settings
-                    .contentMargins(.bottom, bounds.safeAreaInsets.bottom, for: .scrollContent)
-                    .ignoresSafeArea(.container, edges: .bottom)
-            }
-            .scrollingCardHeader {
-                CardTitleHeader(title: "Profile", identifier: "profile", closeCard: closeCard)
-            }
-            .containerBackground(.clear, for: .navigation)
-            .toolbar(.hidden, for: .navigationBar)
-            .tint(KraxlerDesign.accent)
-            .navigationDestination(isPresented: $editing) {
-                EditProfileScreen(
-                    profile: store.value,
-                    account: authSession.account,
-                    supportsAccountDeletion: store.supportsAccountDeletion,
-                    apiClient: apiClient
-                ) { store.value = $0 }
-            }
-            .alert(
-                "Sign out failed",
-                isPresented: Binding(
-                    get: { signOutErrorMessage != nil },
-                    set: { if !$0 { signOutErrorMessage = nil } }
-                )
-            ) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(signOutErrorMessage ?? "Please try again.")
-            }
+            // The outer card already knows the home indicator inset. Reading
+            // the moving edge here would rebuild the form on every drag frame.
+            settings
+                .ignoresSafeArea(.container, edges: .bottom)
+                .scrollingCardHeader(centersTitle: true) {
+                    CardTitleHeader(title: "Settings", identifier: "profile", closeCard: closeCard)
+                }
+                .navigationDestination(isPresented: $showingAccount) {
+                    KraxlerAccountScreen(store: store, apiClient: apiClient, isOffline: isOffline, closeCard: closeCard)
+                }
+                .cardPageBackground()
+                .toolbar(.hidden, for: .navigationBar)
+                .tint(KraxlerDesign.accent)
         }
         .accessibilityIdentifier("profile-screen")
     }
 
     private var settings: some View {
         Form {
-            ProfileIdentityHeader(
-                profile: store.value,
-                account: authSession.account,
-                loadFailed: store.loadFailed,
-                edit: isOffline ? nil : { editing = true },
-                retry: { await store.load(using: apiClient) }
-            )
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-            .listSectionSpacing(KraxlerDesign.controlSpacing)
-            .id("profile-identity")
+            Section {
+                accountLink
+                    .id("profile-identity")
+                if store.loadFailed && !isOffline {
+                    Button("Retry loading profile", systemImage: "arrow.clockwise") {
+                        Task { await store.load(using: apiClient) }
+                    }
+                }
+            }
+            .listRowBackground(CardSectionFill(\.group))
             preferencesSection
             downloadsSection
             appearanceSection
             MapHandSection()
-            accountSection
             aboutSection
         }
+        .contentMargins(.bottom, bottomInset, for: .scrollContent)
+        .contentMargins(.top, 4, for: .scrollContent)
         .cardScrolling(firstRow: "profile-identity")
         .listSectionSpacing(.compact)
-        .contentMargins(.top, 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
+    }
+
+    private var accountLink: some View {
+        let name = store.displayName(for: authSession)
+        return Button {
+            showingAccount = true
+        } label: {
+            ProfileIdentityHeader(name: name, image: authSession.profileIdentity.image)
+        }
+        .buttonStyle(.plain)
+        .listRowInsets(EdgeInsets(top: 0, leading: KraxlerDesign.pagePadding,
+                                 bottom: 0, trailing: KraxlerDesign.pagePadding))
+        .accessibilityLabel(name)
+        .accessibilityValue("Account")
+        .accessibilityIdentifier("profile-account")
     }
 
     private var preferencesSection: some View {
@@ -122,26 +117,6 @@ struct ProfileScreen<Downloads: View>: View {
                 KraxlerSettingsLabel(title: "Mobile downloads", systemImage: "antenna.radiowaves.left.and.right")
             }
             .accessibilityIdentifier("profile-mobile-downloads")
-        }
-        .listRowBackground(CardSectionFill(\.group))
-    }
-
-    private var accountSection: some View {
-        Section("Account") {
-            Button(role: .destructive) {
-                do {
-                    try authSession.signOut()
-                } catch {
-                    signOutErrorMessage = error.localizedDescription
-                }
-            } label: {
-                KraxlerSettingsLabel(
-                    title: "Sign out",
-                    systemImage: "rectangle.portrait.and.arrow.right",
-                    color: KraxlerDesign.warning
-                )
-            }
-            .accessibilityIdentifier("profile-sign-out")
         }
         .listRowBackground(CardSectionFill(\.group))
     }

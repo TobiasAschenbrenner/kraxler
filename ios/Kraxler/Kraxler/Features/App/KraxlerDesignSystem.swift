@@ -127,6 +127,21 @@ private struct KraxlerTopographicPattern: View {
     }
 }
 
+private struct CardHeadingFont: ViewModifier {
+    @ScaledMetric(relativeTo: .largeTitle) private var expandedSize: CGFloat = 30
+    let compact: Bool
+
+    func body(content: Content) -> some View {
+        content.font(compact ? KraxlerDesign.navigationTitle : .system(size: expandedSize, weight: .bold))
+    }
+}
+
+extension View {
+    func cardHeadingFont(compact: Bool) -> some View {
+        modifier(CardHeadingFont(compact: compact))
+    }
+}
+
 struct KraxlerSettingsLabel: View {
     let title: String
     let systemImage: String

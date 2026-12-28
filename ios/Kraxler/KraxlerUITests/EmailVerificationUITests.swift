@@ -108,7 +108,7 @@ final class EmailVerificationUITests: XCTestCase {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-confirm-email", "-ui-test-email-revoked"])
         openExpandedProfile(in: app)
-        app.buttons["profile-edit"].tap()
+        app.buttons["profile-account"].tap()
         app.buttons["profile-change-email"].tap()
         let address = app.textFields["change-email-address"]
         address.tap()
@@ -168,7 +168,7 @@ final class EmailVerificationUITests: XCTestCase {
         skip.tap()
         XCTAssertTrue(app.buttons["map-search-button"].waitForExistence(timeout: 8))
         openExpandedProfile(in: app)
-        XCTAssertEqual(app.staticTexts["profile-name"].label, "Climber")
+        XCTAssertEqual(app.buttons["profile-account"].label, "Climber")
         app.terminate()
         app.launch()
         XCTAssertTrue(app.buttons["map-search-button"].waitForExistence(timeout: 8))
@@ -185,7 +185,7 @@ final class EmailVerificationUITests: XCTestCase {
             XCTAssertTrue(app.buttons["map-profile-button"].waitForExistence(timeout: 8))
             XCTAssertFalse(app.staticTexts["verification-title"].exists)
             openExpandedProfile(in: app)
-            app.buttons["profile-edit"].tap()
+            app.buttons["profile-account"].tap()
             let email = app.staticTexts["profile-email"]
             XCTAssertTrue(email.waitForExistence(timeout: 5))
             XCTAssertEqual(email.label, provider == "Apple" ? "climber@icloud.com" : "climber@gmail.com")
@@ -195,11 +195,11 @@ final class EmailVerificationUITests: XCTestCase {
         }
     }
 
-    func testChangeEmailWithConfirmationInsideEditProfile() {
+    func testChangeEmailWithConfirmationReturnsToAccount() {
         continueAfterFailure = false
         let app = launchApp(appearance: "light", extra: ["-ui-test-confirm-email", "-ui-test-reauth"])
         openExpandedProfile(in: app)
-        app.buttons["profile-edit"].tap()
+        app.buttons["profile-account"].tap()
         let row = app.buttons["profile-change-email"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
@@ -233,7 +233,8 @@ final class EmailVerificationUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["verification-title"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["profile-email-updated"].waitForExistence(timeout: 14))
         XCTAssertTrue(row.exists)
-        XCTAssertEqual(row.value as? String, "new@example.com")
-        XCTAssertTrue(app.textFields["profile-name-field"].exists)
+        XCTAssertEqual(app.staticTexts["profile-email"].label, "new@example.com")
+        XCTAssertTrue(app.buttons["profile-edit"].exists)
+        XCTAssertFalse(app.textFields["profile-name-field"].exists)
     }
 }

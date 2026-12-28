@@ -8,6 +8,12 @@ struct LibraryScreen: View {
         var id: String { rawValue }
     }
 
+    // Only the initial picker travels with the large title. A picker
+    // revealed on a reverse scroll sits below the centered title.
+    private enum PickerPosition {
+        case withTitle, hidden, belowCompactTitle
+    }
+
     private struct LibraryRequest: Equatable {
         let accountID: String?
         let connectionRevision: Int
@@ -21,7 +27,7 @@ struct LibraryScreen: View {
     @Environment(AuthSession.self) private var authSession
     @Environment(\.isMapCardExpanded) private var expanded
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var hidePicker = false
+    @State private var pickerPosition = PickerPosition.withTitle
     @State private var scrollExtreme: CGFloat = 0
     @State private var selectedSection: LibrarySection = .saved
 
@@ -48,28 +54,31 @@ struct LibraryScreen: View {
 
     private var libraryContent: some View {
         let groups = groupedRoutes
-        let compact = expanded && hidePicker && !groups.isEmpty
+        let compact = expanded && pickerPosition == .hidden && !groups.isEmpty
         return ZStack {
             routeList(groups)
         }
-        .scrollingCardHeader(compact: compact, showsMaterial: !groups.isEmpty) {
+        .scrollingCardHeader(compact: compact, showsMaterial: !groups.isEmpty, centersTitle: true) {
             CardTitleHeader(title: "Library", identifier: "library", closeCard: closeCard)
             if !compact {
-                sectionPicker
-                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -10)))
-                if case .loaded = personalRoutesStore.loadState {
-                    LibrarySyncStatus(store: personalRoutesStore)
+                VStack(spacing: 0) {
+                    sectionPicker
+                    if case .loaded = personalRoutesStore.loadState {
+                        LibrarySyncStatus(store: personalRoutesStore)
+                    }
                 }
+                .modifier(CardTitleLift(followsTitle: pickerPosition == .withTitle))
+                .transition(.opacity)
             }
         }
         .onChange(of: selectedSection) { resetPicker() }
         .onChange(of: groups.isEmpty) { resetPicker() }
         .onChange(of: expanded) { resetPicker() }
-        .containerBackground(.clear, for: .navigation)
+        .cardPageBackground()
     }
 
     private func resetPicker() {
-        hidePicker = false
+        pickerPosition = .withTitle
         scrollExtreme = 0
     }
 
@@ -77,16 +86,26 @@ struct LibraryScreen: View {
     // A small reversal should reveal the picker, but finger jitter should not.
     private func updatePicker(at offset: CGFloat) {
         guard expanded else { return }
-        if hidePicker {
+        // Whenever the large title is visible, the picker is back at its
+        // starting point too, even if a drag stops just shy of the top.
+        let next: PickerPosition
+        if offset < CardTitlePosition.handoff {
+            scrollExtreme = 0
+            guard pickerPosition != .withTitle else { return }
+            next = .withTitle
+        } else if pickerPosition == .hidden {
             scrollExtreme = max(scrollExtreme, offset)
-            guard offset <= 2 || scrollExtreme - offset >= 14 else { return }
+            guard scrollExtreme - offset >= 14 else { return }
+            scrollExtreme = offset
+            next = .belowCompactTitle
         } else {
             scrollExtreme = min(scrollExtreme, offset)
-            guard offset >= 48, offset - scrollExtreme >= 24 else { return }
+            guard offset - scrollExtreme >= CardTitlePosition.handoff else { return }
+            scrollExtreme = offset
+            next = .hidden
         }
-        scrollExtreme = offset
-        withAnimation(KraxlerDesign.headerAnimation(compacting: !hidePicker, reduceMotion: reduceMotion)) {
-            hidePicker.toggle()
+        withAnimation(KraxlerDesign.headerAnimation(compacting: next == .hidden, reduceMotion: reduceMotion)) {
+            pickerPosition = next
         }
     }
 
@@ -164,10 +183,11 @@ struct LibraryScreen: View {
         .contentMargins(.top, 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
-            // Exclude overscroll, especially the bounce at the end of the list.
+            // Follow the title through its handoff even on a short list.
+            // Ignore bounce past the last row when detecting a reversal.
             let inset = geometry.contentInsets
             let end = geometry.contentSize.height + inset.top + inset.bottom - geometry.containerSize.height
-            return max(0, min(end, geometry.contentOffset.y + inset.top))
+            return max(0, min(max(CardTitlePosition.handoff, end), geometry.contentOffset.y + inset.top))
         } action: { _, offset in
             updatePicker(at: offset)
         }

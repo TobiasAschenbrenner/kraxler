@@ -2,17 +2,16 @@ import CoreLocation
 import SwiftUI
 
 struct SearchLanding: View {
-    enum Page { case areas, recents }
+    private enum Page: Hashable { case areas, recents }
 
     let repository: ClimbingRepository
     let history: SearchHistory
     let preferences: ProfilePreferences
     let ticked: Set<String>
     let location: CLLocation?
-    @Binding var page: Page?
+    @Binding var path: NavigationPath
     let dismissKeyboard: () -> Void
     let openArea: (ClimbingArea) -> Void
-    let openRoute: (SearchRoute) -> Void
     let closeCard: () -> Void
 
     @State private var suggestions: [SearchRoute] = []
@@ -47,8 +46,18 @@ struct SearchLanding: View {
                 Color.clear
             }
         }
-        .overlay(alignment: .bottom) {
-            if !removed.isEmpty { undoToast }
+        .overlay(alignment: .bottom) { undoToast }
+        .navigationDestination(for: Page.self) { page in
+            if let catalog {
+                details(page, catalog: catalog)
+                    .overlay(alignment: .bottom) { undoToast }
+                    .cardPageBackground()
+                    .toolbar(.hidden, for: .navigationBar)
+            }
+        }
+        // Never keep a list of online-only areas visible after going offline.
+        .onChange(of: request.revision) {
+            if !path.isEmpty { path = NavigationPath() }
         }
         .task(id: request) {
             failed = false
@@ -57,71 +66,66 @@ struct SearchLanding: View {
                 let matches = await result.suggestedRoutes(for: preferences, excluding: ticked)
                 try Task.checkCancellation()
                 guard request.revision == repository.connectionRevision else { return }
-                if result.areas.isEmpty && page == .areas
-                    || result.recents(history.visits).isEmpty && page == .recents {
-                    page = nil
-                }
                 suggestions = matches
                 catalog = result
                 loadedRevision = request.revision
             } catch {
                 guard !Task.isCancelled else { return }
-                page = nil
                 failed = true
             }
         }
-        .task(id: removed) {
-            guard !removed.isEmpty else { return }
-            do { try await Task.sleep(for: .seconds(5)) } catch { return }
-            removed = []
-        }
     }
 
-    @ViewBuilder
+    private func areaTitle(_ catalog: SearchDiscovery) -> LocalizedStringKey {
+        catalog.source == .offline ? "Downloaded areas"
+            : catalog.areas.first?.metres == nil ? "Suggested areas" : "Nearby areas"
+    }
+
     private func loaded(_ catalog: SearchDiscovery) -> some View {
         let recents = catalog.recents(history.visits)
-        let areaTitle: LocalizedStringKey = catalog.source == .offline ? "Downloaded areas"
-            : catalog.areas.first?.metres == nil ? "Suggested areas" : "Nearby areas"
-        switch page {
-        case nil:
-            ScrollView {
-                VStack(alignment: .leading, spacing: KraxlerDesign.sectionGroupSpacing) {
-                    if !catalog.areas.isEmpty {
-                        section(areaTitle, destination: .areas) {
-                            SearchAreaStrip(areas: catalog.nearbyAreas, select: selectArea)
-                        }
+        return ScrollView {
+            VStack(alignment: .leading, spacing: KraxlerDesign.sectionGroupSpacing) {
+                if !catalog.areas.isEmpty {
+                    section(areaTitle(catalog), destination: .areas) {
+                        SearchAreaStrip(areas: catalog.nearbyAreas, select: selectArea)
                     }
-                    if !recents.isEmpty {
-                        section("Recents", destination: .recents) {
-                            recentPages(Array(recents.prefix(SearchHistory.previewLimit)))
-                        }
+                }
+                if !recents.isEmpty {
+                    section("Recents", destination: .recents) {
+                        recentPages(Array(recents.prefix(SearchHistory.previewLimit)))
                     }
-                    if !suggestions.isEmpty {
-                        section("Suggested routes") {
-                            SearchRows(items: suggestions) { item in
-                                Button {
-                                    dismissKeyboard()
-                                    if let route = item.route {
-                                        history.record(route: route, parentID: item.area?.id)
-                                    }
-                                    openRoute(item)
-                                } label: {
-                                    DiscoveryRow(route: item)
+                }
+                if !suggestions.isEmpty {
+                    section("Suggested routes") {
+                        SearchRows(items: suggestions) { item in
+                            Button {
+                                dismissKeyboard()
+                                if let route = item.route {
+                                    history.record(route: route, parentID: item.area?.id)
                                 }
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("suggested-route-\(item.id)")
+                                path.append(item)
+                            } label: {
+                                DiscoveryRow(route: item)
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("suggested-route-\(item.id)")
                         }
                     }
                 }
-                .padding(.horizontal, KraxlerDesign.pagePadding)
-                .padding(.top, KraxlerDesign.cardContentGap)
-                .padding(.bottom, KraxlerDesign.sectionGroupSpacing)
             }
-            .scrollDismissesKeyboard(.interactively)
-            .cardScrolling()
+            .padding(.horizontal, KraxlerDesign.pagePadding)
+            .padding(.top, KraxlerDesign.cardContentGap)
+            .padding(.bottom, KraxlerDesign.sectionGroupSpacing)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .cardScrolling()
+    }
+
+    @ViewBuilder
+    private func details(_ page: Page, catalog: SearchDiscovery) -> some View {
+        switch page {
         case .areas:
-            detail(areaTitle) {
+            detail(areaTitle(catalog)) {
                 let list = catalog.source == .offline ? catalog.areas : catalog.nearbyAreas
                 LazyVStack(spacing: 0) {
                     ForEach(list) { area in
@@ -134,11 +138,12 @@ struct SearchLanding: View {
                     }
                 }
                 .background {
-                    CardSectionFill(\.result)
+                    CardSectionFill(\.group)
                         .clipShape(.rect(cornerRadius: KraxlerDesign.cardRadius))
                 }
             }
         case .recents:
+            let recents = catalog.recents(history.visits)
             detail("Recents") {
                 historyGroup("This week", items: recents.filter { $0.visit.isThisWeek() }, all: recents)
                 historyGroup("Older", items: recents.filter { !$0.visit.isThisWeek() }, all: recents)
@@ -159,10 +164,10 @@ struct SearchLanding: View {
                 Button {
                     dismissKeyboard()
                     actions?.expand()
-                    page = destination
+                    path.append(destination)
                 } label: {
                     HStack(spacing: 6) {
-                        Text(title)
+                        Text(title).foregroundStyle(.secondary)
                         Image(systemName: "chevron.forward")
                             .font(.subheadline.weight(.bold)).foregroundStyle(.secondary)
                     }
@@ -175,6 +180,7 @@ struct SearchLanding: View {
                 .accessibilityIdentifier(destination == .areas ? "search-all-areas" : "search-all-recents")
             } else {
                 Text(title)
+                    .foregroundStyle(.secondary)
                     .font(KraxlerDesign.navigationTitle)
                     .padding(.leading, 8)
                     .accessibilityAddTraits(.isHeader)
@@ -193,16 +199,9 @@ struct SearchLanding: View {
         }
         .cardScrolling()
         .scrollingCardHeader {
-            CardHeader {
-                CardBackButton().accessibilityIdentifier("search-discovery-back")
-                Text(title)
-                    .font(KraxlerDesign.navigationTitle)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityAddTraits(.isHeader)
-                CardCloseButton(action: closeCard)
-            }
+            CardDetailHeader(title: title, backID: "search-discovery-back", close: CardCloseButton(action: closeCard))
         }
-        .cardBackNavigation { page = nil }
+        .cardBackNavigation()
     }
 
     @ViewBuilder
@@ -263,7 +262,7 @@ struct SearchLanding: View {
                     history.revisit(item.visit)
                     switch item.destination {
                     case .area(let area): openArea(area.area)
-                    case .route(let route): openRoute(route)
+                    case .route(let route): path.append(route)
                     }
                 } label: {
                     DiscoveryRow(recent: item)
@@ -288,11 +287,22 @@ struct SearchLanding: View {
     private func remove(_ items: [SearchDiscovery.Recent], total: Int) {
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.2)) {
             history.remove(Set(items.map(\.id)))
-            if items.count == total { page = nil }
+            if items.count == total && !path.isEmpty { path.removeLast() }
         }
     }
 
+    @ViewBuilder
     private var undoToast: some View {
+        if !removed.isEmpty {
+            undoMessage
+                .task(id: removed) {
+                    do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                    removed = []
+                }
+        }
+    }
+
+    private var undoMessage: some View {
         HStack(spacing: 18) {
             Text(removed.count == 1 ? "1 item cleared" : "\(removed.count) items cleared")
             Button("Undo") {

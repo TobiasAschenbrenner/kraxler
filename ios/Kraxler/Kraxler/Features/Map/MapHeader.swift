@@ -57,7 +57,7 @@ struct MapHeader: View {
             .opacity(profileOpacity)
             .allowsHitTesting(profileOpacity > 0)
             .accessibilityHidden(profileOpacity == 0)
-            .accessibilityLabel("Profile")
+            .accessibilityLabel("Settings")
             .accessibilityIdentifier("map-profile-button")
         }
     }

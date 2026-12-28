@@ -75,7 +75,7 @@ private struct OnboardingScreen: View {
         }
         .background { KraxlerScreenBackground(showsTopography: true) }
         .tint(KraxlerDesign.accent)
-        .cardBackNavigation(enabled: choosingStyles) {
+        .cardBackNavigation(enabled: choosingStyles, local: true) {
             guard !finishing else { return }
             error = nil
             choosingStyles = false

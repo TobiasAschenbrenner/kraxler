@@ -10,7 +10,7 @@ final class LibraryCardTests: XCTestCase {
             waitForStablePosition(of: from)
             from.tap()
             if source == "change-email" {
-                app.buttons["profile-edit"].tap()
+                app.buttons["profile-account"].tap()
                 app.buttons["profile-change-email"].tap()
                 XCTAssertTrue(app.textFields["change-email-address"].waitForExistence(timeout: 4))
             }
@@ -51,9 +51,24 @@ final class LibraryCardTests: XCTestCase {
             start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: points)),
                         withVelocity: .slow, thenHoldForDuration: 0.3)
         }
-        drag(-310)
+        // The picker must follow even a drag too short to center the title.
+        let pickerTop = picker.frame.minY
+        let initialGap = pickerTop - original.maxY
+        let tinyStart = list.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.65))
+        tinyStart.press(forDuration: 0.1, thenDragTo: tinyStart.withOffset(CGVector(dx: 0, dy: -17)),
+                        withVelocity: XCUIGestureVelocity(rawValue: 80), thenHoldForDuration: 0.4)
+        XCTAssertLessThan(title.frame.minY, original.minY)
+        XCTAssertEqual(picker.frame.minY - title.frame.maxY, initialGap, accuracy: 1)
+        drag(-34)
         XCTAssertTrue(picker.waitForNonExistence(timeout: 3))
-        XCTAssertEqual(title.frame, original)
+        XCTAssertEqual(title.frame.midX, app.frame.midX, accuracy: 1)
+        XCTAssertLessThan(title.frame.height, original.height)
+        drag(-276)
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 3))
+        XCTAssertLessThan(title.frame.height, original.height)
+        let centered = title.frame
+        XCTAssertEqual(centered.midX, app.frame.midX, accuracy: 1)
+        XCTAssertEqual(title.frame.midY, original.midY, accuracy: 1)
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "Scrolled Library"
         shot.lifetime = .keepAlways
@@ -66,14 +81,16 @@ final class LibraryCardTests: XCTestCase {
         drag(38)
         XCTAssertTrue(picker.waitForExistence(timeout: 3))
         XCTAssertTrue(picker.buttons["Saved"].isSelected)
+        XCTAssertEqual(picker.frame.minY, pickerTop, accuracy: 1)
         XCTAssertEqual(row.frame.minY - before.minY, 38, accuracy: 10)
-        XCTAssertEqual(title.frame, original)
+        XCTAssertEqual(title.frame, centered)
         let first = app.buttons["library-route-marie-rose"]
         XCTAssertFalse(first.exists && first.isHittable)
         drag(-80)
         XCTAssertTrue(picker.waitForNonExistence(timeout: 3))
         list.swipeDown()
         XCTAssertTrue(picker.waitForExistence(timeout: 3))
+        XCTAssertEqual(title.frame, original)
         picker.buttons["Ticked"].tap()
         XCTAssertTrue(first.isHittable)
         picker.buttons["Saved"].tap()

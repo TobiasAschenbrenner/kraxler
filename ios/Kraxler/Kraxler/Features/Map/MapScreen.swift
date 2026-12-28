@@ -60,6 +60,9 @@ struct MapScreen: View {
                     }
                 }
         }
+        .overlayPreferenceValue(SummitStampPreference.self) { ticket in
+            if let ticket { ticket.id(ticket.stamp.id) }
+        }
         .tint(KraxlerDesign.accent)
         .task(id: climbingRepository.networkRevision) {
             guard !climbingRepository.isOffline else { return }
@@ -174,14 +177,22 @@ struct MapScreen: View {
     }
 
     private func cardPanel(_ card: MapCard) -> some View {
-        KraxlerCard(
+        let rootControls = CardNavigationControls.root(for: card, dismiss: closeCard)
+        return KraxlerCard(
             identifier: card.identifier,
             heightFraction: card.heightFraction,
             isExpanded: $isExpanded,
             translation: $cardDrag,
             onDismiss: closeCard
         ) {
-            cardContent(card).id(card).transition(.identity)
+            cardContent(card)
+                .id(card)
+                .transition(.identity)
+                // A new navigation stack can take a layout pass to publish its
+                // header. Keep the root button in the same slot during that gap.
+                .transformPreference(CardNavigationControls.self) { controls in
+                    if controls == nil { controls = rootControls }
+                }
         }
         .environment(\.mapCardActions, MapCardActions(
             expand: { isExpanded = true },
@@ -206,7 +217,7 @@ struct MapScreen: View {
             NavigationStack {
                 RouteFilterSheet(
                     filters: filters, preview: model.filterPreview, retry: model.retryFilterPreview,
-                    onBack: closeCard
+                    isMapFilter: true, onBack: closeCard
                 ) { filters = $0 }
             }
             .containerBackground(.clear, for: .navigation)

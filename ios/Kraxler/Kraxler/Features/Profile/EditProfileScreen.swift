@@ -3,7 +3,6 @@ import SwiftUI
 struct EditProfileScreen: View {
     @Environment(AuthSession.self) private var session
     private var account: AuthenticatedAccount? { session.account }
-    let supportsAccountDeletion: Bool
     let apiClient: APIClient
     let onSave: (UserProfile) -> Void
 
@@ -17,11 +16,9 @@ struct EditProfileScreen: View {
     init(
         profile: UserProfile?,
         account: AuthenticatedAccount?,
-        supportsAccountDeletion: Bool,
         apiClient: APIClient,
         onSave: @escaping (UserProfile) -> Void
     ) {
-        self.supportsAccountDeletion = supportsAccountDeletion
         self.apiClient = apiClient
         self.onSave = onSave
         _draft = State(initialValue: ProfileDraft(profile: profile, account: account))
@@ -46,41 +43,6 @@ struct EditProfileScreen: View {
             }
             .listRowBackground(sections.group)
 
-            Section("Email") {
-                if let account, account.provider == .password, let email = account.email {
-                    NavigationLink {
-                        ChangeEmailScreen(current: email)
-                    } label: {
-                        Text(email)
-                            .foregroundStyle(.primary)
-                            .accessibilityIdentifier("profile-email")
-                    }
-                    .disabled(isLoadingPhoto)
-                    .accessibilityLabel("Change email")
-                    .accessibilityValue(email)
-                    .accessibilityIdentifier("profile-change-email")
-                } else {
-                    Text(account?.email ?? "Not available")
-                        .accessibilityIdentifier("profile-email")
-                }
-            }
-            .listRowBackground(sections.group)
-
-            if supportsAccountDeletion {
-                Section("Account") {
-                    Button(role: .destructive) {
-                        editingName = false
-                        session.showDeletion = true
-                    } label: {
-                        KraxlerSettingsLabel(title: "Delete account", systemImage: "trash", color: KraxlerDesign.warning)
-                            .foregroundStyle(KraxlerDesign.warning)
-                    }
-                    .disabled(isLoadingPhoto)
-                    .accessibilityIdentifier("profile-delete-account")
-                }
-                .listRowBackground(sections.group)
-            }
-
             if let errorMessage {
                 Text(errorMessage).foregroundStyle(KraxlerDesign.warning).font(.subheadline)
             }
@@ -90,34 +52,18 @@ struct EditProfileScreen: View {
         .accessibilityHidden(isSaving)
         .cardScrolling(firstRow: "edit-portrait")
         .listSectionSpacing(.compact)
-        .contentMargins(.top, 0, for: .scrollContent)
+        .contentMargins(.top, AccountPortrait.editor.topInset, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .scrollingCardHeader {
-            CardFormHeader(title: "Edit Profile") {
+            CardFormHeader(title: "Edit account") {
                 Button("Save") { Task { await save() } }
                     .disabled(isSaving || isLoadingPhoto || draft.trimmedName.isEmpty || draft.nameTooLong)
                     .accessibilityIdentifier("profile-save")
             }
         }
         .cardBackNavigation()
-        .containerBackground(.clear, for: .navigation)
+        .cardPageBackground()
         .toolbar(.hidden, for: .navigationBar)
-        .safeAreaInset(edge: .bottom) {
-            if session.emailUpdated {
-                Label("Email updated", systemImage: "checkmark.circle.fill")
-                    .font(.headline)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 12)
-                    .glassEffect(in: .capsule)
-                    .padding(.bottom)
-                    .accessibilityIdentifier("profile-email-updated")
-                    .task {
-                        do { try await Task.sleep(for: .seconds(3)) } catch { return }
-                        session.clearEmailFeedback()
-                    }
-            }
-        }
-        .accessibilityHidden(session.showDeletion)
         .cardInputFocus($editingName, inactive: false)
     }
 

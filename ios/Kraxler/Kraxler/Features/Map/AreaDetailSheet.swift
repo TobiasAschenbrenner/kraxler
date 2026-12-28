@@ -14,7 +14,6 @@ struct AreaDetailSheet: View {
     @State private var destinationVisible = false
     @State private var showsFilters = false
     @State private var isVisible = false
-    @State private var headerScroll = AreaHeaderScroll()
     @Environment(\.isMapCardExpanded) private var expanded
 
     var body: some View {
@@ -34,26 +33,20 @@ struct AreaDetailSheet: View {
                     AccessibilityNotification.Announcement(downloadNotice.issue.rawValue).post()
                 }
             }
-            .onChange(of: expanded) { if !expanded { headerScroll.reset() } }
-            .onChange(of: filters) { headerScroll.reset() }
-            .onChange(of: routeLoader.routes?.count) { headerScroll.reset() }
     }
 
     private var navigationContent: some View {
         let matches = routeLoader.routes.map { routes in
             filters.isEmpty ? routes : routes.filter { $0.matches(filters) }
         }
-        let compact = expanded && headerScroll.compact
-        return routeContent(routes: matches ?? [])
+        let summary = AreaSummaryHeader(
+            area: area, routes: matches, totalCount: filters.isEmpty ? nil : routeLoader.routes?.count,
+            hasBackButton: onBack != nil, filters: $filters, issue: downloadNotice?.issue
+        )
+        return routeContent(summary: summary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .scrollingCardHeader(compact: compact, showsMaterial: compact || !headerScroll.canCollapse) {
-                AreaSummaryHeader(
-                    area: area, routes: matches, totalCount: filters.isEmpty ? nil : routeLoader.routes?.count,
-                    compact: compact, scroll: headerScroll, closeCard: closeCard,
-                    filters: $filters, issue: downloadNotice?.issue
-                )
-            }
-            .fadeBehindCardActions()
+            .modifier(AreaHeaderScroll(summary: summary, closeCard: closeCard))
+            .scrollEdgeEffectHidden(for: .bottom)
             .onAppear { isVisible = true }
             .onDisappear { isVisible = false }
             // During Back, travel with the area behind the departing screen.
@@ -68,7 +61,7 @@ struct AreaDetailSheet: View {
             .preference(key: CardActionPreference.self,
                         value: isVisible && !destinationVisible && !showsFilters ? .area(areaActions) : nil)
             .cardBackNavigation(enabled: onBack != nil, action: onBack)
-            .containerBackground(.clear, for: .navigation)
+            .cardPageBackground()
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $showsFilters) {
                 RouteFilterSheet(
@@ -122,17 +115,28 @@ struct AreaDetailSheet: View {
     }
 
     @ViewBuilder
-    private func routeContent(routes: [ClimbingRoute]) -> some View {
+    private func routeContent(summary: AreaSummaryHeader) -> some View {
+        if let routes = summary.routes, !routes.isEmpty {
+            AreaRouteList(
+                summary: summary, routes: routes, personalRoutesStore: personalRoutesStore, destination: routeDetail
+            )
+            .id(filters)
+        } else {
+            VStack(spacing: 0) {
+                summary.padding(.horizontal, KraxlerDesign.pagePadding)
+                routeStatus
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var routeStatus: some View {
         switch routeLoader.state {
         case .loading:
             RouteListPlaceholder(label: "Loading routes…")
 
         case .loaded:
-            AreaRouteList(
-                routes: routes, personalRoutesStore: personalRoutesStore, filters: $filters,
-                headerScroll: headerScroll, destination: routeDetail
-            )
-            .id(filters)
+            emptyState.padding(.bottom, AreaActionPill.bottomClearance)
 
         case .notAvailableOffline:
             ContentUnavailableView("Not available offline", systemImage: "wifi.slash")
@@ -147,6 +151,20 @@ struct AreaDetailSheet: View {
                     Button("Try again") { Task { await loadRoutes() } }
                         .buttonStyle(KraxlerPillButtonStyle())
                 }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var emptyState: some View {
+        if filters.isEmpty {
+            ContentUnavailableView("No routes yet", systemImage: "figure.climbing")
+        } else {
+            ContentUnavailableView {
+                Label("No matching routes", systemImage: "line.3.horizontal.decrease.circle")
+            } actions: {
+                Button("Clear filters") { filters = RouteFilters() }
+                    .buttonStyle(KraxlerPillButtonStyle())
             }
         }
     }

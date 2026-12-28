@@ -51,7 +51,7 @@ struct SearchRows<Item: Identifiable, Row: View>: View {
             }
         }
         .background {
-            CardSectionFill(\.result)
+            CardSectionFill(\.group)
                 .clipShape(.rect(cornerRadius: KraxlerDesign.cardRadius))
         }
     }

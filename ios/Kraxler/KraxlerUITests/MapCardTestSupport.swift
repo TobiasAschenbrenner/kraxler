@@ -26,6 +26,7 @@ extension XCTestCase {
     @MainActor
     func signOutFromProfile(in app: XCUIApplication) {
         openExpandedProfile(in: app)
+        app.buttons["profile-account"].tap()
         let signOut = app.buttons["profile-sign-out"]
         if !signOut.exists || !signOut.isHittable { app.collectionViews.firstMatch.swipeUp() }
         XCTAssertTrue(signOut.waitForExistence(timeout: 5))

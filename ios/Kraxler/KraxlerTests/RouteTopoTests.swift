@@ -8,6 +8,44 @@ struct RouteTopoTests {
     {"id":"route-1","areaId":"area-1","name":"Pegasus","location":{"type":"Point","coordinates":[10.901537,45.928681]},"discipline":"sport","grade":{"system":"french","value":"6a+","rank":11},"styles":[]}
     """
 
+    private func view(_ id: String, _ number: String) -> ClimbingRoute.Topo {
+        .init(id: id, imageUrl: URL(string: "https://example.com/topo.jpg")!,
+              cloudinaryPublicId: nil, routeNumber: number, pixelWidth: 480, pixelHeight: 640)
+    }
+
+    @Test func singleLineViewsOmitNumbersVisuallyAndInVoiceOver() throws {
+        let single = view("single-line-eu-abcdef-1", "6")
+        let other = view("single-line-thecrag-123", "7")
+        let encoded = try JSONEncoder().encode([single, other])
+        let offline = try JSONDecoder().decode([ClimbingRoute.Topo].self, from: encoded)
+        #expect(ClimbingRoute.Topo.captionIDs(for: [single]).isEmpty)
+        #expect(ClimbingRoute.Topo.captionIDs(for: offline).isEmpty)
+        #expect(offline.first?.imageDescription == "Topo showing the route line")
+    }
+
+    @Test func highlightsReplaceNumbersEvenWhenThereAreMultipleRoutes() throws {
+        let highlighted = view("highlighted-route-wall", "7")
+        let single = view("single-line-eu-abc-1", "3")
+        let encoded = try JSONEncoder().encode([highlighted, single])
+        let offline = try JSONDecoder().decode([ClimbingRoute.Topo].self, from: encoded)
+        #expect(ClimbingRoute.Topo.captionIDs(for: offline).isEmpty)
+        #expect(offline.first?.imageDescription == "Topo with the selected route highlighted in yellow")
+        let old = view("wall", "7")
+        #expect(ClimbingRoute.Topo.captionIDs(for: [old, highlighted]) == [old.id])
+    }
+
+    @Test func legacyDownloadsKeepTheirOriginalNumberCaptions() {
+        let first = view("overview", "6")
+        let second = view("overview-b", "6")
+        let third = view("overview-c", "8")
+        let single = view("single-line-eu-abcdef-1", "10")
+        #expect(first.imageDescription == "Topo showing route number 6")
+        #expect(ClimbingRoute.Topo.captionIDs(for: [first]) == [first.id])
+        #expect(ClimbingRoute.Topo.captionIDs(for: [first, second]) == [second.id])
+        #expect(ClimbingRoute.Topo.captionIDs(for: [first, second, single]) == [second.id])
+        #expect(ClimbingRoute.Topo.captionIDs(for: [first, single, third]) == [first.id, third.id])
+    }
+
     @Test func decodesRoutesCreatedBeforeTopoSupport() throws {
         let route = try JSONDecoder().decode(ClimbingRoute.self, from: Data(legacyJSON.utf8))
         #expect(route.topos == nil)

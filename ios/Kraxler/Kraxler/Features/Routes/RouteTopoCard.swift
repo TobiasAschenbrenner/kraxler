@@ -1,17 +1,38 @@
 import SwiftUI
 
+extension ClimbingRoute.Topo {
+    // Each rendered view has a distinct ID for offline caching. Downloads
+    // saved before the line overlays still need their printed route numbers.
+    private var needsNumber: Bool {
+        !id.hasPrefix("single-line-") && !id.hasPrefix("highlighted-")
+    }
+
+    var imageDescription: String {
+        if id.hasPrefix("single-line-") { return "Topo showing the route line" }
+        if id.hasPrefix("highlighted-") { return "Topo with the selected route highlighted in yellow" }
+        return "Topo showing route number \(routeNumber)"
+    }
+
+    static func captionIDs(for topos: [Self]) -> Set<String> {
+        let numbered = topos.filter { $0.needsNumber }
+        guard let last = numbered.last else { return [] }
+        if numbered.allSatisfy({ $0.routeNumber == last.routeNumber }) {
+            return [last.id]
+        }
+        return Set(numbered.map(\.id))
+    }
+}
+
 struct RouteTopoSection: View {
     let topos: [ClimbingRoute.Topo]
     let localImageURLs: [String: URL]
 
     var body: some View {
-        // Caption the gallery once at the end unless the number varies by image.
-        let last = topos.last
-        let sameNumber = topos.allSatisfy { $0.routeNumber == last?.routeNumber }
+        let captions = ClimbingRoute.Topo.captionIDs(for: topos)
         CardSection(title: "Route topo") {
             ForEach(topos) { topo in
                 RouteTopoCard(
-                    topo: topo, showNumber: !sameNumber || topo.id == last?.id,
+                    topo: topo, showNumber: captions.contains(topo.id),
                     localImageURL: localImageURLs[topo.id]
                 )
             }
@@ -38,7 +59,7 @@ private struct RouteTopoCard: View {
         VStack(alignment: .leading, spacing: KraxlerDesign.sectionHeadingGap) {
             Group {
                 if let localImageURL {
-                    LocalTopoImage(url: localImageURL, routeNumber: topo.routeNumber)
+                    LocalTopoImage(url: localImageURL, imageDescription: topo.imageDescription)
                 } else {
                     remoteImage
                 }
@@ -59,7 +80,7 @@ private struct RouteTopoCard: View {
                 image
                     .resizable()
                     .scaledToFit()
-                    .accessibilityLabel("Topo showing route number \(topo.routeNumber)")
+                    .accessibilityLabel(topo.imageDescription)
             case .failure:
                 ContentUnavailableView(
                     "Topo unavailable",
@@ -76,7 +97,7 @@ private struct RouteTopoCard: View {
 
 private struct LocalTopoImage: View {
     let url: URL
-    let routeNumber: String
+    let imageDescription: String
     @State private var imageData: Data?
     @State private var failed = false
 
@@ -86,7 +107,7 @@ private struct LocalTopoImage: View {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
-                    .accessibilityLabel("Topo showing route number \(routeNumber)")
+                    .accessibilityLabel(imageDescription)
                     .accessibilityValue("Available offline")
                     .accessibilityIdentifier("offline-topo-image")
             } else if failed {

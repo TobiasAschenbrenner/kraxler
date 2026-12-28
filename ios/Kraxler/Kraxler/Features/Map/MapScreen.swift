@@ -59,7 +59,11 @@ struct MapScreen: View {
                         let exit = card.dismissal(mapHeight: mapHeight, expanded: isExpanded, drag: drag)
                         // A swipe must clear the grabber as well as the card.
                         let distance = exit.distance + (drag > 0 ? KraxlerDesign.grabberHeight : 0)
-                        panel.transition(reduceMotion ? .identity : .offset(y: distance))
+                        // A destination can publish its bottom action mid-slide.
+                        // Move the entire panel so late controls inherit its current position.
+                        panel
+                            .geometryGroup()
+                            .transition(reduceMotion ? .identity : .offset(y: distance))
                     }
                 }
         }

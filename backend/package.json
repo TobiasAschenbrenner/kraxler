@@ -15,7 +15,8 @@
     "import:climbing": "tsx src/database/import-climbing-sample.ts",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "perf": "npm run build && node performance/run.mjs"
   },
   "dependencies": {
     "cloudinary": "^2.11.0",

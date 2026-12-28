@@ -1,0 +1,96 @@
+{
+  "node": "v24.12.0",
+  "k6": "k6 v2.4.0 (commit/dd9395906d, go1.26.11, darwin/arm64)",
+  "mongoVersion": "8.2.6",
+  "cpu": "Apple M2",
+  "seconds": 30,
+  "counts": {
+    "crags": 40,
+    "sectors": 24,
+    "regions": 2,
+    "routes": 403,
+    "withTopo": 126
+  },
+  "fingerprint": "d3c4f81a32c667015a6da7fca6f4065ac4a7a5181c02c2c983a4c14f8a42eb27",
+  "method": "Same local catalogue and k6 journey as the paced baseline. Each run starts with 32 checks. The first run alternates user counts. The second keeps one user and changes only the pause after each request.",
+  "userOrder": {
+    "runAt": "2026-12-28T16:24:38.052Z",
+    "stages": [
+      {
+        "users": 500,
+        "pause": "600–1400 ms",
+        "requests": 14974,
+        "failures": 0,
+        "perSecond": 476.87322500151987,
+        "meanMs": 1.719620542273266,
+        "p95Ms": 3.177049999999998,
+        "reachedAPI": 14974
+      },
+      {
+        "users": 1,
+        "pause": "600–1400 ms",
+        "requests": 30,
+        "failures": 0,
+        "perSecond": 0.9910154866320434,
+        "meanMs": 7.123866666666669,
+        "p95Ms": 13.06285,
+        "reachedAPI": 30
+      },
+      {
+        "users": 500,
+        "pause": "600–1400 ms",
+        "requests": 14970,
+        "failures": 0,
+        "perSecond": 477.5674418061582,
+        "meanMs": 1.6811788911155618,
+        "p95Ms": 3.1435499999999994,
+        "reachedAPI": 14970
+      },
+      {
+        "users": 1,
+        "pause": "600–1400 ms",
+        "requests": 30,
+        "failures": 0,
+        "perSecond": 0.9923081235800691,
+        "meanMs": 5.8802666666666665,
+        "p95Ms": 10.91595,
+        "reachedAPI": 30
+      }
+    ]
+  },
+  "requestPacing": {
+    "runAt": "2026-12-28T16:27:15.371Z",
+    "stages": [
+      {
+        "users": 1,
+        "pause": "1 ms",
+        "requests": 12202,
+        "failures": 0,
+        "perSecond": 406.7037253021313,
+        "meanMs": 1.1536244058351115,
+        "p95Ms": 2.5559499999999997,
+        "reachedAPI": 12202
+      },
+      {
+        "users": 1,
+        "pause": "600–1400 ms",
+        "requests": 30,
+        "failures": 0,
+        "perSecond": 0.9918821062153648,
+        "meanMs": 6.4618,
+        "p95Ms": 11.819549999999998,
+        "reachedAPI": 30
+      },
+      {
+        "users": 1,
+        "pause": "1 ms",
+        "requests": 12315,
+        "failures": 0,
+        "perSecond": 410.4809810478781,
+        "meanMs": 1.1301027202598442,
+        "p95Ms": 2.519,
+        "reachedAPI": 12315
+      }
+    ]
+  }
+}

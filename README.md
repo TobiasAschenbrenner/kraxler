@@ -146,6 +146,9 @@ Backend tests use isolated in-memory MongoDB instances. The iOS tests cover
 authentication, networking, filtering, saved and ticked routes, offline storage
 and navigation. Run them in Xcode with **Product → Test** (**⌘U**).
 
+[API performance and recovery](docs/performance/README.md) includes the load test graphs,
+catalogue restore check and instructions for repeating the tests.
+
 ---
 
 ## 🗂️ Data Model

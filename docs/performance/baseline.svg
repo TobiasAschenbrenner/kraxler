@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="932" height="492" viewBox="0 0 932 492" role="img" aria-labelledby="title">
+<title id="title">Local API benchmark by active users. Shorter response times and higher throughput are better.</title>
+<rect width="932" height="492" fill="#f7fafc" rx="18"/>
+<g font-family="Helvetica Neue,Arial,sans-serif" style="font-variant-numeric:tabular-nums">
+<text x="28" y="37" font-size="22" font-weight="700" fill="#122e48" text-anchor="start">Kraxler   /   Local API</text>
+<text x="904" y="36" font-size="16" font-weight="500" fill="#4d6477" text-anchor="end">40 areas  ·  403 routes</text>
+<text x="82" y="83" font-size="16" font-weight="500" fill="#4d6477" text-anchor="end">Users</text>
+<text x="82" y="120" font-size="17" font-weight="600" fill="#122e48" text-anchor="end">1</text>
+<text x="82" y="163" font-size="17" font-weight="600" fill="#122e48" text-anchor="end">5</text>
+<text x="82" y="206" font-size="17" font-weight="600" fill="#122e48" text-anchor="end">10</text>
+<text x="82" y="249" font-size="17" font-weight="600" fill="#122e48" text-anchor="end">25</text>
+<text x="82" y="292" font-size="17" font-weight="600" fill="#122e48" text-anchor="end">50</text>
+<text x="82" y="335" font-size="17" font-weight="600" fill="#122e48" text-anchor="end">100</text>
+<text x="82" y="378" font-size="17" font-weight="600" fill="#122e48" text-anchor="end">250</text>
+<text x="82" y="421" font-size="17" font-weight="600" fill="#122e48" text-anchor="end">500</text>
+<text x="125" y="83" font-size="17" font-weight="600" fill="#122e48" text-anchor="start">Response time  ·  p95 in ms</text>
+<rect x="125" y="108" width="291.00" height="12" rx="6" fill="#e3ebf2"/>
+<rect x="125" y="108" width="291.00" height="12" rx="6" fill="#1671b8"/>
+<text x="485" y="120" font-size="16" font-weight="600" fill="#122e48" text-anchor="end">15.5</text>
+<rect x="125" y="151" width="291.00" height="12" rx="6" fill="#e3ebf2"/>
+<rect x="125" y="151" width="283.65" height="12" rx="6" fill="#1671b8"/>
+<text x="485" y="163" font-size="16" font-weight="600" fill="#122e48" text-anchor="end">15.1</text>
+<rect x="125" y="194" width="291.00" height="12" rx="6" fill="#e3ebf2"/>
+<rect x="125" y="194" width="246.53" height="12" rx="6" fill="#1671b8"/>
+<text x="485" y="206" font-size="16" font-weight="600" fill="#122e48" text-anchor="end">13.1</text>
+<rect x="125" y="237" width="291.00" height="12" rx="6" fill="#e3ebf2"/>
+<rect x="125" y="237" width="227.35" height="12" rx="6" fill="#1671b8"/>
+<text x="485" y="249" font-size="16" font-weight="600" fill="#122e48" text-anchor="end">12.1</text>
+<rect x="125" y="280" width="291.00" height="12" rx="6" fill="#e3ebf2"/>
+<rect x="125" y="280" width="194.14" height="12" rx="6" fill="#1671b8"/>
+<text x="485" y="292" font-size="16" font-weight="600" fill="#122e48" text-anchor="end">10.4</text>
+<rect x="125" y="323" width="291.00" height="12" rx="6" fill="#e3ebf2"/>
+<rect x="125" y="323" width="149.39" height="12" rx="6" fill="#1671b8"/>
+<text x="485" y="335" font-size="16" font-weight="600" fill="#122e48" text-anchor="end">8.0</text>
+<rect x="125" y="366" width="291.00" height="12" rx="6" fill="#e3ebf2"/>
+<rect x="125" y="366" width="82.96" height="12" rx="6" fill="#1671b8"/>
+<text x="485" y="378" font-size="16" font-weight="600" fill="#122e48" text-anchor="end">4.4</text>
+<rect x="125" y="409" width="291.00" height="12" rx="6" fill="#e3ebf2"/>
+<rect x="125" y="409" width="54.71" height="12" rx="6" fill="#1671b8"/>
+<text x="485" y="421" font-size="16" font-weight="600" fill="#122e48" text-anchor="end">2.9</text>
+<text x="543" y="83" font-size="17" font-weight="600" fill="#122e48" text-anchor="start">Throughput  ·  requests per second</text>
+<rect x="543" y="108" width="291.00" height="12" rx="6" fill="#e3ebf2"/>
+<rect x="543" y="108" width="0.60" height="12" rx="6" fill="#007f77"/>
+<text x="903" y="120" font-size="16" font-weight="600" fill="#122e48" text-anchor="end">1.0</text>
+<rect x="543" y="151" width="291.00" height="12" rx="6" fill="#e3ebf2"/>
+<rect x="543" y="151" width="2.90" height="12" rx="6" fill="#007f77"/>
+<text x="903" y="163" font-size="16" font-weight="600" fill="#122e48" text-anchor="end">4.7</text>
+<rect x="543" y="194" width="291.00" height="12" rx="6" fill="#e3ebf2"/>
+<rect x="543" y="194" width="5.80" height="12" rx="6" fill="#007f77"/>
+<text x="903" y="206" font-size="16" font-weight="600" fill="#122e48" text-anchor="end">9.5</text>
+<rect x="543" y="237" width="291.00" height="12" rx="6" fill="#e3ebf2"/>
+<rect x="543" y="237" width="14.50" height="12" rx="6" fill="#007f77"/>
+<text x="903" y="249" font-size="16" font-weight="600" fill="#122e48" text-anchor="end">23.8</text>
+<rect x="543" y="280" width="291.00" height="12" rx="6" fill="#e3ebf2"/>
+<rect x="543" y="280" width="29.06" height="12" rx="6" fill="#007f77"/>
+<text x="903" y="292" font-size="16" font-weight="600" fill="#122e48" text-anchor="end">47.6</text>
+<rect x="543" y="323" width="291.00" height="12" rx="6" fill="#e3ebf2"/>
+<rect x="543" y="323" width="58.26" height="12" rx="6" fill="#007f77"/>
+<text x="903" y="335" font-size="16" font-weight="600" fill="#122e48" text-anchor="end">95.5</text>
+<rect x="543" y="366" width="291.00" height="12" rx="6" fill="#e3ebf2"/>
+<rect x="543" y="366" width="145.49" height="12" rx="6" fill="#007f77"/>
+<text x="903" y="378" font-size="16" font-weight="600" fill="#122e48" text-anchor="end">238.5</text>
+<rect x="543" y="409" width="291.00" height="12" rx="6" fill="#e3ebf2"/>
+<rect x="543" y="409" width="291.00" height="12" rx="6" fill="#007f77"/>
+<text x="903" y="421" font-size="16" font-weight="600" fill="#122e48" text-anchor="end">477.0</text>
+<text x="28" y="469" font-size="15" font-weight="500" fill="#4d6477" text-anchor="start">95% of responses finished within the time shown.</text>
+<text x="903" y="469" font-size="15" font-weight="600" fill="#4d6477" text-anchor="end">0 failures in 28,150 requests</text>
+</g></svg>

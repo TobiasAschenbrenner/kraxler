@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="932" height="277" viewBox="0 0 932 277" role="img" aria-labelledby="title">
+<title id="title">Failure rates by start window on the local API.</title>
+<rect width="932" height="277" fill="#f7fafc" rx="18"/>
+<g font-family="Helvetica Neue,Arial,sans-serif" style="font-variant-numeric:tabular-nums">
+<text x="28" y="37" font-size="22" font-weight="700" fill="#122e48" text-anchor="start">Kraxler   /   New connections</text>
+<text x="904" y="36" font-size="16" font-weight="500" fill="#4d6477" text-anchor="end">One request per user   ·   500 users per burst</text>
+<text x="28" y="83" font-size="16" font-weight="500" fill="#4d6477" text-anchor="start">Start window</text>
+<text x="200" y="83" font-size="17" font-weight="600" fill="#122e48" text-anchor="start">Failed requests  ·  share of all attempts</text>
+<text x="904" y="83" font-size="16" font-weight="500" fill="#4d6477" text-anchor="end">Failures / attempts</text>
+<text x="28" y="120" font-size="17" font-weight="600" fill="#122e48" text-anchor="start">Immediate</text>
+<rect x="200" y="108" width="389.00" height="12" rx="6" fill="#e3ebf2"/>
+<rect x="200" y="108" width="139.26" height="12" rx="6" fill="#c55124"/>
+<text x="680" y="120" font-size="17" font-weight="600" fill="#122e48" text-anchor="end">35.8%</text>
+<text x="904" y="120" font-size="16" font-weight="500" fill="#122e48" text-anchor="end">537 / 1,500</text>
+<text x="28" y="163" font-size="17" font-weight="600" fill="#122e48" text-anchor="start">100 ms</text>
+<rect x="200" y="151" width="389.00" height="12" rx="6" fill="#e3ebf2"/>
+<rect x="200" y="151" width="112.03" height="12" rx="6" fill="#c55124"/>
+<text x="680" y="163" font-size="17" font-weight="600" fill="#122e48" text-anchor="end">28.8%</text>
+<text x="904" y="163" font-size="16" font-weight="500" fill="#122e48" text-anchor="end">432 / 1,500</text>
+<text x="28" y="206" font-size="17" font-weight="600" fill="#122e48" text-anchor="start">1000 ms</text>
+<rect x="200" y="194" width="389.00" height="12" rx="6" fill="#e3ebf2"/>
+<text x="680" y="206" font-size="17" font-weight="600" fill="#122e48" text-anchor="end">0.0%</text>
+<text x="904" y="206" font-size="16" font-weight="500" fill="#122e48" text-anchor="end">0 / 1,500</text>
+<text x="28" y="254" font-size="15" font-weight="500" fill="#4d6477" text-anchor="start">Each window spreads the same number of starts over a different time interval.</text>
+</g></svg>

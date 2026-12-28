@@ -233,6 +233,47 @@ extension KraxlerTests {
     }
 
     @Test
+    func retryAfterMapLimitSurvivesRelaunchAndPreservesOtherDownloads() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let area = Self.offlineArea
+        let other = ClimbingArea(id: "existing", name: "Other", type: .climbingArea, location: area.location)
+        let maps = OfflineMapStoreSpy(downloadedAreaIDs: [other.id])
+        let database = try makeOfflineStore()
+        try database.save(area: other, routes: [])
+        func reopen() -> OfflineDownloadsStore {
+            OfflineDownloadsStore(
+                climbingRepository: ClimbingRepository(apiClient: localDownloadClient(), offlineStore: database),
+                offlineMapStore: maps, defaults: defaults
+            )
+        }
+
+        let first = reopen()
+        first.allowsMobileDownloads = false
+        await first.load()
+        maps.downloadError = TileRegionError.tileCountExceeded("Limit")
+        await first.download(area)
+        #expect(first.notice?.issue == .mapLimit)
+        #expect(!first.isAvailableOffline(areaID: area.id))
+        #expect(first.isAvailableOffline(areaID: other.id))
+        #expect(maps.removedAreaIDs == [area.id])
+
+        let retry = reopen()
+        await retry.load()
+        #expect(retry.operation(for: area.id) == .failed(DownloadIssue.mapLimit.rawValue))
+        maps.downloadError = nil
+        await retry.download(area)
+        #expect(maps.mobilePolicies == [false, false])
+        #expect(retry.notice == nil)
+        let restored = reopen()
+        await restored.load()
+        #expect(restored.queue.jobs.isEmpty)
+        #expect(restored.isAvailableOffline(areaID: area.id))
+        #expect(restored.isAvailableOffline(areaID: other.id))
+    }
+
+    @Test
     func stalledAndFullStorageFailuresHaveDistinctRetryableStates() async throws {
         let area = Self.offlineArea
         let maps = OfflineMapStoreSpy()
@@ -251,6 +292,8 @@ extension KraxlerTests {
         #expect(downloads.notice?.issue == .storage)
         #expect(downloads.operation(for: area.id) == .failed("Not enough storage"))
         #expect(DownloadAttempt.issue(for: CocoaError(.fileWriteOutOfSpace)) == .storage)
+        #expect(DownloadAttempt.issue(for: TileRegionError.tilesetDescriptor("Map")) == .mapUnavailable)
+        #expect(DownloadAttempt.issue(for: OfflineTopoStore.StorageError.invalidImage) == .invalidTopo)
         maps.downloadError = nil
         await downloads.download(area)
         #expect(downloads.queue.jobs.isEmpty)

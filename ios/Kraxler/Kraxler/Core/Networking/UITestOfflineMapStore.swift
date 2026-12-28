@@ -52,6 +52,9 @@ final class UITestOfflineMapStore: OfflineMapStore {
     }
 
     func removeMap(for areaID: String) async throws {
+        if ProcessInfo.processInfo.arguments.contains("-ui-test-slow-map-removal") {
+            try await Task.sleep(for: .seconds(5))
+        }
         ids.remove(areaID)
     }
 }

@@ -20,7 +20,7 @@ Use the shared components under `Kraxler/Kraxler/Features/App` when adding a car
 - Publish floating actions through `CardActionPreference`. The outer card holds their screen position. Hide the departing route or filter action as soon as Back commits, whether by tap or swipe. Let area and route content stay visible to the bottom edge. Use scroll margins to keep the last row reachable. Reserve the bottom fade for the full-width filter action.
 - Keep the native Saved / Ticked picker mounted when switching Library sections. Reset only the list below it. Move the title and picker together with `CardTitleLift` from the first point of scrolling. Hide the picker as the title centers and reveal it on a short reverse scroll or a return to the large title.
 - Use `ClimbingChoiceButtonStyle` for the discipline tiles in onboarding and preferences and the climbing style chips in Filters. They share label weights, colors and press feedback. Keep grade editor layout changes separate from the button animation.
-- Celebrate a new tick with the Postmark ticket. Use the same bundled rock illustrations as Search even if the route has a topo. Fade the backdrop and controls in place over 180 ms while the ticket grows from 96% to full size at its final angle. Keep the stamp and success haptic together at 330 ms, respect Reduce Motion and stack the 46-point actions at accessibility text sizes.
+- Celebrate a new tick with the Postmark ticket. Tapping the backdrop has the same effect as Done and keeps the tick. Tapping the ticket leaves it open. Only Undo tick reverses the action. Use the same bundled rock illustrations as Search even if the route has a topo. Fade the backdrop and controls in place over 180 ms while the ticket grows from 96% to full size at its final angle. Keep the stamp and success haptic together at 330 ms, respect Reduce Motion and stack the 46-point actions at accessibility text sizes.
 - Filters, Change email and the Postmark Done button share the Soft glass finish in `CardPrimaryActionStyle`. Use a light blue tint, navy text and soft reflections at opposite ends of the capsule. Keep the native glass interaction, 46-point minimum height and Dynamic Type support. Use an opaque fill for disabled actions and Reduce Transparency. Avoid an extra border or footer.
 
 Check slow drags in both directions, release halfway, and try Back from a route or Filters in both card heights. Test Filters from both the map and an area. Keep counting off the main thread and read the expansion tint only in the backgrounds of expensive controls. Test both appearances and keep the keyboard open when checking collapse.
@@ -67,11 +67,26 @@ Continue opens climbing preferences immediately and saves a changed name or phot
 
 The app caches choices by account. Pending preferences and the setup result sync when the profile API advertises support, on launch or reconnect. Older servers still handle names and photos. The map opens without waiting for preference sync.
 
+## Offline areas and map movement
+
+Search results and downloaded areas use the same camera movement as Recenter. Opening a route from Search reveals the destination above the half-height card. Back restores the Search list at its previous height and scroll position. In Downloads, opening an area and going back both keep the current card height. If the area opens at full height, lower the card to see the recentered map. Check a distant selection and a nearby one, then repeat with Reduce Motion on.
+
+New and refreshed downloads cover a 5 km radius through zoom 14. This keeps the map at the detail level used by Recenter and skips extra building detail at zooms 15 and 16. Route pins, route records and topo images are separate. Existing downloads stay in place until the user updates or removes them.
+
+The optional simulator test needs network access and a working Mapbox configuration. It downloads Springtime and retries Peilstein, then checks the stored routes and a local topo with network access disabled in the repository. Run from `ios` with the following command.
+
+```sh
+TEST_RUNNER_KRAXLER_LIVE_DOWNLOADS=1 xcodebuild test \
+  -project Kraxler/Kraxler.xcodeproj -scheme Kraxler \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+  -only-testing:KraxlerTests
+```
+
 ## Offline profile
 
 After a successful save or online profile load, Settings can show the last confirmed name and picture on an offline launch. The name works without a photo and survives a photo download failure or removal. The map and Settings share a 256 × 256 thumbnail of up to 48 KiB. A renewed Cloudinary link for the same photo reuses the saved copy.
 
-The phone keeps the name, thumbnail and fingerprints of the owner and photo in Application Support with complete file protection in a folder excluded from backups. The signed link and email address are omitted. Sign-out, deletion and account changes clear this record. The next sign-in needs an online profile load to repopulate it. Editing the photo and name requires a connection.
+The phone keeps the name, thumbnail and fingerprints of the owner and photo in Application Support with complete file protection in a folder excluded from backups. The signed link and email address are omitted. Sign-out, deletion and account changes clear this record. After a normal sign-out a single thumbnail stays in memory for up to two minutes for a quick return to the same verified account. The next sign-in consumes it, including a different or unverified account, which sees no preview. The server must confirm the same photo before it is saved offline again. Deletion skips this preview. Editing the photo and name requires a connection.
 
 Climbing preferences remain editable offline. Disciplines, grade systems and bounds are saved per account. On launch, a pending edit takes precedence over the last synced settings. The app retries on reconnect and keeps changes queued until the server confirms them. Confirmed account deletion clears both saved and pending preferences. Downloaded areas and topos have separate storage.
 

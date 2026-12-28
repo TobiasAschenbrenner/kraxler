@@ -139,11 +139,7 @@ final class AreaDetailPanelTests: XCTestCase {
         let app = launchApp(appearance: "dark", extra: ["-ui-test-long-area"])
         _ = openCuvierFromSearch(in: app)
         let handle = app.buttons["area-detail-grabber"]
-        // A flick can carry into the route list on shorter screens. Start the
-        // measured drag only after expanding the card at rest.
-        waitForStablePosition(of: handle)
-        handle.tap()
-        waitForStablePosition(of: handle)
+        slowlyExpandArea(in: app, handle: handle)
         let close = app.buttons["area-detail-close"]
         let originalClose = close.frame
         let name = app.staticTexts["area-detail-name"]
@@ -496,7 +492,7 @@ final class AreaDetailPanelTests: XCTestCase {
     @MainActor
     func testDownloadProgressUpdateAndRemovalFromAreaPill() {
         continueAfterFailure = false
-        let app = launchApp(appearance: "light")
+        let app = launchApp(appearance: "light", extra: ["-ui-test-slow-map-removal"])
         _ = openCuvierFromSearch(in: app)
         let download = app.buttons["offline-download-button"]
         let menu = app.buttons["offline-download-menu"]
@@ -530,8 +526,11 @@ final class AreaDetailPanelTests: XCTestCase {
         XCTAssertTrue(menu.waitForExistence(timeout: 8))
         menu.tap()
         app.buttons["Remove download"].tap()
-        XCTAssertTrue(download.waitForExistence(timeout: 8))
+        XCTAssertTrue(download.waitForExistence(timeout: 3))
         XCTAssertFalse(menu.exists)
+        XCTAssertFalse(ring.exists)
+        XCTAssertFalse(download.isEnabled)
+        XCTAssertTrue(download.wait(for: \.isEnabled, toEqual: true, timeout: 7))
     }
 
     @MainActor

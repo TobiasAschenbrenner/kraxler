@@ -23,6 +23,9 @@ nonisolated struct SearchRoute: Identifiable, Hashable {
     let area: ClimbingArea?
     let route: ClimbingRoute?
 
+    // A recent visit may only have its parent area until route details load.
+    var mapLocation: GeoJSONPoint? { route?.location ?? area?.location }
+
     init(route: ClimbingRoute, area: ClimbingArea?) {
         self.id = route.id
         self.name = route.name

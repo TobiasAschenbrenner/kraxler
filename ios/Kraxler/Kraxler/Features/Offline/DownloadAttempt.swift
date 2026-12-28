@@ -57,6 +57,13 @@ final class DownloadAttempt {
 
     static func issue(for error: Error) -> DownloadIssue? {
         switch error {
+        case TileRegionError.tileCountExceeded:
+            return .mapLimit
+        case TileRegionError.tilesetDescriptor, MapboxOfflineMapStoreError.invalidTileRegionOptions,
+             MapboxOfflineMapStoreError.invalidStylePackOptions:
+            return .mapUnavailable
+        case OfflineTopoStore.StorageError.invalidImage:
+            return .invalidTopo
         case TileRegionError.diskFull, StylePackError.diskFull:
             return .storage
         case TileRegionError.partialLoad, TileRegionError.other, StylePackError.other:

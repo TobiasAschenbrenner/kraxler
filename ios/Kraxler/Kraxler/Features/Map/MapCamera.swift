@@ -51,10 +51,6 @@ final class MapCamera {
         return true
     }
 
-    func showSearchResult(_ area: ClimbingArea) {
-        viewport = .camera(center: area.location.coordinate, zoom: 13.5)
-    }
-
     func recenter(on coordinate: CLLocationCoordinate2D, coveredHeight: CGFloat, animated: Bool) {
         let zoom: CGFloat = 14
         let destination = Viewport.camera(center: coordinate, zoom: zoom)

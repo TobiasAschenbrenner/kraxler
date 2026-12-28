@@ -5,7 +5,8 @@ struct OfflineDownloadControl: View {
     let store: OfflineDownloadsStore
 
     var body: some View {
-        switch store.operation(for: area.id) {
+        let operation = store.operation(for: area.id)
+        switch operation {
         case .downloading:
             DownloadProgressButton(area: area, store: store)
                 .areaActionTarget()
@@ -20,14 +21,8 @@ struct OfflineDownloadControl: View {
             }
             .accessibilityLabel("Resume download")
             .accessibilityIdentifier("offline-download-resume")
-        case .removing:
-            ProgressView()
-                .progressViewStyle(.circular)
-                .areaActionTarget()
-                .accessibilityLabel("Removing downloaded area")
-                .accessibilityIdentifier("offline-download-progress")
-        case .idle, .failed:
-            if store.hasAnyDownload(areaID: area.id) && !store.hasTransfer(area.id) {
+        case .idle, .failed, .removing:
+            if operation != .removing && store.hasAnyDownload(areaID: area.id) && !store.hasTransfer(area.id) {
                 downloadMenu
             } else {
                 Button {
@@ -37,6 +32,7 @@ struct OfflineDownloadControl: View {
                         .foregroundStyle(KraxlerDesign.actionColor)
                         .areaActionTarget()
                 }
+                .disabled(operation == .removing)
                 .accessibilityLabel("Download area")
                 .accessibilityIdentifier("offline-download-button")
             }

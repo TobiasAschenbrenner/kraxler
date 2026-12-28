@@ -132,7 +132,9 @@ final class MapboxOfflineMapStore: OfflineMapStore {
         let descriptor = offlineManager.createTilesetDescriptor(
             for: TilesetDescriptorOptions(
                 styleURI: .standard,
-                zoomRange: 9...16,
+                // Recenter lands at 14. Going higher downloads an additional
+                // set of building-detail packs across the full 5 km radius.
+                zoomRange: 9...14,
                 tilesets: nil
             )
         )

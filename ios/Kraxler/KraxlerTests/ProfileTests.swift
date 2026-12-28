@@ -135,7 +135,7 @@ extension KraxlerTests {
     func offlineNameAndThumbnailAreClearedOnlyForTheRightChanges() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let owner = AuthenticatedAccount(id: "owner", email: nil)
+        let owner = AuthenticatedAccount(id: "signed-in-account", email: nil)
         let store = OfflineProfileStore(directory: directory)
         let profile = UserProfile(displayName: "Alex", usesDefaultAvatar: false,
                                   avatarURL: URL(string: "https://example.com/photo"))
@@ -166,6 +166,8 @@ extension KraxlerTests {
         try await deleted.deleteAccount(owner, removeDownloads: false, prepareServer: { _ in },
                                         eraseServerIdentity: { _ in }, eraseLibrary: { _ in }, eraseDownloads: {})
         expectCleared(deleted)
+        try await deleted.signIn(email: "climber@example.com", password: "example")
+        expectCleared(deleted)
 
         let removed = withPhoto()
         let noPhoto = UserProfile(displayName: "Alex", usesDefaultAvatar: true)
@@ -183,6 +185,58 @@ extension KraxlerTests {
         let other = AuthSession(client: AuthenticationClientSpy(account: unverified).client, profileDirectory: directory)
         other.start()
         expectCleared(other)
+    }
+
+    @Test
+    func quickSignInPreviewsOnlyTheSameVerifiedAccountsPhoto() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let owner = AuthenticatedAccount(id: "signed-in-account", email: "climber@example.com")
+        let disk = OfflineProfileStore(directory: directory)
+        let profile = UserProfile(displayName: "Alex", usesDefaultAvatar: false,
+                                  avatarURL: URL(string: "https://example.com/photo"))
+        let data = UIGraphicsImageRenderer(size: CGSize(width: 80, height: 60)).pngData { _ in }
+        let resized = await ProfilePhoto.jpegThumbnail(from: data)
+        let jpeg = try #require(resized)
+        var time = Date()
+        let client = AuthenticationClientSpy(account: owner)
+        let session = AuthSession(client: client.client, profileDirectory: directory, now: { time })
+        session.start()
+        let identity = session.profileIdentity
+        func signOutWithPhoto() throws {
+            identity.didSave(profile, upload: jpeg, accountID: owner.id)
+            try session.signOut()
+            #expect(identity.image == nil)
+            #expect(disk.read(for: owner.id) == nil)
+        }
+        try signOutWithPhoto()
+        try await session.signIn(email: "climber@example.com", password: "example")
+        #expect(identity.image != nil)
+        #expect(identity.displayName == nil)
+        #expect(disk.read(for: owner.id) == nil)
+        await identity.load(profile: profile, account: owner) { _ in
+            Issue.record("An unchanged thumbnail should not be downloaded again")
+            return data
+        }
+        #expect(disk.read(for: owner.id)?.jpeg == jpeg)
+
+        try signOutWithPhoto()
+        try await session.signIn(email: "climber@example.com", password: "example")
+        await identity.load(profile: UserProfile(usesDefaultAvatar: true), account: owner)
+        #expect(identity.image == nil)
+        #expect(disk.read(for: owner.id)?.jpeg == nil)
+
+        try signOutWithPhoto()
+        time.addTimeInterval(121)
+        try await session.signIn(email: "climber@example.com", password: "example")
+        #expect(identity.image == nil)
+
+        try signOutWithPhoto()
+        try await session.signInWithGoogle(presentingViewController: UIViewController())
+        #expect(identity.image == nil)
+        try session.signOut()
+        try await session.signIn(email: "climber@example.com", password: "example")
+        #expect(identity.image == nil)
     }
 
     @Test

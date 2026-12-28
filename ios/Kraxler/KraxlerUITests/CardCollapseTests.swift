@@ -66,7 +66,7 @@ final class CardCollapseTests: XCTestCase {
         XCTAssertTrue(first.isHittable)
     }
 
-    func testDownloadsRestoresFullHeightBeforeResettingOnCollapse() {
+    func testDownloadsKeepsFullHeightAndScrollPositionThroughAreaNavigation() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-download-menu-list"])
         app.buttons["map-profile-button"].tap()
@@ -77,17 +77,24 @@ final class CardCollapseTests: XCTestCase {
         let first = app.buttons["open-download-sample-1"]
         waitForStablePosition(of: first)
         app.collectionViews.firstMatch.swipeUp()
-        app.buttons["open-download-sample-14"].tap()
+        let last = app.buttons["open-download-sample-14"]
+        waitForStablePosition(of: last)
+        let original = last.frame.minY
+        let fullHeight = handle.frame.minY
+        last.tap()
         let back = app.buttons["area-downloads-back"]
         waitForStablePosition(of: back)
-        resize(handle, full: false)
+        XCTAssertEqual(handle.value as? String, "Expanded")
+        XCTAssertEqual(handle.frame.minY, fullHeight, accuracy: 1)
+        XCTAssertFalse(app.buttons["map-search-button"].exists)
         XCTAssertEqual(app.staticTexts["area-detail-name"].label, "Schäferwand am südlichen Schlosshang")
-        capture("Long name in half card")
+        capture("Long name in full card")
         back.tap()
         waitForStablePosition(of: app.buttons["downloads-back"])
-        // Downloads restores the height at which the area was opened.
         XCTAssertEqual(handle.value as? String, "Expanded")
-        XCTAssertTrue(app.buttons["open-download-sample-14"].isHittable)
+        XCTAssertEqual(handle.frame.minY, fullHeight, accuracy: 1)
+        XCTAssertTrue(last.isHittable)
+        XCTAssertEqual(last.frame.minY, original, accuracy: 1)
         resize(handle, full: false)
         XCTAssertTrue(first.isHittable)
     }
@@ -125,15 +132,27 @@ final class CardCollapseTests: XCTestCase {
         let first = app.buttons["library-route-marie-rose"]
         waitForStablePosition(of: first)
         let initialY = first.frame.minY
-        resize(handle, full: true)
-        app.collectionViews.firstMatch.swipeUp()
         let picker = app.segmentedControls.firstMatch
-        XCTAssertTrue(picker.waitForNonExistence(timeout: 3))
-        resize(handle, full: false)
-        capture("Library after collapse")
-        XCTAssertTrue(picker.buttons["Saved"].isSelected)
-        XCTAssertTrue(first.isHittable)
-        XCTAssertEqual(first.frame.minY, initialY, accuracy: 2)
+        for (section, lastID) in [("Saved", "fight-gravity"), ("Ticked", "saved-18")] {
+            if !picker.buttons[section].isSelected { picker.buttons[section].tap() }
+            waitForStablePosition(of: first)
+            slowlyExpandCard(handle)
+            let list = app.collectionViews.firstMatch
+            list.swipeUp()
+            XCTAssertTrue(picker.waitForNonExistence(timeout: 3))
+            let last = app.buttons["library-route-\(lastID)"]
+            for _ in 0..<3 {
+                if last.exists && last.isHittable && last.frame.maxY <= app.frame.maxY - 16 { break }
+                list.swipeUp()
+            }
+            XCTAssertTrue(last.isHittable)
+            XCTAssertLessThanOrEqual(last.frame.maxY, app.frame.maxY - 16)
+            resize(handle, full: false)
+            capture("\(section) after collapse")
+            XCTAssertTrue(picker.buttons[section].isSelected)
+            XCTAssertTrue(first.isHittable)
+            XCTAssertEqual(first.frame.minY, initialY, accuracy: 2)
+        }
     }
 
     func testAreaAndRouteReturnToStartWithoutClosing() {

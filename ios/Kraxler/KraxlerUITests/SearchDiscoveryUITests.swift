@@ -201,8 +201,27 @@ final class SearchDiscoveryUITests: XCTestCase {
         XCTAssertTrue(suggestion.waitForExistence(timeout: 5))
         suggestion.tap()
         XCTAssertTrue(app.staticTexts["route-detail-name"].waitForExistence(timeout: 6))
-        app.buttons["search-route-back"].tap()
-        XCTAssertTrue(app.buttons["search-all-recents"].waitForExistence(timeout: 4))
+        let back = app.buttons["search-route-back"]
+        waitForStablePosition(of: back)
+        XCTAssertEqual(grabber.value as? String, "Collapsed")
+        back.tap()
+        let recents = app.buttons["search-all-recents"]
+        XCTAssertTrue(recents.waitForExistence(timeout: 4))
+        waitForStablePosition(of: grabber)
+        XCTAssertEqual(grabber.value as? String, "Expanded")
+
+        // Open the same route from the second level of the search stack.
+        recents.tap()
+        let recent = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'recent-route-'")).firstMatch
+        XCTAssertTrue(recent.waitForExistence(timeout: 4))
+        recent.tap()
+        XCTAssertTrue(back.waitForExistence(timeout: 4))
+        waitForStablePosition(of: back)
+        XCTAssertEqual(grabber.value as? String, "Collapsed")
+        back.tap()
+        XCTAssertTrue(app.buttons["search-discovery-back"].waitForExistence(timeout: 4))
+        XCTAssertTrue(recent.isHittable)
+        XCTAssertEqual(grabber.value as? String, "Expanded")
         app.terminate()
     }
 }

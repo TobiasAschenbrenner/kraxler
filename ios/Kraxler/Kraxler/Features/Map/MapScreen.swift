@@ -24,7 +24,10 @@ struct MapScreen: View {
     @State private var cardDrag: CGFloat = 0
     @State private var highlightedAreaID: String?
     @State private var downloadedArea: ClimbingArea?
-    @State private var downloadsWasExpanded = false
+    @State private var settingsStackID = UUID()
+    @State private var searchRoute: SearchRoute?
+    // Only Search reveals the map automatically and restores its list height on Back.
+    @State private var searchListWasExpanded: Bool?
     @State private var mapHeight: CGFloat = 0
     @State private var searchQuery = ""
     @State private var filters = RouteFilters()
@@ -72,14 +75,19 @@ struct MapScreen: View {
         .onChange(of: downloadedArea) { _, area in
             guard card == .profile else { return }
             highlightedAreaID = nil
-            if let area {
-                downloadsWasExpanded = isExpanded
-                camera.recenter(
-                    on: area.location.coordinate, coveredHeight: mapHeight * MapCard.profile.heightFraction,
-                    animated: !reduceMotion
-                )
-            } else {
-                isExpanded = downloadsWasExpanded
+            // Move the map behind Downloads without resizing the navigation stack.
+            if let area { recenter(area.location, in: .profile) }
+        }
+        .onChange(of: searchRoute) { _, route in
+            guard card == .search else { return }
+            highlightedAreaID = nil
+            if let point = route?.mapLocation {
+                searchListWasExpanded = isExpanded
+                isExpanded = false
+                recenter(point, in: .search)
+            } else if let searchListWasExpanded {
+                isExpanded = searchListWasExpanded
+                self.searchListWasExpanded = nil
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -113,7 +121,7 @@ struct MapScreen: View {
             loadsRemoteAreas: true,
             showsLocation: locationAuthorization.isAuthorized,
             selectedAreaID: highlightedAreaID ?? downloadedArea?.id ?? card?.areaID,
-            selectedRouteID: card?.routeID,
+            selectedRouteID: searchRoute?.id ?? card?.routeID,
             hand: hand,
             filters: filters,
             selectMarker: selectMarker,
@@ -123,20 +131,38 @@ struct MapScreen: View {
 
     private func mapWithControls(_ canvas: MapCanvas, drag: CGFloat) -> some View {
         GeometryReader { geometry in
+            // Downloads keeps the Settings stack for Back, but its area and
+            // route pages use the same map controls as any other climb.
+            let visibleCard = downloadedArea.map(MapCard.area) ?? card
             let layout = MapControlsLayout(
-                card: card, expanded: isExpanded, drag: drag,
+                card: visibleCard, expanded: isExpanded, drag: drag,
                 height: geometry.size.height, bottomInset: geometry.safeAreaInsets.bottom
             )
             // Restore the controls together as soon as the return drag begins.
             let showsControls = layout.interactive || drag > 0
             ZStack(alignment: .top) {
                 canvas
+                    .overlay(alignment: .top) {
+                        let inset = geometry.safeAreaInsets.top
+                        if inset > 0 {
+                            Rectangle()
+                                .fill(.ultraThinMaterial)
+                                .mask(LinearGradient(stops: [
+                                    .init(color: .black.opacity(0.82), location: 0.55),
+                                    .init(color: .clear, location: 1)
+                                ], startPoint: .top, endPoint: .bottom))
+                                .frame(height: inset)
+                                .offset(y: -inset)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
+                    }
 
                 MapHeader(
                     hand: hand,
                     scale: camera.scale,
                     isOffline: climbingRepository.showsOfflineIndicator,
-                    showsProfile: showsControls && card != .profile,
+                    showsProfile: showsControls && visibleCard != .profile,
                     profileOpacity: layout.buttonOpacity,
                     onProfile: { present(.profile) }
                 )
@@ -150,7 +176,7 @@ struct MapScreen: View {
                 if showsControls {
                     MapActions(
                         camera: camera,
-                        card: downloadedArea.map(MapCard.area) ?? card,
+                        card: visibleCard,
                         hand: hand,
                         availableHeight: layout.availableHeight,
                         locationAccess: locationAuthorization.accessAction,
@@ -199,11 +225,7 @@ struct MapScreen: View {
             showArea: { area in
                 highlightedAreaID = area.id
                 isExpanded = false
-                camera.recenter(
-                    on: area.location.coordinate,
-                    coveredHeight: mapHeight * card.heightFraction,
-                    animated: !reduceMotion
-                )
+                recenter(area.location, in: card)
             }
         ))
     }
@@ -229,10 +251,12 @@ struct MapScreen: View {
                 preferences: profile.preferences,
                 location: locationAuthorization.searchLocation(mapLocation: camera.latestLocation),
                 query: $searchQuery,
+                selectedRoute: $searchRoute,
+                listExpanded: searchListWasExpanded ?? isExpanded,
                 closeCard: closeCard
             ) { area in
-                camera.showSearchResult(area)
                 present(.area(area))
+                recenter(area.location, in: .area(area))
             }
         case .area(let area):
             NavigationStack { areaDetail(area) }
@@ -265,6 +289,7 @@ struct MapScreen: View {
                         areaDetail(area, onBack: { downloadedArea = nil })
                     }
             }
+            .id(settingsStackID)
         }
     }
 
@@ -273,6 +298,13 @@ struct MapScreen: View {
             area: area, climbingRepository: climbingRepository,
             personalRoutesStore: personalRoutesStore, offlineDownloadsStore: offlineDownloadsStore,
             filters: $filters, closeCard: closeCard, onBack: onBack
+        )
+    }
+
+    private func recenter(_ point: GeoJSONPoint, in destination: MapCard) {
+        camera.recenter(
+            on: point.coordinate, coveredHeight: mapHeight * destination.heightFraction,
+            animated: !reduceMotion
         )
     }
 
@@ -296,7 +328,12 @@ struct MapScreen: View {
     }
 
     private func present(_ destination: MapCard) {
-        guard destination != card else { return }
+        if destination == card {
+            // The avatar is a shortcut to Settings. Only this shortcut
+            // resets the stack. Ordinary Back keeps the Downloads position.
+            guard destination == .profile, downloadedArea != nil else { return }
+            settingsStackID = UUID()
+        }
         // Animate the sheet entering the map. A pin switch replaces only its
         // contents, so the two navigation stacks never animate over each other.
         let opening = card == nil
@@ -305,6 +342,8 @@ struct MapScreen: View {
             cardDrag = 0
             highlightedAreaID = nil
             downloadedArea = nil
+            searchRoute = nil
+            searchListWasExpanded = nil
             model.markerStore.showsFilterPreview = destination == .filters
             card = destination
         }
@@ -316,6 +355,8 @@ struct MapScreen: View {
         withAnimation(reduceMotion ? nil : .easeOut(duration: exit.duration)) {
             highlightedAreaID = nil
             downloadedArea = nil
+            searchRoute = nil
+            searchListWasExpanded = nil
             model.markerStore.showsFilterPreview = false
             // Keep the outgoing panel at its current height. present resets it.
             card = nil

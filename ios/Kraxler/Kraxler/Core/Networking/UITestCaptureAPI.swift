@@ -238,7 +238,7 @@
                     if ProcessInfo.processInfo.arguments.contains("-ui-test-long-library") {
                         for i in 1...18 {
                             let id = "saved-\(i)"
-                            climbLog.seedSavedRoute(id)
+                            climbLog.seedLibraryRoute(id)
                             library.append(route(id, "Traverse \(i)", "6A", 22, "slab", 4))
                         }
                     }

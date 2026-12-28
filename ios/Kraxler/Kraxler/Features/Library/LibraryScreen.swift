@@ -182,6 +182,8 @@ struct LibraryScreen: View {
         .listSectionSpacing(.compact)
         .contentMargins(.top, 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
+        .cardListBottomEdge()
+        .scrollEdgeEffectHidden(for: .bottom)
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             // Follow the title through its handoff even on a short list.
             // Ignore bounce past the last row when detecting a reversal.

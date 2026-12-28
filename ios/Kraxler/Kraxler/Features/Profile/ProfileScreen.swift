@@ -9,16 +9,13 @@ struct ProfileScreen<Downloads: View>: View {
     @ViewBuilder let downloads: () -> Downloads
 
     @Environment(AuthSession.self) private var authSession
-    @Environment(\.mapCardBottomInset) private var bottomInset
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     @State private var showingAccount = false
 
     var body: some View {
         NavigationStack {
-            // The outer card already knows the home indicator inset. Reading
-            // the moving edge here would rebuild the form on every drag frame.
             settings
-                .ignoresSafeArea(.container, edges: .bottom)
+                .cardListBottomEdge()
                 .scrollingCardHeader(centersTitle: true) {
                     CardTitleHeader(title: "Settings", identifier: "profile", closeCard: closeCard)
                 }
@@ -50,7 +47,6 @@ struct ProfileScreen<Downloads: View>: View {
             MapHandSection()
             aboutSection
         }
-        .contentMargins(.bottom, bottomInset, for: .scrollContent)
         .contentMargins(.top, 4, for: .scrollContent)
         .cardScrolling(firstRow: "profile-identity")
         .listSectionSpacing(.compact)

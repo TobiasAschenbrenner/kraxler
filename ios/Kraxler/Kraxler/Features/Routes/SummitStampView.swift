@@ -59,6 +59,14 @@ struct SummitStampView: View {
                 .padding(.horizontal, 28)
                 .padding(.vertical, 40)
                 .frame(maxWidth: .infinity, minHeight: bounds.size.height)
+                // Hit only the uncovered space. The ticket and its buttons
+                // stay in front, and scrolling still belongs to the ScrollView.
+                .background {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture(perform: dismiss)
+                        .accessibilityHidden(true)
+                }
             }
             .scrollBounceBehavior(.basedOnSize)
         }
@@ -72,7 +80,7 @@ struct SummitStampView: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape) { if !undoing { done() } }
+        .accessibilityAction(.escape) { dismiss() }
         .sensoryFeedback(.success, trigger: stamped)
         .task {
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
@@ -126,6 +134,7 @@ struct SummitStampView: View {
         }
         .background(Color(red: 0.985, green: 0.965, blue: 0.91))
         .clipShape(.rect(cornerRadius: 23))
+        .contentShape(.rect(cornerRadius: 23))
         .compositingGroup()
         .shadow(color: .black.opacity(0.24), radius: 14, y: 12)
         .accessibilityElement(children: .ignore)
@@ -198,13 +207,18 @@ struct SummitStampView: View {
                 .buttonStyle(.plain)
                 .environment(\.colorScheme, .dark)
                 .accessibilityIdentifier("undo-tick")
-                Button("Done", action: done)
+                Button("Done", action: dismiss)
                     .buttonStyle(CardPrimaryActionStyle())
                     .accessibilityIdentifier("stamp-done")
             }
             .disabled(undoing)
             .padding(.horizontal, 6)
         }
+    }
+
+    private func dismiss() {
+        guard !undoing else { return }
+        done()
     }
 
     private func undoSelection() async {

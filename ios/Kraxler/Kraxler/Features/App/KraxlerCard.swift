@@ -267,7 +267,24 @@ private struct CardScrolling: ViewModifier {
     }
 }
 
+// The card's safe area changes during a drag. Keep the list drawing to the
+// edge and reserve the stable home indicator clearance after the last row.
+private struct CardListBottomEdge: ViewModifier {
+    @Environment(\.mapCardBottomInset) private var bottomInset
+    let clearance: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .contentMargins(.bottom, bottomInset + clearance, for: .scrollContent)
+            .ignoresSafeArea(.container, edges: .bottom)
+    }
+}
+
 extension View {
+    func cardListBottomEdge(clearance: CGFloat = 0) -> some View {
+        modifier(CardListBottomEdge(clearance: clearance))
+    }
+
     func cardScrolling(firstRow: String? = nil) -> some View {
         modifier(CardScrolling(firstRow: firstRow))
     }

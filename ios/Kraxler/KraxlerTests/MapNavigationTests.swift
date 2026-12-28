@@ -4,6 +4,16 @@ import Testing
 
 @MainActor
 struct MapNavigationTests {
+    @Test func searchUsesRouteLocationAndFallsBackToAreaForHistoryOnlyEntries() {
+        let route = KraxlerTests.offlineRoute
+        let parent = ClimbingArea(id: "parent", name: "Area", type: .climbingArea,
+                                  location: GeoJSONPoint(type: "Point", coordinates: [10, 50]))
+        #expect(SearchRoute(route: route, area: parent).mapLocation == route.location)
+        #expect(SearchRoute(route: route, area: nil).mapLocation == route.location)
+        let label = SearchHistory.RouteLabel(name: route.name, grade: route.grade.value, areaID: parent.id)
+        #expect(SearchRoute(id: route.id, label: label, area: parent).mapLocation == parent.location)
+    }
+
     @Test func recenterPansNearbyAndFliesForLongerTripsOrLargeZoomChanges() {
         #expect(RecenterMotion(distance: 200, zoomChange: -0.5) == .pan)
         #expect(RecenterMotion(distance: 200, zoomChange: 5) == .flight(duration: 1))

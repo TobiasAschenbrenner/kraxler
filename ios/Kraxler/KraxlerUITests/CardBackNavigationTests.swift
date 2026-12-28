@@ -41,6 +41,23 @@ final class CardBackNavigationTests: XCTestCase {
         XCTAssertFalse(back.exists)
     }
 
+    func testSearchHeaderWhenSwitchingFromFilters() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "light")
+        app.buttons["map-filter-button"].tap()
+        XCTAssertTrue(app.staticTexts["Map & Area Filters"].waitForExistence(timeout: 4))
+        app.buttons["map-search-button"].tap()
+        let close = app.buttons["map-search-close"]
+        let field = app.textFields["map-search-field"]
+        XCTAssertTrue(close.waitForExistence(timeout: 4))
+        XCTAssertTrue(field.isHittable)
+        XCTAssertEqual(field.frame.midY, close.frame.midY, accuracy: 2)
+        XCTAssertEqual(app.buttons["map-search-grabber"].value as? String, "Collapsed")
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        close.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 3))
+    }
+
     func testMapCardSwitchesAndCompactTitles() {
         continueAfterFailure = false
         let app = launchApp(appearance: "light", extra: ["-ui-test-long-library"])
@@ -211,8 +228,13 @@ final class CardBackNavigationTests: XCTestCase {
         XCTAssertTrue(result.waitForExistence(timeout: 8))
         result.tap()
         XCTAssertTrue(app.buttons["search-route-back"].waitForExistence(timeout: 5))
+        let handle = app.buttons["map-search-grabber"]
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Collapsed")
+        XCTAssertTrue(app.buttons["map-profile-button"].isHittable)
         swipeRight(app)
         XCTAssertTrue(result.waitForExistence(timeout: 5))
+        XCTAssertEqual(handle.value as? String, "Expanded")
         XCTAssertEqual(field.value as? String, "cuvier")
 
         app.buttons["search-area-cuvier"].tap()
@@ -282,6 +304,7 @@ final class CardBackNavigationTests: XCTestCase {
             XCTAssertTrue(open.isHittable)
             open.tap()
             XCTAssertTrue(app.buttons["area-downloads-back"].waitForExistence(timeout: 5))
+            XCTAssertEqual(grabber.value as? String, height)
             XCTAssertTrue(app.buttons["area-detail-close"].isHittable)
             swipeRight(app)
             XCTAssertTrue(open.waitForExistence(timeout: 5))

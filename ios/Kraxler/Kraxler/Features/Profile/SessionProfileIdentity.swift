@@ -8,7 +8,13 @@ import SwiftUI
 final class SessionProfileIdentity {
     private let store: OfflineProfileStore?
     private var accountID: String?
+    struct SignInPhoto {
+        fileprivate let owner: String
+        fileprivate let thumbnail: (key: Data, jpeg: Data)
+    }
+
     private var thumbnail: (key: Data, jpeg: Data)?
+    private var awaitingConfirmation = false
     private(set) var displayName: String?
     private var revision = 0
     private(set) var image: Image?
@@ -17,15 +23,28 @@ final class SessionProfileIdentity {
         store = directory.map { OfflineProfileStore(directory: $0) }
     }
 
-    func selectAccount(_ id: String?) {
+    var signInPhoto: SignInPhoto? {
+        guard let accountID, let thumbnail, !awaitingConfirmation else { return nil }
+        return SignInPhoto(owner: accountID, thumbnail: thumbnail)
+    }
+
+    func selectAccount(_ id: String?, preview: SignInPhoto? = nil) {
         guard id != accountID || id == nil else { return }
         revision += 1
         accountID = id
         image = nil
         thumbnail = nil
         displayName = nil
+        awaitingConfirmation = false
         guard let id else {
             store?.remove()
+            return
+        }
+        if let preview, preview.owner == id, let decoded = Self.decode(preview.thumbnail.jpeg) {
+            // Display immediately, but only cache it offline after the server confirms the photo.
+            image = decoded
+            thumbnail = preview.thumbnail
+            awaitingConfirmation = true
             return
         }
         guard let record = store?.read(for: id) else { return }
@@ -68,7 +87,13 @@ final class SessionProfileIdentity {
             clearPhoto()
             return
         }
-        guard key != thumbnail?.key else { return }
+        if key == thumbnail?.key {
+            if awaitingConfirmation {
+                awaitingConfirmation = false
+                persist()
+            }
+            return
+        }
         clearPhoto()
         let request = revision
         let data: Data
@@ -106,6 +131,7 @@ final class SessionProfileIdentity {
 
     private func clearPhoto() {
         revision += 1
+        awaitingConfirmation = false
         guard thumbnail != nil else { return }
         image = nil
         thumbnail = nil
@@ -121,7 +147,7 @@ final class SessionProfileIdentity {
 
     private func persist() {
         guard let accountID else { return }
-        store?.write(displayName: displayName, thumbnail: thumbnail, for: accountID)
+        store?.write(displayName: displayName, thumbnail: awaitingConfirmation ? nil : thumbnail, for: accountID)
     }
 
     private static func decode(_ jpeg: Data) -> Image? {

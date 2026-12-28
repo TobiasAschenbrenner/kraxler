@@ -341,6 +341,50 @@ final class ProfileCardTests: XCTestCase {
         XCTAssertTrue(app.buttons["preference-sport"].isSelected)
     }
 
+    func testSettingsShortcutFromDownloadedAreaAndRoute() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "light", extra: ["-ui-test-profile-photo"])
+        _ = openCuvierFromSearch(in: app)
+        app.buttons["offline-download-button"].tap()
+        XCTAssertTrue(app.buttons["offline-download-menu"].waitForExistence(timeout: 10))
+        app.buttons["area-detail-close"].tap()
+        let avatar = app.buttons["map-profile-button"]
+        let original = avatar.frame
+        let handle = openExpandedProfile(in: app)
+        let downloads = app.buttons["profile-downloads"]
+        let open = app.buttons["open-download-cuvier"]
+        let route = app.buttons["route-link-marie-rose"]
+        let account = app.buttons["profile-account"]
+
+        for openRoute in [false, true] {
+            XCTAssertTrue(downloads.waitForExistence(timeout: 5))
+            downloads.tap()
+            XCTAssertTrue(open.waitForExistence(timeout: 5))
+            handle.tap()
+            waitForStablePosition(of: handle)
+            XCTAssertEqual(handle.value as? String, "Collapsed")
+            XCTAssertFalse(avatar.exists)
+            open.tap()
+            XCTAssertTrue(route.waitForExistence(timeout: 5))
+            if openRoute {
+                route.tap()
+                XCTAssertTrue(app.buttons["area-route-back"].waitForExistence(timeout: 5))
+            }
+            XCTAssertTrue(avatar.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertEqual(avatar.frame, original)
+            capturePortrait(openRoute ? "Profile shortcut above route" : "Profile shortcut above area")
+            avatar.tap()
+            XCTAssertTrue(account.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertFalse(avatar.exists)
+            XCTAssertFalse(app.buttons["downloads-back"].exists)
+            XCTAssertEqual(handle.value as? String, "Collapsed")
+            if !openRoute {
+                handle.tap()
+                waitForStablePosition(of: handle)
+            }
+        }
+    }
+
     func testDownloadedAreaKeepsCenteredSummaryWhileScrolling() {
         continueAfterFailure = false
         let app = launchApp(appearance: "light", extra: ["-ui-test-long-area"])
@@ -360,6 +404,12 @@ final class ProfileCardTests: XCTestCase {
         let count = app.staticTexts["22 routes"]
         XCTAssertTrue(count.waitForExistence(timeout: 6))
         waitForStablePosition(of: back)
+        XCTAssertEqual(handle.value as? String, "Expanded")
+        handle.tap()
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Collapsed")
+        XCTAssertTrue(app.buttons["map-profile-button"].isHittable)
+        slowlyExpandArea(in: app, handle: handle)
         let nameFrame = title.frame
         XCTAssertEqual(nameFrame.height, titleHeight, accuracy: 1)
         let details = [count, app.staticTexts["6A–6C+"], app.staticTexts["Mostly bouldering"]]
@@ -393,6 +443,67 @@ final class ProfileCardTests: XCTestCase {
         XCTAssertGreaterThan(count.frame.minX, back.frame.maxX)
         XCTAssertLessThanOrEqual(count.frame.maxY, close.frame.maxY + 1)
         capturePortrait("Downloaded area collapsed")
+        back.tap()
+        XCTAssertTrue(downloads.waitForExistence(timeout: 5))
+        XCTAssertEqual(handle.value as? String, "Collapsed")
+    }
+
+    func testSwipeRemovalLeavesTheOtherDownloadsInPlace() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "light", extra: [
+            "-ui-test-offline-count", "3", "-ui-test-slow-map-removal"
+        ])
+        let handle = openExpandedProfile(in: app)
+        app.buttons["profile-downloads"].tap()
+        let first = app.buttons["open-download-sample-1"]
+        waitForStablePosition(of: first)
+        let initialPosition = first.frame
+
+        func remove(_ number: Int) {
+            let row = app.otherElements["downloaded-area-sample-\(number)"].firstMatch
+            let trash = app.buttons["remove-download-sample-\(number)"]
+            row.swipeLeft()
+            XCTAssertTrue(trash.waitForExistence(timeout: 3))
+            trash.tap()
+            XCTAssertTrue(trash.waitForNonExistence(timeout: 2))
+            XCTAssertTrue(row.waitForNonExistence(timeout: 2))
+            XCTAssertFalse(app.activityIndicators.firstMatch.exists)
+            XCTAssertFalse(app.buttons["undo-download-removal"].exists)
+        }
+
+        remove(3)
+        XCTAssertEqual(first.frame, initialPosition)
+        handle.tap()
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Collapsed")
+        let top = first.frame.minY
+        remove(1)
+        let remaining = app.buttons["open-download-sample-2"]
+        XCTAssertTrue(remaining.isHittable)
+        XCTAssertEqual(remaining.frame.minY, top, accuracy: 1)
+    }
+
+    func testRemoveFromDownloadsMenuKeepsOtherAreasWithoutUndo() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "light", extra: [
+            "-ui-test-offline-count", "2", "-ui-test-slow-map-removal"
+        ])
+        openExpandedProfile(in: app)
+        app.buttons["profile-downloads"].tap()
+
+        let menu = app.buttons["download-actions-sample-1"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        menu.tap()
+        app.buttons["Remove"].tap()
+        XCTAssertTrue(menu.waitForNonExistence(timeout: 3))
+        XCTAssertFalse(app.otherElements["downloaded-area-sample-1"].exists)
+        XCTAssertFalse(app.activityIndicators.firstMatch.exists)
+        XCTAssertFalse(app.buttons["undo-download-removal"].exists)
+        XCTAssertTrue(app.buttons["open-download-sample-2"].isHittable)
+        app.buttons["downloads-back"].tap()
+        let downloads = app.buttons["profile-downloads"]
+        XCTAssertTrue(downloads.waitForExistence(timeout: 5))
+        XCTAssertTrue(downloads.label.contains("1"))
     }
 
     func testManagingAnAreaFromProfileUpdatesBothCards() {
@@ -429,7 +540,7 @@ final class ProfileCardTests: XCTestCase {
         let back = app.buttons["area-downloads-back"]
         open.tap()
         XCTAssertTrue(back.waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons["profile-grabber"].value as? String, "Expanded")
+        XCTAssertEqual(handle.value as? String, "Expanded")
         XCTAssertTrue(app.buttons["route-link-marie-rose"].waitForExistence(timeout: 5))
         assertCardButton(back)
         let areaMenu = app.buttons["offline-download-menu"]
@@ -437,6 +548,7 @@ final class ProfileCardTests: XCTestCase {
         app.buttons["route-link-marie-rose"].tap()
         let routeBack = app.buttons["area-route-back"]
         XCTAssertTrue(routeBack.waitForExistence(timeout: 5))
+        XCTAssertEqual(handle.value as? String, "Expanded")
         XCTAssertTrue(areaMenu.waitForNonExistence(timeout: 3))
         routeBack.tap()
         XCTAssertTrue(back.waitForExistence(timeout: 5))
@@ -463,7 +575,9 @@ final class ProfileCardTests: XCTestCase {
         XCTAssertEqual(handle.value as? String, "Expanded")
         back.tap()
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
-        XCTAssertEqual(handle.value as? String, "Collapsed")
+        XCTAssertEqual(handle.value as? String, "Expanded")
+        handle.tap()
+        waitForStablePosition(of: handle)
         let row = app.otherElements["downloaded-area-cuvier"].firstMatch
         row.swipeLeft()
         let trash = app.buttons["remove-download-cuvier"]
@@ -475,11 +589,8 @@ final class ProfileCardTests: XCTestCase {
         swipe.lifetime = .keepAlways
         add(swipe)
         trash.tap()
-        app.buttons["undo-download-removal"].tap()
-        XCTAssertTrue(menu.waitForExistence(timeout: 5))
-        menu.tap()
-        app.buttons["Remove"].tap()
-        XCTAssertTrue(app.staticTexts["No downloads"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["No downloads"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["undo-download-removal"].exists)
         app.buttons["downloads-back"].tap()
         XCTAssertTrue(app.buttons["profile-close"].waitForExistence(timeout: 5))
         XCTAssertEqual(handle.value as? String, "Collapsed")

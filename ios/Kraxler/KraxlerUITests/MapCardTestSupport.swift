@@ -11,6 +11,24 @@ extension XCTestCase {
     }
 
     @MainActor
+    func slowlyExpandArea(in app: XCUIApplication, handle: XCUIElement) {
+        waitForStablePosition(of: handle)
+        let filter = app.buttons["route-filter-button"]
+        let original = filter.frame
+        slowlyExpandCard(handle)
+        XCTAssertEqual(filter.frame, original)
+    }
+
+    @MainActor
+    func slowlyExpandCard(_ handle: XCUIElement) {
+        let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -124)),
+                    withVelocity: XCUIGestureVelocity(rawValue: 30), thenHoldForDuration: 0.25)
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Expanded")
+    }
+
+    @MainActor
     @discardableResult
     func openExpandedProfile(in app: XCUIApplication) -> XCUIElement {
         app.buttons["map-profile-button"].tap()

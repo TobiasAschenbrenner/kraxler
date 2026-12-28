@@ -4,6 +4,9 @@ import Observation
 enum DownloadIssue: String, Codable {
     case mobileDisabled = "Please enable mobile downloads"
     case storage = "Not enough storage"
+    case mapLimit = "Offline map limit reached"
+    case mapUnavailable = "Offline map unavailable"
+    case invalidTopo = "Topo image unavailable"
     case failed = "Download failed"
     case removal = "Removal failed"
 }

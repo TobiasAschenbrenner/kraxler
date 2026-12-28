@@ -4,7 +4,6 @@ struct DownloadedAreasScreen: View {
     let offlineDownloadsStore: OfflineDownloadsStore
     @Binding var selectedArea: ClimbingArea?
     @Environment(\.cardSections) private var sections
-    @State private var pendingRemoval: OfflineAreaManifest?
 
     var body: some View {
         downloadList
@@ -13,27 +12,7 @@ struct DownloadedAreasScreen: View {
             .cardPageBackground()
             .tint(KraxlerDesign.accent)
             .toolbar(.hidden, for: .navigationBar)
-            .safeAreaInset(edge: .bottom) {
-                if let pendingRemoval {
-                    HStack {
-                        Text(pendingRemoval.area.name).lineLimit(1)
-                        Spacer()
-                        Button("Undo") { self.pendingRemoval = nil }
-                            .buttonStyle(KraxlerPillButtonStyle())
-                            .accessibilityIdentifier("undo-download-removal")
-                    }
-                    .padding(.horizontal)
-                    .padding(.bottom, 8)
-                }
-            }
             .task { await offlineDownloadsStore.load() }
-            .task(id: pendingRemoval?.id) {
-                guard let pendingRemoval else { return }
-                do { try await Task.sleep(for: .seconds(5)) } catch { return }
-                guard self.pendingRemoval?.id == pendingRemoval.id else { return }
-                finishRemoval()
-            }
-            .onDisappear { finishRemoval() }
     }
 
     private var header: some View {
@@ -48,7 +27,7 @@ struct DownloadedAreasScreen: View {
     }
 
     private var downloadList: some View {
-        let downloads = offlineDownloadsStore.downloadedAreas.filter { $0.id != pendingRemoval?.id }
+        let downloads = offlineDownloadsStore.downloadedAreas
         return Group {
             if downloads.isEmpty {
                 ContentUnavailableView(
@@ -64,6 +43,7 @@ struct DownloadedAreasScreen: View {
                         open: { selectedArea = area },
                         remove: { remove(area) }
                     )
+                    .id(area.id)
                     // A custom row tint replaces the system's swipe background. Give
                     // the floating card the same rounded trailing edge as the full list.
                     .listRowBackground(sections.tint.map { tint in
@@ -77,7 +57,9 @@ struct DownloadedAreasScreen: View {
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         if offlineDownloadsStore.operation(for: area.id) != .removing {
                             let label = offlineDownloadsStore.hasTransfer(area.id) ? "Cancel download" : "Remove download"
-                            Button(role: .destructive) {
+                            // The destructive role slides the trash button across the row.
+                            // The store already removes the row as soon as cleanup starts.
+                            Button {
                                 remove(area)
                             } label: {
                                 Label(label, systemImage: "trash")
@@ -102,14 +84,6 @@ struct DownloadedAreasScreen: View {
             Task { await offlineDownloadsStore.cancel(area.id) }
             return
         }
-        finishRemoval()
-        pendingRemoval = offlineDownloadsStore.manifest(for: area.id)
-    }
-
-    // Defer removing the map, records and photos until undo expires or the user leaves.
-    private func finishRemoval() {
-        guard let pendingRemoval else { return }
-        self.pendingRemoval = nil
-        Task { await offlineDownloadsStore.remove(areaID: pendingRemoval.id) }
+        Task { await offlineDownloadsStore.remove(areaID: area.id) }
     }
 }

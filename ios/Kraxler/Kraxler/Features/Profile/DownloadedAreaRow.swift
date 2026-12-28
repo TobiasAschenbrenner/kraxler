@@ -61,7 +61,7 @@ struct DownloadedAreaRow: View {
             DownloadProgressButton(area: area, store: store)
                 .accessibilityIdentifier("download-progress-\(area.id)")
         case .removing:
-            ProgressView().accessibilityLabel("Removing \(area.name)")
+            EmptyView()
         case .paused:
             actionButton("Resume", id: "resume")
         case .failed where store.hasTransfer(area.id):

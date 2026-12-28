@@ -85,6 +85,7 @@ final class AuthSession {
     private(set) var configurationState: ConfigurationState = .loading
 
     let profileIdentity: SessionProfileIdentity
+    @ObservationIgnored private var returningPhoto: (photo: SessionProfileIdentity.SignInPhoto, expires: Date)?
     private let client: AuthenticationClient
     private var stopObservingAccount: (() -> Void)?
 
@@ -215,7 +216,7 @@ final class AuthSession {
         defaults?.removeObject(forKey: deletionKey(user.id))
         if identity?.id == user.id {
             do {
-                try signOut()
+                try signOut(allowPhotoPreview: false)
             } catch {
                 // Keep the marker so a failed keychain sign-out is retried at launch.
                 defaults?.set(true, forKey: deletionKey(user.id))
@@ -303,15 +304,26 @@ final class AuthSession {
         }
     }
 
-    func signOut() throws {
+    func signOut(allowPhotoPreview: Bool = true) throws {
         guard client.isConfigured() else {
             throw AuthSessionError.notConfigured
         }
 
+        // The account observer may clear the identity synchronously during sign-out.
+        let preview = allowPhotoPreview && !deleting ? profileIdentity.signInPhoto : nil
         try client.signOut()
         needsSignIn = false
         signInSuggestion = nil
         receive(nil)
+        if let preview {
+            let lifetime: TimeInterval = 120
+            returningPhoto = (preview, now().addingTimeInterval(lifetime))
+            let signedOutGeneration = generation
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(lifetime))
+                if self?.generation == signedOutGeneration { self?.returningPhoto = nil }
+            }
+        }
     }
 
     private func prepareForSignIn() {
@@ -322,7 +334,10 @@ final class AuthSession {
     }
 
     private func receive(_ user: AuthenticatedAccount?) {
-        profileIdentity.selectAccount(user?.requiresVerification == false ? user?.id : nil)
+        // Consume once, even if a different or unverified account signs in.
+        let preview = returningPhoto.flatMap { now() < $0.expires ? $0.photo : nil }
+        if user != nil { returningPhoto = nil }
+        profileIdentity.selectAccount(user?.requiresVerification == false ? user?.id : nil, preview: preview)
         if identity?.id != user?.id {
             generation += 1
             showDeletion = false

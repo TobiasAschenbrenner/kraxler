@@ -12,6 +12,7 @@ struct SearchLanding: View {
     @Binding var path: NavigationPath
     let dismissKeyboard: () -> Void
     let openArea: (ClimbingArea) -> Void
+    let openRoute: (SearchRoute) -> Void
     let closeCard: () -> Void
 
     @State private var suggestions: [SearchRoute] = []
@@ -103,7 +104,7 @@ struct SearchLanding: View {
                                 if let route = item.route {
                                     history.record(route: route, parentID: item.area?.id)
                                 }
-                                path.append(item)
+                                openRoute(item)
                             } label: {
                                 DiscoveryRow(route: item)
                             }
@@ -262,7 +263,7 @@ struct SearchLanding: View {
                     history.revisit(item.visit)
                     switch item.destination {
                     case .area(let area): openArea(area.area)
-                    case .route(let route): path.append(route)
+                    case .route(let route): openRoute(route)
                     }
                 } label: {
                     DiscoveryRow(recent: item)

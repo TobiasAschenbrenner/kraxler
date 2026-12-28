@@ -13,7 +13,8 @@ final class OfflineDownloadsStore {
     private(set) var downloadedMapAreaIDs: Set<String> = []
     private(set) var downloadedTopoAreaIDs: Set<String> = []
     private(set) var notice: DownloadNotice?
-    private var removing: Set<String> = []
+    private enum Cleanup { case cancelTransfer, removeArea }
+    private var cleanup: [String: Cleanup] = [:]
     private var removalFailures: Set<String> = []
     private let climbingRepository: ClimbingRepository
     private let offlineMapStore: OfflineMapStore
@@ -45,7 +46,10 @@ final class OfflineDownloadsStore {
 
     var downloadedAreas: [ClimbingArea] {
         let additions = queue.jobs.filter { manifestsByAreaID[$0.id] == nil }.map(\.area)
-        return (additions + manifestsByAreaID.values.map(\.area)).sorted {
+        // Hide a removed area immediately. Cancelling an update keeps the
+        // previous download visible. Failed removals return with their error.
+        let saved = manifestsByAreaID.values.compactMap { cleanup[$0.id] == .removeArea ? nil : $0.area }
+        return (additions + saved).sorted {
             $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
     }
@@ -120,7 +124,7 @@ final class OfflineDownloadsStore {
     }
 
     func operation(for areaID: String) -> Operation {
-        if removing.contains(areaID) { return .removing }
+        if cleanup[areaID] != nil { return .removing }
         if removalFailures.contains(areaID) { return .failed(DownloadIssue.removal.rawValue) }
         switch queue[areaID]?.status {
         case .pending: return .downloading
@@ -157,7 +161,7 @@ final class OfflineDownloadsStore {
     }
 
     func download(_ area: ClimbingArea) async {
-        guard !removing.contains(area.id), queue[area.id]?.status != .pending else { return }
+        guard cleanup[area.id] == nil, queue[area.id]?.status != .pending else { return }
         guard !mobileBlocked else {
             show(.mobileDisabled, for: area.id)
             return
@@ -182,14 +186,14 @@ final class OfflineDownloadsStore {
 
     func cancel(_ id: String) async {
         guard let job = queue[id] else { return }
-        removing.insert(id)
+        cleanup[id] = .cancelTransfer
         queue.remove(id)
         if notice?.areaID == id { notice = nil }
         if let active, active.areaID == id {
             active.cancel()
             await active.task?.value
         }
-        defer { removing.remove(id) }
+        defer { cleanup[id] = nil }
         // Never clear map caches for a queued request that hasn't run.
         guard job.started != nil else { return }
         if case .failed = job.status { return }
@@ -206,7 +210,7 @@ final class OfflineDownloadsStore {
     }
 
     func removeAllForAccountDeletion() async throws {
-        guard removing.isEmpty else { throw CleanupFailure.incomplete }
+        guard cleanup.isEmpty else { throw CleanupFailure.incomplete }
         let pending = queue.jobs.map(\.id)
         for id in pending { pause(id) }
         for id in pending { await cancel(id) }
@@ -228,13 +232,13 @@ final class OfflineDownloadsStore {
     private enum CleanupFailure: Error { case incomplete }
 
     func remove(areaID: String) async {
-        guard queue[areaID] == nil, !removing.contains(areaID) else {
+        guard queue[areaID] == nil, cleanup[areaID] == nil else {
             return
         }
 
-        removing.insert(areaID)
+        cleanup[areaID] = .removeArea
         removalFailures.remove(areaID)
-        defer { removing.remove(areaID) }
+        defer { cleanup[areaID] = nil }
 
         do {
             try await offlineMapStore.removeMap(for: areaID)

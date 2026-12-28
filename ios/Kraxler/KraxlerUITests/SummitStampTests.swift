@@ -24,9 +24,10 @@ final class SummitStampTests: XCTestCase {
         XCTAssertEqual(undo.frame.width, done.frame.width, accuracy: 1)
         XCTAssertFalse(app.staticTexts["CLIMB LOG"].exists)
         capture("Postmark for a route with a topo")
-        // The overlay must block the route and map even outside the ticket.
+        // The illustration and blank paper are part of the ticket, not the backdrop.
         XCTAssertFalse(tick.exists && tick.isHittable)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        ticket.tap()
+        ticket.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
         XCTAssertTrue(done.exists)
         undo.tap()
         XCTAssertTrue(done.waitForNonExistence(timeout: 5))
@@ -37,8 +38,9 @@ final class SummitStampTests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         XCTAssertTrue(ticket.isHittable)
         XCTAssertFalse(tick.exists && tick.isHittable)
-        done.tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
         XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(bookmark.value as? String, "Selected")
         XCTAssertEqual(tick.value as? String, "Selected")
         app.buttons["area-route-back"].tap()
         let row = app.buttons["route-link-scampi-fritti"]
@@ -50,6 +52,13 @@ final class SummitStampTests: XCTestCase {
         tick.tap()
         XCTAssertEqual(tick.value as? String, "Not selected")
         XCTAssertFalse(done.exists)
+        XCTAssertEqual(bookmark.value as? String, "Selected")
+
+        tick.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92)).tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(tick.value as? String, "Selected")
         XCTAssertEqual(bookmark.value as? String, "Selected")
     }
 

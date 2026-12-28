@@ -39,6 +39,6 @@ struct AreaRouteList<Destination: View>: View {
         .listSectionSpacing(0)
         .scrollContentBackground(.hidden)
         .contentMargins(.top, hasOverview ? 0 : KraxlerDesign.controlSpacing, for: .scrollContent)
-        .contentMargins(.bottom, AreaActionPill.bottomClearance, for: .scrollContent)
+        .cardListBottomEdge(clearance: AreaActionPill.bottomClearance)
     }
 }

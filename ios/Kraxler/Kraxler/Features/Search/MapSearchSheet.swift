@@ -21,6 +21,8 @@ struct MapSearchSheet: View {
     let preferences: ClimbingPreferences
     let location: CLLocation?
     @Binding var query: String
+    @Binding var selectedRoute: SearchRoute?
+    let listExpanded: Bool
     let closeCard: () -> Void
     let onSelectArea: (ClimbingArea) -> Void
 
@@ -37,7 +39,10 @@ struct MapSearchSheet: View {
             // swipe the root is visible too, but the field stays hidden until
             // the pop commits. The capsule never slides with either page.
             .overlayPreferenceValue(CardNavigationControls.self) { controls in
-                let visible = path.isEmpty && controls?.backPhase == .idle && controls?.backID == nil
+                // The root Close button is present before the stack publishes
+                // its first header. Show the field on that same layout pass.
+                let visible = path.isEmpty && selectedRoute == nil
+                    && (controls?.backPhase ?? .idle) == .idle && controls?.backID == nil
                 ZStack {
                     if visible {
                         searchField
@@ -63,6 +68,7 @@ struct MapSearchSheet: View {
     private var navigationContent: some View {
         NavigationStack(path: $path) {
             ZStack { content }
+                .environment(\.isMapCardExpanded, listExpanded)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .safeAreaInset(edge: .top, spacing: 0) { searchHeader }
                 .scrollEdgeEffectHidden(for: .top)
@@ -80,6 +86,16 @@ struct MapSearchSheet: View {
                     .toolbar(.hidden, for: .navigationBar)
                 }
         }
+        .onChange(of: path.count) { previous, current in
+            if current < previous { selectedRoute = nil }
+        }
+    }
+
+    private func openRoute(_ route: SearchRoute) {
+        // Append to the current path so Back from a recent route returns
+        // to the full Recents list, including its original scroll position.
+        path.append(route)
+        selectedRoute = route
     }
 
     private var searchHeader: some View {
@@ -143,6 +159,7 @@ struct MapSearchSheet: View {
                 path: $path,
                 dismissKeyboard: { isSearchFocused = false },
                 openArea: onSelectArea,
+                openRoute: openRoute,
                 closeCard: closeCard
             )
 
@@ -194,7 +211,7 @@ struct MapSearchSheet: View {
                             Button {
                                 isSearchFocused = false
                                 history.record(route: route, parentID: nil)
-                                path.append(SearchRoute(route: route, area: nil))
+                                openRoute(SearchRoute(route: route, area: nil))
                             } label: {
                                 SearchRouteRow(route: route)
                                     .contentShape(Rectangle())

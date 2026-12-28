@@ -146,21 +146,17 @@ struct RouteDetailContent<Actions: View>: View {
     }
 
     private var styles: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(route.styles, id: \.self) { style in
-                    Text(style.displayName)
-                        .font(.subheadline.weight(.medium))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(
-                            sections.group,
-                            in: Capsule()
-                        )
-                }
+        ChipLayout {
+            ForEach(route.styles, id: \.self) { style in
+                Text(style.displayName)
+                    .font(.subheadline.weight(.medium))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(sections.group, in: Capsule())
             }
         }
-        .scrollIndicators(.hidden)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("route-detail-styles")
     }
 

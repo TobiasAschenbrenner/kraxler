@@ -201,12 +201,12 @@ extension KraxlerTests {
 
     @Test
     func expandsPastSportCragsOnlyWhenNeededAndReusesExpandedSummaries() async throws {
-        let areas = (1...13).map { number in
+        let areas = (1...65).map { number in
             ClimbingArea(id: String(number), name: "Area \(number)", type: .climbingArea,
                          location: .init(type: "Point", coordinates: [Double(number), 1]))
         }
         let entries = areas.map { area in
-            let boulder = area.id == "13"
+            let boulder = (Int(area.id) ?? 0) >= 60
             return MapRoute(climbingAreaId: area.id, route: ClimbingRoute(
                 id: "route-\(area.id)", areaId: area.id, name: "Test", location: area.location,
                 discipline: boulder ? .bouldering : .sport,
@@ -236,8 +236,12 @@ extension KraxlerTests {
         ])
         let expanded = try await repository.discovery(near: nil, preferences: both)
         let mix = await expanded.suggestedRoutes(for: both, excluding: [])
-        #expect(mix.map(\.id) == ["route-1", "route-13", "route-2", "route-3", "route-4"])
-        _ = try await repository.discovery(near: nil, preferences: both)
+        #expect(mix.map(\.id) == ["route-1", "route-60", "route-2", "route-61", "route-3"])
+        let bouldering = ProfilePreferences(styles: [both.styles[1]])
+        let ticked: Set<String> = ["route-60"]
+        let cached = try await repository.discovery(near: nil, preferences: bouldering, excluding: ticked)
+        let problems = await cached.suggestedRoutes(for: bouldering, excluding: ticked)
+        #expect(problems.map(\.id) == ["route-61", "route-62", "route-63", "route-64", "route-65"])
         #expect(calls.value == 2)
     }
 

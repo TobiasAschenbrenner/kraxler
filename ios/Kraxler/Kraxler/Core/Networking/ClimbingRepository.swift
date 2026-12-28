@@ -207,10 +207,10 @@ final class ClimbingRepository {
                 }
                 let nearby = await SearchDiscovery.prepare(ordered: ordered, entries: entries,
                                                            source: .remote, window: window)
-                // A region can consist entirely of sport crags. Make at most
-                // one wider summary request when a preference is underserved.
+                // A whole region can be sport-only. If a preference is short,
+                // cover every known crag in one cached request for summaries.
                 guard !preferences.styles.isEmpty,
-                      let wider = SearchDiscovery.routeWindow(for: ordered, limit: 48),
+                      let wider = SearchDiscovery.routeWindow(for: ordered, limit: ordered.count),
                       !window.covers(wider) else { return nearby }
                 let matches = await nearby.suggestedRoutes(for: preferences, excluding: ticked)
                 guard nearby.needsMoreMatches(matches, for: preferences) else { return nearby }

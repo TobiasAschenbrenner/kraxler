@@ -9,6 +9,7 @@ struct AreaDetailSheet: View {
     @Binding var filters: RouteFilters
     let closeCard: () -> Void
     var onBack: (() -> Void)?
+    var onRoutesLoaded: (([ClimbingRoute]) -> Void)?
 
     @State private var routeLoader = AreaRouteLoader()
     @State private var destinationVisible = false
@@ -24,6 +25,11 @@ struct AreaDetailSheet: View {
                     connectionRevision: climbingRepository.connectionRevision)
             ) {
                 await loadRoutes()
+            }
+            // Tapping the pin again can request a zoom with the list already loaded.
+            .onChange(of: onRoutesLoaded == nil ? .loading : routeLoader.state, initial: true) { _, state in
+                if case .loading = state { return }
+                onRoutesLoaded?(routeLoader.routes ?? [])
             }
             .task(id: climbingRepository.connectionRevision) {
                 if !climbingRepository.isOffline { await personalRoutesStore?.load() }

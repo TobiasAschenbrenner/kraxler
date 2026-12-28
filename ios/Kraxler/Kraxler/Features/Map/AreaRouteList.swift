@@ -34,11 +34,23 @@ struct AreaRouteList<Destination: View>: View {
                 .listRowBackground(sections.group)
             }
         }
-        .cardScrolling(firstRow: hasOverview ? overviewID : routes.first?.id)
-        .listStyle(.insetGrouped)
-        .listSectionSpacing(0)
-        .scrollContentBackground(.hidden)
-        .contentMargins(.top, hasOverview ? 0 : KraxlerDesign.controlSpacing, for: .scrollContent)
-        .cardListBottomEdge(clearance: AreaActionPill.bottomClearance)
+        .climbingRouteListStyle(
+            firstRow: hasOverview ? overviewID : routes.first?.id,
+            hasOverview: hasOverview,
+            bottomClearance: AreaActionPill.bottomClearance
+        )
+    }
+}
+
+extension View {
+    func climbingRouteListStyle(
+        firstRow: String?, hasOverview: Bool = false, bottomClearance: CGFloat = 0
+    ) -> some View {
+        cardScrolling(firstRow: firstRow)
+            .listStyle(.insetGrouped)
+            .listSectionSpacing(hasOverview ? 0 : KraxlerDesign.controlSpacing)
+            .scrollContentBackground(.hidden)
+            .contentMargins(.top, hasOverview ? 0 : KraxlerDesign.controlSpacing, for: .scrollContent)
+            .cardListBottomEdge(clearance: bottomClearance)
     }
 }

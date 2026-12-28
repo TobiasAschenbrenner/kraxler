@@ -26,8 +26,8 @@ struct ClimbingStyleChips: View {
     }
 }
 
-// Wrap at the available width, including at larger text sizes.
-private struct ChipLayout: Layout {
+// Filters and route tags wrap at the available width, including at larger text sizes.
+struct ChipLayout: Layout {
     private let gap: CGFloat = 8
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

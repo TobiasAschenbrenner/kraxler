@@ -5,6 +5,79 @@ import Testing
 
 extension KraxlerTests {
     @Test
+    func onlySmallRouteGroupsUseAMultiplier() {
+        for count in [2, 9, 10, 12, 99] {
+            #expect(MarkerCount.label(for: count, kind: .areaPin) == String(count))
+            #expect(MarkerCount.label(for: count, kind: .routeDot) == "×" + String(count))
+        }
+    }
+
+    @Test
+    func markerCountsPreserveThreeAndFourDigits() {
+        for kind in [MarkerCount.Kind.areaPin, .routeDot] {
+            for count in [100, 349, 5432, 9999] {
+                #expect(MarkerCount.label(for: count, kind: kind) == String(count))
+            }
+            #expect(MarkerCount.label(for: 12_500, kind: kind) == "12k")
+        }
+    }
+
+    @Test
+    func routeActionOnlyTargetsAnActualStart() throws {
+        let area = crag("crag", 11)
+        let exact = mapRoute("test", 11.004)
+        let selected = try #require(RouteMapTarget(route: exact.route, area: area))
+        #expect(selected == .start(exact))
+        #expect(selected.start?.route.location == exact.route.location)
+        #expect(RouteMapTarget(route: exact.route, area: nil, climbingAreaID: area.id) == selected)
+        for precision: ClimbingRoute.LocationPrecision? in [nil, .area, .sector] {
+            let inherited = mapRoute("test", 11.002, precision: precision)
+            #expect(RouteMapTarget(route: inherited.route, area: area) == .area(area))
+            #expect(RouteMapTarget(route: inherited.route, area: nil) == nil)
+        }
+    }
+
+    @Test
+    func lastPinRevealsDistantStartsAndRespectsFilters() {
+        let area = crag("crag", 11)
+        let close = mapRoute("local", 11.0002).route
+        let far = mapRoute("far", 11.012, style: .crack).route
+        let sector = mapRoute("sector", 11.0001, precision: .sector).route
+        #expect(MarkerLayout.areaDetailZoom >= MarkerLayout.routeZoom)
+        #expect(MarkerLayout.startZoom > MarkerLayout.areaDetailZoom)
+        #expect(MarkerLayout.areaCenter(area, routes: [], filters: .init()) == area.location)
+        #expect(MarkerLayout.areaCenter(area, routes: [close, far], filters: .init()) == area.location)
+        #expect(MarkerLayout.areaCenter(area, routes: [sector, far], filters: .init()) == far.location)
+        #expect(MarkerLayout.areaCenter(area, routes: [close, far], filters: .init(), zoom: 20) == close.location)
+        let cracks = RouteFilters(styles: [.crack])
+        #expect(MarkerLayout.areaCenter(area, routes: [close, far], filters: cracks) == far.location)
+    }
+
+    @Test
+    func focusedStartIsTheAnchorAndKeepsItsNeighborsReachable() {
+        let area = crag("crag", 11)
+        let a = mapRoute("a", 11.000001)
+        let b = mapRoute("b", 11.000002)
+        let inherited = mapRoute("legacy", 11, precision: .area)
+        let markers = MarkerLayout.markers(areas: [area], routes: [a, b, inherited], filters: .init(),
+                                           zoom: MarkerLayout.startZoom, focusedStart: b)
+        #expect(markers == [.areas([area], nearby: [b, a])])
+        #expect(markers.first?.focusedStart(id: b.id) == b)
+        #expect(markers.first?.focusedStart(id: nil) == nil)
+        let store = MapMarkerStore()
+        store.updateZoom(MarkerLayout.startZoom)
+        store.updateFilters(.init(styles: [.crack]))
+        store.target = .start(b)
+        #expect(store.markers == [.routes([b])])
+        store.target = nil
+        #expect(store.markers.isEmpty)
+        store.target = .start(b)
+        store.discardRemoteContent()
+        #expect(store.target == nil)
+        #expect(store.markers.isEmpty)
+    }
+
+    @Test
     func deepFanTargetsEveryMemberAtTheFirstReadableSplit() throws {
         let areas = [crag("a", 9.700), crag("b", 9.709), crag("c", 9.718)]
         let start = 4.75

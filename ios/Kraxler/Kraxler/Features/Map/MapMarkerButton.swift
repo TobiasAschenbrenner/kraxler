@@ -4,6 +4,7 @@ struct MapMarkerButton: View {
     let marker: ClimbingMarker
     let selectedAreaID: String?
     let selectedRouteID: String?
+    let focus: MapRoute?
     let select: (ClimbingMarker) -> Void
 
     var body: some View {
@@ -22,18 +23,23 @@ struct MapMarkerButton: View {
 
     @ViewBuilder
     private var symbol: some View {
-        switch marker {
-        case .areas(let areas, let nearby):
-            AreaPin(
-                count: areas.count, hasNearbyRoutes: !nearby.isEmpty,
-                isSelected: areas.contains { $0.id == selectedAreaID }
-            )
-        case .routes(let routes):
-            RouteDot(routes: routes, isSelected: routes.contains { $0.id == selectedRouteID })
+        if let focus {
+            RouteDot(routes: [focus], isSelected: true)
+        } else {
+            switch marker {
+            case .areas(let areas, let nearby):
+                AreaPin(
+                    count: areas.count + nearby.count,
+                    isSelected: areas.contains { $0.id == selectedAreaID }
+                )
+            case .routes(let routes):
+                RouteDot(routes: routes, isSelected: routes.contains { $0.id == selectedRouteID })
+            }
         }
     }
 
     private var label: String {
+        if let focus { return "\(focus.route.name), \(focus.route.grade.value)" }
         switch marker {
         case .areas(let areas, let nearby):
             if !nearby.isEmpty { return "\(areas.count) climbing areas and \(nearby.count) routes" }
@@ -52,11 +58,10 @@ private let ice = Color(red: 0.62, green: 0.91, blue: 1)
 
 struct AreaPin: View {
     let count: Int
-    let hasNearbyRoutes: Bool
     let isSelected: Bool
 
     private let width: CGFloat = 22.6
-    private var isFan: Bool { count > 1 || hasNearbyRoutes }
+    private var isFan: Bool { count > 1 }
 
     var body: some View {
         ZStack {
@@ -68,7 +73,7 @@ struct AreaPin: View {
                 .overlay {
                     Group {
                         if isFan {
-                            MarkerCount(count: count)
+                            MarkerCount(count: count, kind: .areaPin)
                         } else {
                             Image("KraxlerMark")
                                 .renderingMode(.template)
@@ -113,15 +118,28 @@ private struct PinShape: Shape {
     }
 }
 
-private struct MarkerCount: View {
+struct MarkerCount: View {
+    enum Kind { case areaPin, routeDot }
+
     let count: Int
+    let kind: Kind
+
+    // Small route counts need to stand apart from individual route grades.
+    static func label(for count: Int, kind: Kind) -> String {
+        switch count {
+        case ..<100 where kind == .routeDot: "×\(count)"
+        case ..<10_000: String(count)
+        case ..<1_000_000: "\(count / 1_000)k"
+        default: "1M+"
+        }
+    }
 
     var body: some View {
-        Text(count > 99 ? "×99+" : "×\(count)")
+        Text(verbatim: Self.label(for: count, kind: kind))
             .font(.system(size: 12, weight: .bold, design: .rounded))
             .foregroundStyle(.white)
             .lineLimit(1)
-            .minimumScaleFactor(0.55)
+            .minimumScaleFactor(0.45)
             .padding(.horizontal, 2)
     }
 }
@@ -140,7 +158,7 @@ private struct RouteDot: View {
             Circle().fill(isSelected ? KraxlerDesign.accent : (stacked ? ink : ice))
                 .overlay { Circle().stroke(stacked ? .white : ink, lineWidth: 1.6) }
             if stacked {
-                MarkerCount(count: routes.count)
+                MarkerCount(count: routes.count, kind: .routeDot)
             } else {
                 Text(routes[0].route.grade.value)
                     .font(.system(size: 12, weight: .bold, design: .rounded))

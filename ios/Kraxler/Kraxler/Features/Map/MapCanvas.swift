@@ -32,10 +32,11 @@ struct MapCanvas: View {
             MapReader { proxy in
                 MapboxMaps.Map(viewport: $camera.viewport) {
                     ForEvery(store.markers) { marker in
-                        MapViewAnnotation(coordinate: marker.coordinate) {
+                        let focus = marker.focusedStart(id: store.target?.start?.id)
+                        MapViewAnnotation(coordinate: focus?.route.location.coordinate ?? marker.coordinate) {
                             MapMarkerButton(
                                 marker: marker, selectedAreaID: selectedAreaID,
-                                selectedRouteID: selectedRouteID, select: selectMarker
+                                selectedRouteID: selectedRouteID, focus: focus, select: selectMarker
                             )
                         }
                         // We resolve collisions as groups. Mapbox must not discard
@@ -56,6 +57,7 @@ struct MapCanvas: View {
                     }
                 }
                 .mapStyle(mapStyle)
+                .gestureOptions(GestureOptions(pitchEnabled: false))
                 .ornamentOptions(ornaments)
                 .onCameraChanged { event in
                     camera.updateBearing(event.cameraState.bearing)

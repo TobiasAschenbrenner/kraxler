@@ -3,7 +3,7 @@ import XCTest
 @MainActor
 final class MapMarkerTests: XCTestCase {
     func testFanExpandsAndRoutesOpenOnlyTheirOwnSelection() {
-        let app = focusOnCuvier(arguments: ["-ui-test-markers"])
+        let app = focusOnCuvier(arguments: ["-ui-test-markers", "-ui-test-large-fan"])
         func pin(_ id: String) -> XCUIElement {
             app.descendants(matching: .any)[id].firstMatch
         }
@@ -13,7 +13,7 @@ final class MapMarkerTests: XCTestCase {
         let fanSize = fan.frame.width
         XCTAssertTrue(fan.label.contains("2 climbing areas"))
         XCTAssertEqual(fan.frame.width, 48, accuracy: 1)
-        for (side, count) in [("west", 5), ("east", 12)] {
+        for (side, count) in [("west", 349), ("east", 12)] {
             let group = pin("map-area-group-\(side)-0")
             XCTAssertTrue(group.waitForExistence(timeout: 5))
             XCTAssertEqual(group.label, "\(count) climbing areas")
@@ -26,7 +26,9 @@ final class MapMarkerTests: XCTestCase {
         XCTAssertTrue(pin("map-area-neighbor").waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["area-detail-close"].exists)
         capture("Expanded area pins")
-        area.pinch(withScale: 2, velocity: 1.5)
+        area.tap()
+        let close = app.buttons["area-detail-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
         let single = pin("map-route-marie-rose")
         let stack = pin("map-route-group-dalle-marbre")
         XCTAssertTrue(stack.waitForExistence(timeout: 8))
@@ -34,14 +36,27 @@ final class MapMarkerTests: XCTestCase {
         XCTAssertEqual(single.frame.width, fanSize, accuracy: 1)
         XCTAssertEqual(stack.label, "3 routes")
         XCTAssertTrue(single.label.contains("6A"))
+        let areaRow = app.buttons["route-link-dernier-jeu"]
+        XCTAssertTrue(areaRow.waitForExistence(timeout: 5))
+        waitForStablePosition(of: areaRow)
+        let areaRowFrame = areaRow.frame
         capture("Single and stacked route dots")
 
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         stack.tap()
         let groupClose = app.buttons["route-group-close"]
         XCTAssertTrue(groupClose.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["La Marie-Rose"].exists)
         let row = app.buttons["open-route-dernier-jeu"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
+        waitForStablePosition(of: row)
+        XCTAssertEqual(row.frame.minX, areaRowFrame.minX, accuracy: 1)
+        XCTAssertEqual(row.frame.width, areaRowFrame.width, accuracy: 1)
+        XCTAssertEqual(row.frame.height, areaRowFrame.height, accuracy: 1)
+        let middle = app.buttons["open-route-scampi-fritti"]
+        XCTAssertLessThan(row.frame.minY, middle.frame.minY)
+        XCTAssertLessThan(middle.frame.minY, app.buttons["open-route-dalle-marbre"].frame.minY)
         capture("Three route list")
         row.tap()
         let back = app.buttons["map-route-back"]
@@ -112,16 +127,84 @@ final class MapMarkerTests: XCTestCase {
         cuvier.tap()
         XCTAssertTrue(route.waitForExistence(timeout: 5))
         let top = title.frame.minY
+        let single = pins["map-route-marie-rose"].firstMatch
+        XCTAssertTrue(single.waitForExistence(timeout: 8))
+        waitForStablePosition(of: neighbor)
         neighbor.tap()
         XCTAssertTrue(app.staticTexts["No routes yet"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(route.exists)
         XCTAssertEqual(title.label, "neighbor")
         XCTAssertEqual(title.frame.minY, top, accuracy: 1)
-        cuvier.tap()
-        XCTAssertTrue(route.waitForExistence(timeout: 5))
-        XCTAssertEqual(title.label, "Cuvier")
-        XCTAssertEqual(title.frame.minY, top, accuracy: 1)
+        // Cuvier now has route dots in place of its original area pin.
+        waitForStablePosition(of: single)
+        single.tap()
+        XCTAssertTrue(app.buttons["map-route-close"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["No routes yet"].exists)
+    }
+
+    func testRouteGroupTitleCentersOnScrollAndReturnsToTheLeft() {
+        let app = focusOnCuvier(arguments: ["-ui-test-markers", "-ui-test-long-marker-list"])
+        let pins = app.descendants(matching: .any)
+        for id in ["map-area-group-cuvier", "map-area-cuvier", "map-route-group-dalle-marbre"] {
+            let pin = pins[id].firstMatch
+            XCTAssertTrue(pin.waitForExistence(timeout: 8))
+            waitForStablePosition(of: pin)
+            pin.tap()
+        }
+        let grabber = app.buttons["route-group-grabber"]
+        waitForStablePosition(of: grabber)
+        grabber.swipeUp()
+        let title = app.staticTexts["route-group-title"]
+        waitForStablePosition(of: title)
+        XCTAssertEqual(grabber.value as? String, "Expanded")
+        let large = title.frame
+        XCTAssertLessThan(large.midX, app.frame.midX)
+        let close = app.buttons["route-group-close"]
+        let originalClose = close.frame
+        let start = app.collectionViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.55))
+        func drag(_ points: CGFloat) {
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: points)),
+                        withVelocity: .slow, thenHoldForDuration: 0.4)
+        }
+        drag(-110)
+        XCTAssertEqual(title.frame.midX, app.frame.midX, accuracy: 1)
+        XCTAssertLessThan(title.frame.height, large.height)
+        XCTAssertEqual(close.frame, originalClose)
+        capture("Centered Routes header")
+        drag(125)
+        XCTAssertEqual(title.frame.minX, large.minX, accuracy: 1)
+        XCTAssertEqual(title.frame.height, large.height, accuracy: 1)
+        XCTAssertEqual(close.frame, originalClose)
+    }
+
+    func testShowOnMapCentersTheRouteAboveTheCard() {
+        let app = focusOnCuvier(arguments: ["-ui-test-markers"])
+        let pins = app.descendants(matching: .any)
+        let fan = pins["map-area-group-cuvier"].firstMatch
+        XCTAssertTrue(fan.waitForExistence(timeout: 8))
+        fan.tap()
+        let area = pins["map-area-cuvier"].firstMatch
+        XCTAssertTrue(area.waitForExistence(timeout: 8))
+        area.tap()
+        let dot = pins["map-route-marie-rose"].firstMatch
+        XCTAssertTrue(dot.waitForExistence(timeout: 8))
+        waitForStablePosition(of: dot)
+        XCTAssertLessThan(dot.frame.midX, app.frame.midX - 40)
+        app.buttons["route-link-marie-rose"].tap()
+        let action = app.buttons["route-show-area"]
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        XCTAssertEqual(action.label, "Show on map")
+        assertCardButton(action)
+        capture("Route map action")
+        action.tap()
+        let centered = NSPredicate { _, _ in
+            dot.exists && abs(dot.frame.midX - app.frame.midX) < 5
+        }
+        expectation(for: centered, evaluatedWith: dot)
+        waitForExpectations(timeout: 6)
+        XCTAssertLessThan(dot.frame.maxY, app.buttons["area-detail-grabber"].frame.minY)
+        XCTAssertTrue(app.staticTexts["route-detail-name"].exists)
+        capture("Selected start above route card")
     }
 
     func testPinRemainsVisibleNearTheLeftEdge() {

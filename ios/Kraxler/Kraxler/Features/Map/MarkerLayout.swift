@@ -16,6 +16,16 @@ nonisolated enum ClimbingMarker: Identifiable, Hashable {
         }
     }
 
+    // The chosen start is inserted first, so even a mixed group can be
+    // drawn at its exact position while retaining the whole picker on tap.
+    func focusedStart(id: String?) -> MapRoute? {
+        guard let id else { return nil }
+        switch self {
+        case .areas(_, let routes), .routes(let routes):
+            return routes.first?.id == id ? routes.first : nil
+        }
+    }
+
     var coordinate: CLLocationCoordinate2D {
         switch self {
         case .areas(let areas, _): areas[0].location.coordinate
@@ -26,11 +36,14 @@ nonisolated enum ClimbingMarker: Identifiable, Hashable {
 
 nonisolated enum MarkerLayout {
     static let routeZoom = 16.0
+    static let areaDetailZoom = routeZoom + 1
+    static let startZoom = routeZoom + 4
     static let prefetchZoom = routeZoom - 1
     static let spacing = 52.0
 
     static func markers(
-        areas: [ClimbingArea], routes: [MapRoute], filters: RouteFilters, zoom: Double
+        areas: [ClimbingArea], routes: [MapRoute], filters: RouteFilters, zoom: Double,
+        focusedStart: MapRoute? = nil
     ) -> [ClimbingMarker] {
         var grid = MarkerGrid(zoom: zoom, spacing: spacing)
         let orderedAreas = areas.sorted { $0.id < $1.id }
@@ -48,6 +61,9 @@ nonisolated enum MarkerLayout {
             return grid.markers
         }
 
+        // A route explicitly opened from Search or Library may be outside
+        // the current filters or still waiting on the map's network request.
+        if let focusedStart, focusedStart.hasVerifiedStart { grid.add(route: focusedStart) }
         let matches = filters.isEmpty ? routes : routes.filter { $0.route.matches(filters) }
         let byArea = Dictionary(grouping: matches, by: \.climbingAreaId)
         for area in orderedAreas {
@@ -60,9 +76,28 @@ nonisolated enum MarkerLayout {
         }
         // A start may be inside the window even when its parent is outside.
         for start in matches.filter(\.hasVerifiedStart).sorted(by: { $0.id < $1.id }) {
-            grid.add(route: start)
+            if start.id != focusedStart?.id { grid.add(route: start) }
         }
         return grid.markers
+    }
+
+    // Some area pins are hundreds of metres from the actual climbs. Keep
+    // the crag centred when a start is already in view, otherwise bring the
+    // closest matching start into the free space above the half-height card.
+    static func areaCenter(_ area: ClimbingArea, routes: [ClimbingRoute], filters: RouteFilters,
+                           zoom: Double = areaDetailZoom) -> GeoJSONPoint {
+        let origin = MarkerPoint(area.location)
+        var nearest = area.location
+        var distance = Double.infinity
+        for route in routes where route.hasVerifiedStart && (filters.isEmpty || route.matches(filters)) {
+            let delta = origin.offset(to: MarkerPoint(route.location))
+            let span = hypot(delta.x, delta.y)
+            if span < distance {
+                distance = span
+                nearest = route.location
+            }
+        }
+        return distance * MarkerPoint.worldSize(zoom: zoom) <= 80 ? area.location : nearest
     }
 
     // Aim for a readable first split. Identical coordinates get a picker

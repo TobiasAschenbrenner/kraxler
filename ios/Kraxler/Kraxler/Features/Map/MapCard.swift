@@ -1,5 +1,32 @@
 import Foundation
 
+/// A sector or inherited coordinate must never be shown as an individual start.
+nonisolated enum RouteMapTarget: Equatable {
+    case start(MapRoute)
+    case area(ClimbingArea)
+
+    init?(route: ClimbingRoute, area: ClimbingArea?, climbingAreaID: String? = nil) {
+        let parent = area ?? route.climbingArea
+        if route.hasVerifiedStart {
+            self = .start(MapRoute(climbingAreaId: parent?.id ?? climbingAreaID ?? route.areaId, route: route))
+        } else if let parent {
+            self = .area(parent)
+        } else {
+            return nil
+        }
+    }
+
+    var start: MapRoute? {
+        if case .start(let route) = self { return route }
+        return nil
+    }
+
+    var areaID: String? {
+        if case .area(let area) = self { return area.id }
+        return nil
+    }
+}
+
 enum MapCard: Hashable {
     case search, filters
     case area(ClimbingArea)

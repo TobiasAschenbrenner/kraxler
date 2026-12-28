@@ -6,5 +6,5 @@ nonisolated struct MapRoute: Codable, Hashable, Identifiable, Sendable {
     let route: ClimbingRoute
 
     var id: String { route.id }
-    var hasVerifiedStart: Bool { route.locationPrecision == .route }
+    var hasVerifiedStart: Bool { route.hasVerifiedStart }
 }

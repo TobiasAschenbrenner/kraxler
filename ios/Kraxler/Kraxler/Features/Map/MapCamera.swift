@@ -51,8 +51,9 @@ final class MapCamera {
         return true
     }
 
-    func recenter(on coordinate: CLLocationCoordinate2D, coveredHeight: CGFloat, animated: Bool) {
-        let zoom: CGFloat = 14
+    func recenter(on coordinate: CLLocationCoordinate2D, coveredHeight: CGFloat, animated: Bool,
+                  minimumZoom: CGFloat? = nil) {
+        let zoom: CGFloat = minimumZoom.map { max($0, mapProxy?.map?.cameraState.zoom ?? $0) } ?? 14
         let destination = Viewport.camera(center: coordinate, zoom: zoom)
             .padding(.bottom, coveredHeight)
         guard animated, let current = mapProxy?.map?.cameraState else {

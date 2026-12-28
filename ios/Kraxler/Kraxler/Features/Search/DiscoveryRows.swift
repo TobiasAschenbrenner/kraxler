@@ -146,7 +146,7 @@ struct DiscoveryRow: View {
     private var icon: some View {
         if let recent {
             if recent.fromMap {
-                AreaPin(count: 1, hasNearbyRoutes: false, isSelected: false)
+                AreaPin(count: 1, isSelected: false)
                     .frame(width: 32, height: 32)
             } else {
                 Image(systemName: "magnifyingglass")

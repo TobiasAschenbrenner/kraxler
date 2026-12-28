@@ -22,7 +22,7 @@ struct MapScreen: View {
     @State private var card: MapCard?
     @State private var isExpanded = false
     @State private var cardDrag: CGFloat = 0
-    @State private var highlightedAreaID: String?
+    @State private var areaAwaitingZoom: String?
     @State private var downloadedArea: ClimbingArea?
     @State private var settingsStackID = UUID()
     @State private var searchRoute: SearchRoute?
@@ -74,13 +74,13 @@ struct MapScreen: View {
         .task(id: climbingRepository.networkRevision) { await offlineDownloadsStore.load() }
         .onChange(of: downloadedArea) { _, area in
             guard card == .profile else { return }
-            highlightedAreaID = nil
+            model.markerStore.target = nil
             // Move the map behind Downloads without resizing the navigation stack.
             if let area { recenter(area.location, in: .profile) }
         }
         .onChange(of: searchRoute) { _, route in
             guard card == .search else { return }
-            highlightedAreaID = nil
+            model.markerStore.target = nil
             if let point = route?.mapLocation {
                 searchListWasExpanded = isExpanded
                 isExpanded = false
@@ -120,7 +120,8 @@ struct MapScreen: View {
             connectionRevision: climbingRepository.connectionRevision,
             loadsRemoteAreas: true,
             showsLocation: locationAuthorization.isAuthorized,
-            selectedAreaID: highlightedAreaID ?? downloadedArea?.id ?? card?.areaID,
+            selectedAreaID: model.markerStore.target?.start == nil
+                ? model.markerStore.target?.areaID ?? downloadedArea?.id ?? card?.areaID : nil,
             selectedRouteID: searchRoute?.id ?? card?.routeID,
             hand: hand,
             filters: filters,
@@ -222,10 +223,18 @@ struct MapScreen: View {
         }
         .environment(\.mapCardActions, MapCardActions(
             expand: { isExpanded = true },
-            showArea: { area in
-                highlightedAreaID = area.id
+            showOnMap: { target in
+                model.markerStore.target = target
                 isExpanded = false
-                recenter(area.location, in: card)
+                switch target {
+                case .start(let start):
+                    recenter(start.route.location, in: card, minimumZoom: MarkerLayout.startZoom)
+                case .area(let area):
+                    recenter(area.location, in: card)
+                }
+            },
+            clearMapFocus: { target in
+                if model.markerStore.target == target { model.markerStore.target = nil }
             }
         ))
     }
@@ -297,20 +306,30 @@ struct MapScreen: View {
         AreaDetailSheet(
             area: area, climbingRepository: climbingRepository,
             personalRoutesStore: personalRoutesStore, offlineDownloadsStore: offlineDownloadsStore,
-            filters: $filters, closeCard: closeCard, onBack: onBack
+            filters: $filters, closeCard: closeCard, onBack: onBack,
+            onRoutesLoaded: areaAwaitingZoom == area.id ? { routes in
+                guard areaAwaitingZoom == area.id, card?.areaID == area.id else { return }
+                areaAwaitingZoom = nil
+                let zoom = max(model.markerStore.zoom, MarkerLayout.areaDetailZoom)
+                let point = MarkerLayout.areaCenter(area, routes: routes, filters: filters, zoom: zoom)
+                recenter(point, in: .area(area), minimumZoom: zoom)
+            } : nil
         )
     }
 
-    private func recenter(_ point: GeoJSONPoint, in destination: MapCard) {
+    private func recenter(_ point: GeoJSONPoint, in destination: MapCard, minimumZoom: CGFloat? = nil) {
         camera.recenter(
             on: point.coordinate, coveredHeight: mapHeight * destination.heightFraction,
-            animated: !reduceMotion
+            animated: !reduceMotion, minimumZoom: minimumZoom
         )
     }
 
     private func openMapArea(_ area: ClimbingArea) {
         profile.searchHistory.record(area: area, fromMap: true)
         present(.area(area))
+        // Reuse the card's first route response for one camera move. Search,
+        // Downloads, returning from a route and later reloads keep their own zoom.
+        areaAwaitingZoom = area.id
     }
 
     private func selectMarker(_ marker: ClimbingMarker) {
@@ -340,7 +359,8 @@ struct MapScreen: View {
         withAnimation(opening && !reduceMotion ? .easeOut(duration: 0.28) : nil) {
             isExpanded = false
             cardDrag = 0
-            highlightedAreaID = nil
+            model.markerStore.target = nil
+            areaAwaitingZoom = nil
             downloadedArea = nil
             searchRoute = nil
             searchListWasExpanded = nil
@@ -353,7 +373,8 @@ struct MapScreen: View {
         guard let current = card else { return }
         let exit = current.dismissal(mapHeight: mapHeight, expanded: isExpanded, drag: cardDrag)
         withAnimation(reduceMotion ? nil : .easeOut(duration: exit.duration)) {
-            highlightedAreaID = nil
+            model.markerStore.target = nil
+            areaAwaitingZoom = nil
             downloadedArea = nil
             searchRoute = nil
             searchListWasExpanded = nil

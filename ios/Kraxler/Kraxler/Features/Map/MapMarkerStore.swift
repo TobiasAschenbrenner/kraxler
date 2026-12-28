@@ -10,6 +10,12 @@ final class MapMarkerStore {
     private(set) var routeStatus = MapScreenModel.LoadStatus.idle
     private(set) var zoom = 4.75
 
+    var target: RouteMapTarget? {
+        didSet {
+            if oldValue?.start != target?.start { refreshMarkers() }
+        }
+    }
+
     private var visibleBounds: MapBounds?
     var showsFilterPreview = false {
         didSet {
@@ -35,8 +41,9 @@ final class MapMarkerStore {
     func discardRemoteContent() {
         requestID = UUID()
         routes = []
-        markers = []
         areas = []
+        target = nil
+        markers = []
         routeStatus = .idle
     }
 
@@ -105,6 +112,7 @@ final class MapMarkerStore {
     }
 
     private func refreshMarkers() {
-        markers = MarkerLayout.markers(areas: areas, routes: routes, filters: filters, zoom: zoom)
+        markers = MarkerLayout.markers(areas: areas, routes: routes, filters: filters, zoom: zoom,
+                                       focusedStart: target?.start)
     }
 }

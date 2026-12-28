@@ -203,12 +203,20 @@ final class MapNavigationTests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.24, dy: 0.28)).tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         XCTAssertEqual(pin.frame.midY, moved, accuracy: 3)
+        // Dismissal preserves the pan. Tapping the final pin now explicitly
+        // zooms and centres it in the map space above the reopened card.
+        let scale = app.descendants(matching: .any)["map-scale"].firstMatch
+        let beforeSelection = scale.label
         pin.tap()
         XCTAssertTrue(close.waitForExistence(timeout: 5))
-        XCTAssertEqual(pin.frame.midY, moved, accuracy: 3)
+        expectation(for: NSPredicate(format: "label != %@", beforeSelection), evaluatedWith: scale)
+        waitForExpectations(timeout: 6)
+        waitForStablePosition(of: pin)
+        let cardTop = app.buttons["area-detail-grabber"].frame.minY
+        XCTAssertEqual(pin.frame.midX, app.frame.midX, accuracy: 5)
+        XCTAssertEqual(pin.frame.midY, cardTop / 2, accuracy: 40)
+        XCTAssertTrue(pin.isHittable)
 
-        // The pan left the pin in the exposed part of the map, above the card.
-        let scale = app.descendants(matching: .any)["map-scale"].firstMatch
         let previousScale = scale.label
         pin.pinch(withScale: 2, velocity: 1.5)
         expectation(for: NSPredicate(format: "label != %@", previousScale), evaluatedWith: scale)

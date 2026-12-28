@@ -110,22 +110,20 @@
                      "location": ["type": "Point", "coordinates": [longitude, 48.44704]]]
                 }
             }
-            return areas + group("neighbor", longitude: 2.63957, count: 1)
-                + group("west", longitude: 2.63173, count: 5)
+            let largeFan = ProcessInfo.processInfo.arguments.contains("-ui-test-large-fan")
+            return areas + group("neighbor", longitude: 2.63741, count: 1)
+                + group("west", longitude: 2.63173, count: largeFan ? 349 : 5)
                 + group("east", longitude: 2.64473, count: 12)
         }
 
         private var mapRoutes: [[String: Any]] {
-            routes.compactMap { original in
+            var entries = routes
+            if markerTest, ProcessInfo.processInfo.arguments.contains("-ui-test-long-marker-list") {
+                entries += (1...14).map { route("long-\($0)", "Traverse \($0)", "6A", 22, "slab", 4) }
+            }
+            return entries.compactMap { original in
                 guard let parent = original["areaId"] as? String else { return nil }
-                var summary = original
-                if markerTest, parent == "cuvier" {
-                    let isSingle = original["id"] as? String == "marie-rose"
-                    let longitude = isSingle ? 2.63780 : 2.63865
-                    summary["location"] = ["type": "Point", "coordinates": [longitude, 48.44704]]
-                    summary["locationPrecision"] = "route"
-                }
-                return ["climbingAreaId": parent, "route": summary]
+                return ["climbingAreaId": parent, "route": original]
             }
         }
 
@@ -149,7 +147,7 @@
             _ id: String, _ name: String, _ grade: String, _ rank: Int,
             _ style: String, _ length: Int
         ) -> [String: Any] {
-            [
+            var result: [String: Any] = [
                 "id": id, "areaId": "cuvier", "name": name,
                 "location": ["type": "Point", "coordinates": [2.63823, 48.44704]],
                 "discipline": "bouldering",
@@ -161,6 +159,15 @@
                 ).trimmingCharacters(in: .whitespaces),
                 "topos": topos(for: id),
             ]
+            if id == "marie-rose", ProcessInfo.processInfo.arguments.contains("-ui-test-many-route-styles") {
+                result["styles"] = ClimbingRoute.Style.allCases.map(\.rawValue)
+            }
+            if markerTest {
+                let longitude = id == "marie-rose" ? 2.63780 : 2.63865
+                result["location"] = ["type": "Point", "coordinates": [longitude, 48.44704]]
+                result["locationPrecision"] = "route"
+            }
+            return result
         }
 
         private func topos(for id: String) -> [[String: Any]] {

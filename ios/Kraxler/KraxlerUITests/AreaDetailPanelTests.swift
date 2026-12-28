@@ -335,6 +335,36 @@ final class AreaDetailPanelTests: XCTestCase {
     }
 
     @MainActor
+    func testRouteStylesWrapWithoutSidewaysScrolling() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "light", extra: [
+            "-ui-test-many-route-styles", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXL"
+        ])
+        _ = openCuvierFromSearch(in: app)
+        let handle = app.buttons["area-detail-grabber"]
+        handle.swipeUp()
+        waitForStablePosition(of: handle)
+        app.buttons["route-link-marie-rose"].tap()
+        let slab = app.staticTexts["Slab"]
+        let last = app.staticTexts["Traverse"]
+        waitForStablePosition(of: slab)
+        XCTAssertTrue(last.isHittable)
+        XCTAssertGreaterThan(last.frame.minY, slab.frame.maxY)
+        XCTAssertFalse(app.scrollViews["route-detail-styles"].exists)
+        for tag in ["Slab", "Vertical", "Overhang", "Roof", "Crack", "Chimney", "Arête", "Traverse"] {
+            let item = app.staticTexts[tag]
+            XCTAssertTrue(item.isHittable)
+            XCTAssertTrue(app.frame.contains(item.frame))
+        }
+        let firstFrame = slab.frame
+        let lastFrame = last.frame
+        app.staticTexts["Overhang"].swipeLeft()
+        XCTAssertEqual(slab.frame, firstFrame)
+        XCTAssertEqual(last.frame, lastFrame)
+        capture("Fixed route tags in large text")
+    }
+
+    @MainActor
     func testShowAreaStaysAnchoredAcrossRouteExpansionAndCollapse() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-gallery"])
@@ -345,6 +375,9 @@ final class AreaDetailPanelTests: XCTestCase {
         waitForStablePosition(of: handle)
         app.buttons["route-link-marie-rose"].tap()
         waitForStablePosition(of: show)
+        XCTAssertEqual(show.label, "Show area")
+        assertCardButton(show)
+        capture("Area map action")
         XCTAssertFalse(filters.exists)
         let original = show.frame
         XCTAssertEqual(original.maxX, app.frame.maxX - 20, accuracy: 1)
@@ -386,7 +419,7 @@ final class AreaDetailPanelTests: XCTestCase {
         let title = app.staticTexts["route-detail-name"]
         XCTAssertEqual(save.frame.minY - title.frame.maxY, 4, accuracy: 1)
         XCTAssertEqual(save.frame.midY, app.staticTexts["route-detail-grade"].frame.midY, accuracy: 1)
-        XCTAssertEqual(app.buttons["route-show-area"].frame.height, 46, accuracy: 1)
+        assertCardButton(app.buttons["route-show-area"])
         let captions = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Route number 14"))
         XCTAssertEqual(captions.count, 1)
         func checkCaption(_ number: String, on topo: String) {

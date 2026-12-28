@@ -50,6 +50,12 @@ nonisolated struct ClimbingRoute: Codable, Hashable, Identifiable, Sendable {
     let name: String
     let location: GeoJSONPoint
     let locationPrecision: LocationPrecision?
+
+    var hasVerifiedStart: Bool {
+        locationPrecision == .route && location.coordinates.count == 2 &&
+            (-180...180).contains(location.coordinates[0]) && (-90...90).contains(location.coordinates[1])
+    }
+
     let discipline: Discipline
     let grade: Grade
     let styles: [Style]

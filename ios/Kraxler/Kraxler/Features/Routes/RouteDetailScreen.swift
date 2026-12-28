@@ -72,7 +72,7 @@ struct RouteDetailScreen: View {
                     .scrollEdgeEffectHidden(for: .bottom)
                     .cardPageBackground()
                     .preference(key: CardActionPreference.self,
-                                value: mapArea.map { .route($0, leaving: $leaving) })
+                                value: mapTarget.map { .route($0, leaving: $leaving) })
                     .onAppear { leaving = false }
                     .cardBackNavigation(enabled: header.showsBack, leaving: $leaving) {
                         leaving = true
@@ -100,9 +100,9 @@ struct RouteDetailScreen: View {
         climbingRepository.isOffline && climbingRepository.downloadedArea(for: routeID) == nil
     }
 
-    private var mapArea: ClimbingArea? {
-        guard case .loaded = routeState, !missingDownload else { return nil }
-        return area
+    private var mapTarget: RouteMapTarget? {
+        guard case .loaded(let route, _) = routeState, !missingDownload else { return nil }
+        return RouteMapTarget(route: route, area: area, climbingAreaID: climbingAreaID)
     }
 
     private func namedHeader(_ header: RouteCardHeader) -> RouteCardHeader {

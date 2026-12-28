@@ -198,17 +198,17 @@ private struct CardPageBackground: View {
 // The visible destination supplies its floating action. Only the outer card positions it.
 nonisolated enum CardAction: View {
     case area(AreaActionPill)
-    case route(ClimbingArea, leaving: Binding<Bool>)
+    case route(RouteMapTarget, leaving: Binding<Bool>)
     case filters(FilterApplyButton)
 
     @MainActor @ViewBuilder var body: some View {
         switch self {
         case .area(let pill): pill
         case .filters(let button): button
-        case .route(let area, let leaving):
+        case .route(let target, let leaving):
             // A navigation stack retains the outgoing preference during Back.
             // Observe the route directly so its fixed pill vanishes immediately.
-            if !leaving.wrappedValue { ShowAreaButton(area: area) }
+            if !leaving.wrappedValue { ShowOnMapButton(target: target) }
         }
     }
 }
@@ -223,7 +223,8 @@ nonisolated struct CardActionPreference: PreferenceKey {
 
 struct MapCardActions {
     let expand: () -> Void
-    let showArea: (ClimbingArea) -> Void
+    let showOnMap: (RouteMapTarget) -> Void
+    let clearMapFocus: (RouteMapTarget) -> Void
 }
 
 extension EnvironmentValues {

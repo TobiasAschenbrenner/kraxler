@@ -1,6 +1,7 @@
 #if DEBUG
 import Foundation
 import SwiftData
+import UIKit
 
 enum UITestOfflineScenario {
     static func run(
@@ -23,8 +24,12 @@ enum UITestOfflineScenario {
             }
             connectivity.update(isConnected: false)
             authSession.start()
-            try await Task.sleep(for: .seconds(40))
-            connectivity.update(isConnected: true)
+            // The test backgrounds and reopens the app after checking its offline state.
+            let returns = NotificationCenter.default.notifications(named: UIApplication.willEnterForegroundNotification)
+            for await _ in returns.map({ _ in () }) {
+                connectivity.update(isConnected: true)
+                return
+            }
         } catch is CancellationError {
             return
         } catch {

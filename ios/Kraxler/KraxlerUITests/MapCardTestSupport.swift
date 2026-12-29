@@ -2,6 +2,12 @@ import XCTest
 
 extension XCTestCase {
     @MainActor
+    func reconnectOfflineFixture(_ app: XCUIApplication) {
+        XCUIDevice.shared.press(.home)
+        app.activate()
+    }
+
+    @MainActor
     func captureCard(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name

@@ -66,7 +66,8 @@ final class OfflineIndicatorTests: XCTestCase {
             add(photo)
             app.buttons["area-route-back"].tap()
             app.buttons["area-detail-close"].tap()
-            XCTAssertTrue(indicator.waitForNonExistence(timeout: 25))
+            reconnectOfflineFixture(app)
+            XCTAssertTrue(indicator.waitForNonExistence(timeout: 10))
             XCTAssertFalse(app.staticTexts["Areas unavailable"].exists)
             app.terminate()
         }

@@ -16,7 +16,9 @@ final class ProfileCardTests: XCTestCase {
                 XCTAssertTrue(indicator.waitForExistence(timeout: 5))
             }
             profile.tap()
-            app.buttons["profile-account"].tap()
+            let account = app.buttons["profile-account"]
+            waitForStablePosition(of: account)
+            account.tap()
             let portrait = app.descendants(matching: .any)["profile-portrait"].firstMatch
             XCTAssertTrue(portrait.wait(for: \.label, toEqual: "Profile photo", timeout: 5))
             let name = app.staticTexts["profile-name"]
@@ -26,8 +28,8 @@ final class ProfileCardTests: XCTestCase {
             if offline {
                 XCTAssertFalse(edit.exists)
                 let offlineFrame = portrait.frame
-                // The offline scenario reconnects while Profile stays open.
-                XCTAssertTrue(edit.waitForExistence(timeout: 45))
+                reconnectOfflineFixture(app)
+                XCTAssertTrue(edit.waitForExistence(timeout: 10))
                 XCTAssertTrue(edit.wait(for: \.isEnabled, toEqual: true, timeout: 5))
                 XCTAssertEqual(portrait.frame, offlineFrame)
             } else {

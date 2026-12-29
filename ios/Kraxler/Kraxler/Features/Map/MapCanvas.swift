@@ -109,7 +109,11 @@ struct MapCanvas: View {
     }
 
     private var mapStyle: MapStyle {
-        .standard(
+#if DEBUG
+        // A fresh test device has no cached basemap. Load a local style so Mapbox can place real annotations.
+        if AppServices.usesLocalTestMap { return .empty }
+#endif
+        return .standard(
             theme: .faded,
             lightPreset: colorScheme == .dark ? .night : .day,
             showPointOfInterestLabels: false,

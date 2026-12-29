@@ -2,11 +2,20 @@
 import Foundation
 
 extension AppServices {
+    private static let isUITest = ProcessInfo.processInfo.arguments.contains {
+        $0 == "-ui-test-authenticated" || $0 == "-ui-test-signed-out"
+    }
+
+    static let usesLocalTestMap: Bool = {
+        let token = Bundle.main.object(forInfoDictionaryKey: "MBXAccessToken") as? String
+        return isUITest && (token ?? "").isEmpty
+    }()
+
     /// A simulated account always gets a local API and isolated downloads.
     static func forUITesting() -> AppServices? {
+        guard isUITest else { return nil }
         let arguments = ProcessInfo.processInfo.arguments
         let signedIn = arguments.contains("-ui-test-authenticated")
-        guard signedIn || arguments.contains("-ui-test-signed-out") else { return nil }
 
         if arguments.contains("-ui-test-history") {
             SearchHistory.erase(for: "ui-test-account", from: .standard)

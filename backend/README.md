@@ -1,25 +1,27 @@
 # Backend API
 
+[Architecture and deployment](../docs/architecture.md) · [Database](../docs/database.md) · [Security](../docs/security.md) · [Tests](../docs/quality-and-testing.md) · [Performance](../docs/performance/README.md)
+
 The Kraxler API is built with Node.js, Express, and TypeScript.
 
 ## Requirements
 
-- Node.js 22 or later
-- npm 11 or later
+- Node.js 24 and npm 11 match CI
+- MongoDB for local development. Tests start their own MongoDB process.
 
 ## Local development
 
 ```sh
-npm install
-cp .env.example .env
-npm run dev
+npm ci
+cp -n .env.example .env
 ```
 
-The service listens on port `3000` by default.
+Set `MONGODB_URI` in `.env` to your development database. Run `npm run seed` for sample data, then `npm run dev`. The service listens on port `3000` by default. See [setup](../README.md#run-locally) for Firebase and Cloudinary.
 
 ## Available commands
 
 - `npm run dev` — start the API and reload after source changes
+- `npm run typecheck` — check the application and test types without emitting JavaScript
 - `npm run build` — compile the TypeScript application
 - `npm test` — run the automated tests once
 - `npm run test:watch` — rerun tests while files change
@@ -81,14 +83,14 @@ Private endpoints require a verified email on password sign-ins. Apple and Googl
 Run the Firebase CLI from this directory in a separate terminal. The test configuration binds to the local machine and uses a disposable demo project.
 
 ```sh
-firebase emulators:start --only auth --project demo-kraxler-phase15 --config firebase.test.json
+npx firebase-tools@16.0.1 emulators:start --only auth --project demo-kraxler-phase15 --config firebase.test.json
 ```
 
-With the emulator running, use `KRAXLER_AUTH_EMULATOR=1 npm test` to include the registration, address change and password reset test. The [iOS simulator test](../ios/README.md#account-verification) uses the same emulator. A normal test run skips the two opt-in tests in their respective suites.
+With the emulator running, use `KRAXLER_AUTH_EMULATOR=1 npm test` to include registration, address changes, password reset and identity deletion. The [iOS simulator test](../ios/README.md#account-verification) uses the same emulator. A normal test run skips three emulator tests across two suites.
 
 ### Enable branded email on the existing server
 
-The iPhone sends a Firebase ID token to `POST /account/send`. Registration uses the authenticated account’s address. A change request also supplies `newEmail` and requires a verified password account with a sign-in within the last five minutes. The app prompts for the current password on each change. Passwords stay with Firebase.
+The iPhone sends a Firebase ID token to `POST /account/send`. Registration uses the authenticated account’s address. A change request also supplies `newEmail` and requires a verified password account with a sign-in within the last five minutes. The app asks for the current password if the sign-in is too old. Passwords stay with Firebase.
 
 Forgot password sends only the email address to `POST /account/password-reset`. All well-formed requests receive the same empty 202 response before account lookup. Only active accounts with a password provider can receive a link. Opening a reset link checks it without changing credentials. The mobile page submits matching passwords of at least 15 characters directly to Firebase using the project’s public web API key. Allow Identity Toolkit requests from the page as well as the server.
 

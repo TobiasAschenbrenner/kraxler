@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="404" viewBox="0 0 820 404" role="img" aria-labelledby="title description">
+  <title id="title">Kraxler system architecture</title>
+  <desc id="description">The iPhone reads maps from Mapbox, images from Cloudinary and climbing data from the HTTPS API. It stores downloads and private changes locally. The API checks Firebase identities, manages avatars and reads and writes MongoDB Atlas.</desc>
+  <style>
+    :root { color-scheme:light dark; --paper:#fff; --ink:#191a1c; --faint:#f1f2f3; --mute:#51565b }
+    @media (prefers-color-scheme:dark) {
+      :root { --paper:#121212; --ink:#f4f4f4; --faint:#242526; --mute:#c1c6cb }
+    }
+    text { fill:var(--ink); font:14px Helvetica,Arial,sans-serif; text-anchor:middle }
+    .name { font-weight:600 }
+    .detail { fill:var(--mute); font-size:13px }
+    .label { font-size:13px; paint-order:stroke; stroke:var(--paper); stroke-width:5; stroke-linejoin:round }
+    .ink { fill:var(--ink) }
+    .paper { fill:var(--paper) }
+    .band { fill:var(--faint) }
+    .box { fill:var(--paper); stroke:var(--ink); stroke-width:1.2 }
+    .line, .dash, .edge { fill:none; stroke:var(--ink); stroke-width:1.2 }
+    .dash { stroke:var(--mute); stroke-dasharray:4 4 }
+    .edge { marker-end:url(#arrow) }
+  </style>
+  <defs>
+    <marker id="arrow" orient="auto-start-reverse" markerWidth="8" markerHeight="8" refX="7" refY="4" viewBox="0 0 8 8">
+      <path d="M0 0 8 4 0 8 2 4Z" class="ink"/>
+    </marker>
+  </defs>
+  <rect class="paper" width="820" height="404" rx="20"/>
+  <!-- iPhone -->
+  <rect class="band" x="284" y="18" width="246" height="350" rx="18"/>
+  <text class="name" x="407" y="45">iPhone</text>
+  <rect class="box" x="310" y="134" width="194" height="70" rx="10"/>
+  <text class="name" x="407" y="165">Kraxler</text>
+  <text class="detail" x="407" y="184">SwiftUI · Mapbox SDK</text>
+  <path class="box" d="M310 267 a97 9 0 0 1 194 0 V339 a97 9 0 0 1 -194 0 Z"/>
+  <path class="line" d="M310 267 a97 9 0 0 0 194 0"/>
+  <text class="name" x="407" y="295">Device storage</text>
+  <text class="detail" x="407" y="314">SwiftData · files</text>
+  <text class="detail" x="407" y="333">Mapbox tile store</text>
+  <path class="edge" d="M407 206V256" marker-start="url(#arrow)"/>
+  <text class="label" x="407" y="235">saves locally</text>
+  <!-- Map and media -->
+  <rect class="box" x="22" y="42" width="160" height="62" rx="10"/>
+  <text class="name" x="102" y="69">Mapbox</text>
+  <text class="detail" x="102" y="88">Styles and tiles</text>
+  <rect class="box" x="22" y="256" width="160" height="76" rx="10"/>
+  <text class="name" x="102" y="290">Cloudinary</text>
+  <text class="detail" x="102" y="309">Topos and avatars</text>
+  <path class="edge" d="M310 153H102V106"/>
+  <text class="label" x="219" y="146">requests map tiles</text>
+  <path class="edge" d="M310 185H102V254"/>
+  <text class="label" x="216" y="178">fetches images</text>
+  <!-- Application services -->
+  <rect class="box" x="626" y="18" width="172" height="60" rx="10"/>
+  <text class="name" x="712" y="44">Firebase Auth</text>
+  <text class="detail" x="712" y="63">Identity and tokens</text>
+  <rect class="box" x="626" y="134" width="172" height="70" rx="10"/>
+  <text class="name" x="712" y="165">Express API</text>
+  <text class="detail" x="712" y="184">Node.js on Hostinger</text>
+  <path class="box" d="M626 267 a86 9 0 0 1 172 0 V339 a86 9 0 0 1 -172 0 Z"/>
+  <path class="line" d="M626 267 a86 9 0 0 0 172 0"/>
+  <text class="name" x="712" y="295">MongoDB Atlas</text>
+  <text class="detail" x="712" y="314">Catalogue, profiles</text>
+  <text class="detail" x="712" y="333">and libraries</text>
+  <path class="edge" d="M407 134V64H624"/>
+  <text class="label" x="559" y="57">signs in</text>
+  <path class="edge" d="M712 134V80"/>
+  <text class="label" x="712" y="110">checks identity</text>
+  <path class="edge" d="M504 169H624"/>
+  <text class="label" x="565" y="161">queries and syncs</text>
+  <text class="detail" x="565" y="188">HTTPS</text>
+  <path class="edge" d="M712 206V256" marker-start="url(#arrow)"/>
+  <text class="label" x="712" y="235">reads and writes</text>
+  <path class="edge" d="M657 204V230H573V384H102V334"/>
+  <text class="label" x="339" y="388">stores and removes avatars</text>
+</svg>

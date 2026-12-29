@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="278" viewBox="0 0 820 278" role="img" aria-labelledby="title description">
+  <title id="title">Continuous integration and dependency checks</title>
+  <desc id="description">Pull requests, pushes to main and manual starts run backend checks. After they pass, iOS changes, workflow changes and manual starts also run simulator checks. A weekly or manual audit checks the backend lockfile independently.</desc>
+  <style>
+    :root { color-scheme:light dark; --paper:#fff; --ink:#191a1c; --faint:#f1f2f3; --mute:#51565b }
+    @media (prefers-color-scheme:dark) {
+      :root { --paper:#121212; --ink:#f4f4f4; --faint:#242526; --mute:#c1c6cb }
+    }
+    text { fill:var(--ink); font:14px Helvetica,Arial,sans-serif; text-anchor:middle }
+    .name { font-weight:600 }
+    .detail { fill:var(--mute); font-size:13px }
+    .label { font-size:13px; paint-order:stroke; stroke:var(--paper); stroke-width:5; stroke-linejoin:round }
+    .ink { fill:var(--ink) }
+    .paper { fill:var(--paper) }
+    .band { fill:var(--faint) }
+    .box { fill:var(--paper); stroke:var(--ink); stroke-width:1.2 }
+    .line, .dash, .edge { fill:none; stroke:var(--ink); stroke-width:1.2 }
+    .dash { stroke:var(--mute); stroke-dasharray:4 4 }
+    .edge { marker-end:url(#arrow) }
+  </style>
+  <defs>
+    <marker id="arrow" orient="auto-start-reverse" markerWidth="8" markerHeight="8" refX="7" refY="4" viewBox="0 0 8 8">
+      <path d="M0 0 8 4 0 8 2 4Z" class="ink"/>
+    </marker>
+  </defs>
+  <rect class="paper" width="820" height="278" rx="20"/>
+  <!-- CI workflow -->
+  <rect class="dash" x="16" y="16" width="788" height="140" rx="12"/>
+  <text class="name" x="32" y="40" style="text-anchor:start">Continuous integration</text>
+  <rect class="box" x="32" y="59" width="162" height="78" rx="10"/>
+  <text class="name" x="113" y="85">GitHub</text>
+  <text class="detail" x="113" y="104">Pull request, push to</text>
+  <text class="detail" x="113" y="123">main or manual run</text>
+  <rect class="box" x="278" y="59" width="210" height="78" rx="10"/>
+  <text class="name" x="383" y="85">Linux · Node.js 24</text>
+  <text class="detail" x="383" y="104">Install · lint · check types</text>
+  <text class="detail" x="383" y="123">Build · run Vitest</text>
+  <rect class="box" x="601" y="59" width="187" height="78" rx="10"/>
+  <text class="name" x="694" y="85">macOS · Xcode 27</text>
+  <text class="detail" x="694" y="104">Swift tests</text>
+  <text class="detail" x="694" y="123">Five UI smoke tests</text>
+  <path class="edge" d="M194 98H276"/>
+  <text class="label" x="235" y="90">runs</text>
+  <path class="edge" d="M488 98H599"/>
+  <text class="label" x="544" y="89">on success</text>
+  <text class="detail" x="544" y="116">if selected</text>
+  <!-- Independent schedule -->
+  <rect class="band" x="16" y="170" width="788" height="92" rx="12"/>
+  <rect class="box" x="32" y="188" width="162" height="56" rx="10"/>
+  <text class="name" x="113" y="212">GitHub</text>
+  <text class="detail" x="113" y="231">Monday or manual run</text>
+  <rect class="box" x="278" y="188" width="210" height="56" rx="10"/>
+  <text class="name" x="383" y="212">Linux · npm audit</text>
+  <text class="detail" x="383" y="231">Check backend lockfile</text>
+  <rect class="box" x="601" y="188" width="187" height="56" rx="10"/>
+  <text class="name" x="694" y="212">Failed check</text>
+  <text class="detail" x="694" y="231">High or critical severity</text>
+  <path class="edge" d="M194 216H276"/>
+  <text class="label" x="235" y="208">runs</text>
+  <path class="edge" d="M488 216H599"/>
+  <text class="label" x="544" y="208">flags findings</text>
+</svg>

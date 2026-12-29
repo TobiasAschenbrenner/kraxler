@@ -31,7 +31,7 @@ With fewer than two characters in the field, show up to six illustrated areas in
 
 Let content scroll behind the Search field and Close button. Use the shared translucent header for detail lists. Show the same six areas in the online list as in the strip. Keep the full list of downloads accessible offline. Check the last page of eight Recents during a slow drag in both directions. Its horizontal position should stay fixed.
 
-Alternate matching disciplines in Suggested routes and rotate through crags within each discipline. Respect grades and skip ticks. For two disciplines with enough matches, the nearer one gets three spots and the other gets two. Online, start with route summaries around the first 12 crags and widen once to the first 48 if needed. Offline, use only downloads.
+Alternate matching disciplines in Suggested routes and rotate through crags within each discipline. Respect grades and skip ticks. For two disciplines with enough matches, the nearer one gets three spots and the other gets two. Online, start with route summaries around the first 12 crags. If the suggestions lack enough matches for the selected disciplines, widen once to cover all known crags. Offline, use only downloads.
 
 Keep the most recent 30 distinct selections per account on the device. Opening an area pin counts as a visit. Filter for usable downloads before selecting the offline preview or clearing a group. Check that removing an item brings the next one forward and that Undo restores the original order.
 

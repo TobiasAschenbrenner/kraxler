@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="449" viewBox="0 0 820 449" role="img" aria-labelledby="title description">
+  <title id="title">An offline guide and one library edit</title>
+  <desc id="description">The app saves map tiles, route records and topo images before going offline. A tick goes to a private queue on the device. When connectivity returns, the app sends the latest edit and removes it from the queue after confirmation.</desc>
+  <style>
+    :root { color-scheme:light dark; --paper:#fff; --ink:#191a1c; --faint:#f1f2f3; --mute:#51565b }
+    @media (prefers-color-scheme:dark) {
+      :root { --paper:#121212; --ink:#f4f4f4; --faint:#242526; --mute:#c1c6cb }
+    }
+    text { fill:var(--ink); font:14px Helvetica,Arial,sans-serif; text-anchor:middle }
+    .name { font-weight:600 }
+    .detail { fill:var(--mute); font-size:13px }
+    .label { font-size:13px; paint-order:stroke; stroke:var(--paper); stroke-width:5; stroke-linejoin:round }
+    .ink { fill:var(--ink) }
+    .paper { fill:var(--paper) }
+    .band { fill:var(--faint) }
+    .box { fill:var(--paper); stroke:var(--ink); stroke-width:1.2 }
+    .line, .dash, .edge { fill:none; stroke:var(--ink); stroke-width:1.2 }
+    .dash { stroke:var(--mute); stroke-dasharray:4 4 }
+    .edge { marker-end:url(#arrow) }
+  </style>
+  <defs>
+    <marker id="arrow" orient="auto-start-reverse" markerWidth="8" markerHeight="8" refX="7" refY="4" viewBox="0 0 8 8">
+      <path d="M0 0 8 4 0 8 2 4Z" class="ink"/>
+    </marker>
+  </defs>
+  <rect class="paper" width="820" height="449" rx="20"/>
+  <!-- Online download -->
+  <rect class="dash" x="16" y="16" width="788" height="180" rx="12"/>
+  <text class="name" x="32" y="40" style="text-anchor:start">1   Download a crag</text>
+  <rect class="box" x="36" y="54" width="214" height="36" rx="10"/>
+  <text class="name" x="143" y="77">Mapbox</text>
+  <path class="edge" d="M143 90V131"/>
+  <text class="label" x="143" y="116">supplies tiles</text>
+  <rect class="box" x="36" y="133" width="214" height="50" rx="10"/>
+  <text class="name" x="143" y="154">Mapbox region</text>
+  <text class="detail" x="143" y="173">Styles and tiles</text>
+  <rect class="box" x="303" y="54" width="214" height="36" rx="10"/>
+  <text class="name" x="410" y="77">Kraxler API</text>
+  <path class="edge" d="M410 90V131"/>
+  <text class="label" x="410" y="116">returns routes</text>
+  <rect class="box" x="303" y="133" width="214" height="50" rx="10"/>
+  <text class="name" x="410" y="154">SwiftData</text>
+  <text class="detail" x="410" y="173">Area and route snapshot</text>
+  <rect class="box" x="570" y="54" width="214" height="36" rx="10"/>
+  <text class="name" x="677" y="77">Cloudinary</text>
+  <path class="edge" d="M677 90V131"/>
+  <text class="label" x="677" y="116">serves topos</text>
+  <rect class="box" x="570" y="133" width="214" height="50" rx="10"/>
+  <text class="name" x="677" y="154">Local files</text>
+  <text class="detail" x="677" y="173">Topos for these routes</text>
+  <!-- Offline reading and per-account writes -->
+  <rect class="band" x="16" y="211" width="788" height="104" rx="12"/>
+  <text class="name" x="32" y="235" style="text-anchor:start">2   Climb offline</text>
+  <rect class="box" x="36" y="250" width="176" height="46" rx="10"/>
+  <text class="name" x="124" y="278">Local guide</text>
+  <rect class="box" x="317" y="250" width="186" height="46" rx="10"/>
+  <text class="name" x="410" y="278">Route card</text>
+  <rect class="box" x="608" y="250" width="176" height="46" rx="10"/>
+  <text class="name" x="696" y="269">Library queue</text>
+  <text class="detail" x="696" y="288">One edit per route</text>
+  <path class="edge" d="M212 273H315"/>
+  <text class="label" x="265" y="267">opens</text>
+  <path class="edge" d="M503 273H606"/>
+  <text class="label" x="556" y="267">records tick</text>
+  <!-- Reconnection -->
+  <rect class="dash" x="16" y="330" width="788" height="103" rx="12"/>
+  <text class="name" x="32" y="354" style="text-anchor:start">3   Reconnect</text>
+  <rect class="box" x="36" y="368" width="176" height="48" rx="10"/>
+  <text class="name" x="124" y="388">Local library</text>
+  <text class="detail" x="124" y="407">Confirmed state</text>
+  <rect class="box" x="317" y="368" width="186" height="48" rx="10"/>
+  <text class="name" x="410" y="397">Kraxler API</text>
+  <rect class="box" x="608" y="368" width="176" height="48" rx="10"/>
+  <text class="name" x="696" y="397">Sync worker</text>
+  <path class="edge" d="M691 296V366"/>
+  <text class="label" x="691" y="354">reads pending edits</text>
+  <path class="edge" d="M608 392H505"/>
+  <text class="label" x="555" y="385">syncs edit</text>
+  <path class="edge" d="M317 392H214"/>
+  <text class="label" x="265" y="385">confirms</text>
+</svg>

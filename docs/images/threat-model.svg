@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="374" viewBox="0 0 820 374" role="img" aria-labelledby="title description">
+  <title id="title">Trust boundaries and controls</title>
+  <desc id="description">A caller can submit a forged token, a malformed query or an untrusted photo. The API checks identity, validates inputs and re-encodes photos before using protected services. Device data is segregated by account. Application logs contain request metadata.</desc>
+  <style>
+    :root { color-scheme:light dark; --paper:#fff; --ink:#191a1c; --faint:#f1f2f3; --mute:#51565b }
+    @media (prefers-color-scheme:dark) {
+      :root { --paper:#121212; --ink:#f4f4f4; --faint:#242526; --mute:#c1c6cb }
+    }
+    text { fill:var(--ink); font:14px Helvetica,Arial,sans-serif; text-anchor:middle }
+    .name { font-weight:600 }
+    .detail { fill:var(--mute); font-size:13px }
+    .label { font-size:13px; paint-order:stroke; stroke:var(--paper); stroke-width:5; stroke-linejoin:round }
+    .ink { fill:var(--ink) }
+    .paper { fill:var(--paper) }
+    .band { fill:var(--faint) }
+    .box { fill:var(--paper); stroke:var(--ink); stroke-width:1.2 }
+    .line, .dash, .edge { fill:none; stroke:var(--ink); stroke-width:1.2 }
+    .dash { stroke:var(--mute); stroke-dasharray:4 4 }
+    .edge { marker-end:url(#arrow) }
+  </style>
+  <defs>
+    <marker id="arrow" orient="auto-start-reverse" markerWidth="8" markerHeight="8" refX="7" refY="4" viewBox="0 0 8 8">
+      <path d="M0 0 8 4 0 8 2 4Z" class="ink"/>
+    </marker>
+  </defs>
+  <rect class="paper" width="820" height="374" rx="20"/>
+  <!-- Three trust zones -->
+  <rect class="dash" x="16" y="16" width="195" height="342" rx="12"/>
+  <text class="name" x="113" y="43">Client device</text>
+  <rect class="dash" x="310" y="16" width="220" height="342" rx="12"/>
+  <text class="name" x="420" y="43">API process</text>
+  <rect class="dash" x="624" y="16" width="180" height="342" rx="12"/>
+  <text class="name" x="714" y="43">Managed services</text>
+  <rect class="box" x="32" y="66" width="163" height="61" rx="10"/>
+  <text class="name" x="113" y="92">Kraxler</text>
+  <text class="detail" x="113" y="111">Client input</text>
+  <path class="box" d="M32 277 a81.5 9 0 0 1 163 0 V326 a81.5 9 0 0 1 -163 0 Z"/>
+  <path class="line" d="M32 277 a81.5 9 0 0 0 163 0"/>
+  <text class="name" x="113" y="302">Local storage</text>
+  <text class="detail" x="113" y="321">Account-scoped data</text>
+  <path class="edge" d="M113 127V266"/>
+  <text class="label" x="113" y="201">isolates accounts</text>
+  <rect class="box" x="328" y="66" width="184" height="61" rx="10"/>
+  <text class="name" x="420" y="92">Authentication</text>
+  <text class="detail" x="420" y="111">Derive UID from token</text>
+  <rect class="box" x="328" y="167" width="184" height="61" rx="10"/>
+  <text class="name" x="420" y="193">Input checks</text>
+  <text class="detail" x="420" y="212">Parse query · limit JPEG</text>
+  <rect class="box" x="328" y="268" width="184" height="61" rx="10"/>
+  <text class="name" x="420" y="294">Application logs</text>
+  <text class="detail" x="420" y="313">Method · route · status</text>
+  <path class="edge" d="M420 127V165"/>
+  <text class="label" x="420" y="150">private requests</text>
+  <path class="edge" d="M420 228V266"/>
+  <text class="label" x="420" y="252">log metadata</text>
+  <rect class="box" x="640" y="66" width="148" height="61" rx="10"/>
+  <text class="name" x="714" y="92">Firebase Auth</text>
+  <text class="detail" x="714" y="111">Identity</text>
+  <path class="box" d="M640 167 a74 9 0 0 1 148 0 V228 a74 9 0 0 1 -148 0 Z"/>
+  <path class="line" d="M640 167 a74 9 0 0 0 148 0"/>
+  <text class="name" x="714" y="198">Atlas</text>
+  <text class="detail" x="714" y="217">Application data</text>
+  <rect class="box" x="640" y="268" width="148" height="61" rx="10"/>
+  <text class="name" x="714" y="294">Cloudinary</text>
+  <text class="detail" x="714" y="313">Protected photos</text>
+  <path class="edge" d="M195 97H326"/>
+  <text class="label" x="260" y="90">sends token</text>
+  <path class="edge" d="M195 112H225V197H326"/>
+  <text class="label" x="265" y="188">submits data</text>
+  <path class="edge" d="M512 97H638"/>
+  <text class="label" x="576" y="90">checks token</text>
+  <path class="edge" d="M512 197H638"/>
+  <text class="label" x="576" y="190">queries data</text>
+  <path class="edge" d="M512 213H539V298H638"/>
+  <text class="label" x="572" y="290">stores JPEG</text>
+</svg>

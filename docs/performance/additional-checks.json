@@ -1,0 +1,329 @@
+{
+  "method": "Separate local GET requests measured uncompressed JSON sizes. The two burst repeats used the same nine trials back to back, original catalogue first. Each trial opened 500 connections.",
+  "payloads": [
+    {
+      "routes": 403,
+      "fingerprint": "d3c4f81a32c667015a6da7fca6f4065ac4a7a5181c02c2c983a4c14f8a42eb27",
+      "summaries": {
+        "Cuvier": {
+          "records": 13,
+          "bytes": 4075
+        },
+        "Röthelfels": {
+          "records": 52,
+          "bytes": 16204
+        },
+        "Buoux": {
+          "records": 30,
+          "bytes": 9536
+        },
+        "Peilstein": {
+          "records": 10,
+          "bytes": 3126
+        }
+      },
+      "discovery": {
+        "records": 66,
+        "bytes": 9256
+      }
+    },
+    {
+      "routes": 5432,
+      "fingerprint": "5987bab73a85f2184d93b85be8ed6bcf6cb978fcf75ac941a5b6cddfbf9244c2",
+      "summaries": {
+        "Cuvier": {
+          "records": 1995,
+          "bytes": 702079
+        },
+        "Röthelfels": {
+          "records": 1302,
+          "bytes": 443927
+        },
+        "Buoux": {
+          "records": 30,
+          "bytes": 10366
+        },
+        "Peilstein": {
+          "records": 91,
+          "bytes": 31293
+        }
+      },
+      "discovery": {
+        "records": 443,
+        "bytes": 65769
+      }
+    }
+  ],
+  "repeats": [
+    {
+      "runAt": "2026-12-28T21:28:27.180Z",
+      "node": "v24.12.0",
+      "k6": "k6 v2.4.0 (commit/dd9395906d, go1.26.11, darwin/arm64)",
+      "mongoVersion": "8.2.6",
+      "cpu": "Apple M2",
+      "burst": true,
+      "counts": {
+        "crags": 40,
+        "sectors": 24,
+        "regions": 2,
+        "routes": 403,
+        "withTopo": 126
+      },
+      "fingerprint": "d3c4f81a32c667015a6da7fca6f4065ac4a7a5181c02c2c983a4c14f8a42eb27",
+      "stages": [
+        {
+          "users": 500,
+          "requests": 500,
+          "perSecond": 3915.7947497023997,
+          "failures": 297,
+          "networkErrors": 297,
+          "statusErrors": 0,
+          "contentErrors": 0,
+          "meanMs": 27.561584,
+          "p95Ms": 105.68015,
+          "reachedAPI": 203,
+          "spreadMs": 0
+        },
+        {
+          "users": 500,
+          "requests": 500,
+          "perSecond": 3053.826750300802,
+          "failures": 177,
+          "networkErrors": 177,
+          "statusErrors": 0,
+          "contentErrors": 0,
+          "meanMs": 31.145025999999998,
+          "p95Ms": 65.72829999999999,
+          "reachedAPI": 323,
+          "spreadMs": 100
+        },
+        {
+          "users": 500,
+          "requests": 500,
+          "perSecond": 499.558889500571,
+          "failures": 0,
+          "networkErrors": 0,
+          "statusErrors": 0,
+          "contentErrors": 0,
+          "meanMs": 0.997522,
+          "p95Ms": 2.2356499999999997,
+          "reachedAPI": 500,
+          "spreadMs": 1000
+        },
+        {
+          "users": 500,
+          "requests": 500,
+          "perSecond": 499.5169670928213,
+          "failures": 0,
+          "networkErrors": 0,
+          "statusErrors": 0,
+          "contentErrors": 0,
+          "meanMs": 0.9686660000000011,
+          "p95Ms": 2.0624999999999996,
+          "reachedAPI": 500,
+          "spreadMs": 1000
+        },
+        {
+          "users": 500,
+          "requests": 500,
+          "perSecond": 4187.885285446261,
+          "failures": 196,
+          "networkErrors": 196,
+          "statusErrors": 0,
+          "contentErrors": 0,
+          "meanMs": 38.734316000000014,
+          "p95Ms": 96.63265,
+          "reachedAPI": 304,
+          "spreadMs": 0
+        },
+        {
+          "users": 500,
+          "requests": 500,
+          "perSecond": 3374.980593861585,
+          "failures": 102,
+          "networkErrors": 102,
+          "statusErrors": 0,
+          "contentErrors": 0,
+          "meanMs": 27.405874000000015,
+          "p95Ms": 48.2543,
+          "reachedAPI": 398,
+          "spreadMs": 100
+        },
+        {
+          "users": 500,
+          "requests": 500,
+          "perSecond": 3231.5816006669984,
+          "failures": 109,
+          "networkErrors": 109,
+          "statusErrors": 0,
+          "contentErrors": 0,
+          "meanMs": 27.793380000000013,
+          "p95Ms": 53.337399999999995,
+          "reachedAPI": 391,
+          "spreadMs": 100
+        },
+        {
+          "users": 500,
+          "requests": 500,
+          "perSecond": 499.51097875180193,
+          "failures": 0,
+          "networkErrors": 0,
+          "statusErrors": 0,
+          "contentErrors": 0,
+          "meanMs": 0.9553980000000006,
+          "p95Ms": 2.18205,
+          "reachedAPI": 500,
+          "spreadMs": 1000
+        },
+        {
+          "users": 500,
+          "requests": 500,
+          "perSecond": 4244.554236914039,
+          "failures": 204,
+          "networkErrors": 204,
+          "statusErrors": 0,
+          "contentErrors": 0,
+          "meanMs": 38.553653999999966,
+          "p95Ms": 99.795,
+          "reachedAPI": 298,
+          "spreadMs": 0
+        }
+      ]
+    },
+    {
+      "runAt": "2026-12-28T21:28:32.606Z",
+      "node": "v24.12.0",
+      "k6": "k6 v2.4.0 (commit/dd9395906d, go1.26.11, darwin/arm64)",
+      "mongoVersion": "8.2.6",
+      "cpu": "Apple M2",
+      "burst": true,
+      "counts": {
+        "crags": 349,
+        "sectors": 39,
+        "regions": 55,
+        "routes": 5432,
+        "withTopo": 3461
+      },
+      "fingerprint": "5987bab73a85f2184d93b85be8ed6bcf6cb978fcf75ac941a5b6cddfbf9244c2",
+      "stages": [
+        {
+          "users": 500,
+          "requests": 500,
+          "perSecond": 1535.4049016266079,
+          "failures": 240,
+          "networkErrors": 240,
+          "statusErrors": 0,
+          "contentErrors": 0,
+          "meanMs": 85.34079200000004,
+          "p95Ms": 305.80985000000004,
+          "reachedAPI": 260,
+          "spreadMs": 0
+        },
+        {
+          "users": 500,
+          "requests": 500,
+          "perSecond": 1829.3575296355918,
+          "failures": 282,
+          "networkErrors": 282,
+          "statusErrors": 0,
+          "contentErrors": 0,
+          "meanMs": 50.29677599999996,
+          "p95Ms": 177.9133,
+          "reachedAPI": 218,
+          "spreadMs": 100
+        },
+        {
+          "users": 500,
+          "requests": 500,
+          "perSecond": 492.2059192683851,
+          "failures": 0,
+          "networkErrors": 0,
+          "statusErrors": 0,
+          "contentErrors": 0,
+          "meanMs": 5.09867,
+          "p95Ms": 16.142799999999998,
+          "reachedAPI": 500,
+          "spreadMs": 1000
+        },
+        {
+          "users": 500,
+          "requests": 500,
+          "perSecond": 499.57086862385216,
+          "failures": 0,
+          "networkErrors": 0,
+          "statusErrors": 0,
+          "contentErrors": 0,
+          "meanMs": 5.342144000000005,
+          "p95Ms": 17.114549999999998,
+          "reachedAPI": 500,
+          "spreadMs": 1000
+        },
+        {
+          "users": 500,
+          "requests": 500,
+          "perSecond": 1413.05207944744,
+          "failures": 214,
+          "networkErrors": 214,
+          "statusErrors": 0,
+          "contentErrors": 0,
+          "meanMs": 93.12766999999998,
+          "p95Ms": 288.4422999999998,
+          "reachedAPI": 286,
+          "spreadMs": 0
+        },
+        {
+          "users": 500,
+          "requests": 500,
+          "perSecond": 1567.732306573188,
+          "failures": 261,
+          "networkErrors": 261,
+          "statusErrors": 0,
+          "contentErrors": 0,
+          "meanMs": 55.902074,
+          "p95Ms": 195.528,
+          "reachedAPI": 239,
+          "spreadMs": 100
+        },
+        {
+          "users": 500,
+          "requests": 500,
+          "perSecond": 1303.4546762739967,
+          "failures": 201,
+          "networkErrors": 201,
+          "statusErrors": 0,
+          "contentErrors": 0,
+          "meanMs": 81.45641400000001,
+          "p95Ms": 224.78885,
+          "reachedAPI": 299,
+          "spreadMs": 100
+        },
+        {
+          "users": 500,
+          "requests": 500,
+          "perSecond": 498.2481594712989,
+          "failures": 0,
+          "networkErrors": 0,
+          "statusErrors": 0,
+          "contentErrors": 0,
+          "meanMs": 4.595714000000001,
+          "p95Ms": 15.280649999999998,
+          "reachedAPI": 500,
+          "spreadMs": 1000
+        },
+        {
+          "users": 500,
+          "requests": 500,
+          "perSecond": 1357.898624720273,
+          "failures": 220,
+          "networkErrors": 220,
+          "statusErrors": 0,
+          "contentErrors": 0,
+          "meanMs": 83.37312,
+          "p95Ms": 317.3918499999999,
+          "reachedAPI": 283,
+          "spreadMs": 0
+        }
+      ]
+    }
+  ]
+}

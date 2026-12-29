@@ -1,0 +1,386 @@
+{
+  "runAt": "2026-12-28T21:23:49.778Z",
+  "node": "v24.12.0",
+  "k6": "k6 v2.4.0 (commit/dd9395906d, go1.26.11, darwin/arm64)",
+  "mongoVersion": "8.2.6",
+  "cpu": "Apple M2",
+  "seconds": 30,
+  "counts": {
+    "crags": 349,
+    "sectors": 39,
+    "regions": 55,
+    "routes": 5432,
+    "withTopo": 3461
+  },
+  "fingerprint": "5987bab73a85f2184d93b85be8ed6bcf6cb978fcf75ac941a5b6cddfbf9244c2",
+  "stages": [
+    {
+      "users": 1,
+      "requests": 30,
+      "perSecond": 0.9844126137907151,
+      "failures": 0,
+      "networkErrors": 0,
+      "statusErrors": 0,
+      "contentErrors": 0,
+      "meanMs": 13.367766666666666,
+      "p95Ms": 35.660449999999976,
+      "steps": {
+        "map": {
+          "samples": 4,
+          "p95Ms": 10.091149999999999
+        },
+        "summaries": {
+          "samples": 4,
+          "p95Ms": 53.9695
+        },
+        "discovery": {
+          "samples": 4,
+          "p95Ms": 15.4333
+        },
+        "search": {
+          "samples": 4,
+          "p95Ms": 13.3638
+        },
+        "area": {
+          "samples": 4,
+          "p95Ms": 12.56975
+        },
+        "filter": {
+          "samples": 4,
+          "p95Ms": 11.89115
+        },
+        "detail": {
+          "samples": 3,
+          "p95Ms": 9.578899999999999
+        },
+        "download": {
+          "samples": 3,
+          "p95Ms": 9.7111
+        }
+      },
+      "reachedAPI": 30
+    },
+    {
+      "users": 5,
+      "requests": 148,
+      "perSecond": 4.742424353605157,
+      "failures": 0,
+      "networkErrors": 0,
+      "statusErrors": 0,
+      "contentErrors": 0,
+      "meanMs": 11.15238513513514,
+      "p95Ms": 27.63179999999994,
+      "steps": {
+        "map": {
+          "samples": 18,
+          "p95Ms": 10.33225
+        },
+        "summaries": {
+          "samples": 17,
+          "p95Ms": 57.14759999999999
+        },
+        "discovery": {
+          "samples": 18,
+          "p95Ms": 14.320799999999998
+        },
+        "search": {
+          "samples": 19,
+          "p95Ms": 15.234799999999995
+        },
+        "area": {
+          "samples": 20,
+          "p95Ms": 10.763399999999995
+        },
+        "filter": {
+          "samples": 20,
+          "p95Ms": 11.0617
+        },
+        "detail": {
+          "samples": 19,
+          "p95Ms": 13.3597
+        },
+        "download": {
+          "samples": 17,
+          "p95Ms": 10.287799999999999
+        }
+      },
+      "reachedAPI": 148
+    },
+    {
+      "users": 10,
+      "requests": 296,
+      "perSecond": 9.504690661172614,
+      "failures": 0,
+      "networkErrors": 0,
+      "statusErrors": 0,
+      "contentErrors": 0,
+      "meanMs": 8.830250000000003,
+      "p95Ms": 30.01649999999999,
+      "steps": {
+        "map": {
+          "samples": 37,
+          "p95Ms": 8.525199999999998
+        },
+        "summaries": {
+          "samples": 37,
+          "p95Ms": 47.24419999999999
+        },
+        "discovery": {
+          "samples": 38,
+          "p95Ms": 13.457099999999999
+        },
+        "search": {
+          "samples": 37,
+          "p95Ms": 14.206599999999998
+        },
+        "area": {
+          "samples": 38,
+          "p95Ms": 8.6341
+        },
+        "filter": {
+          "samples": 37,
+          "p95Ms": 8.276599999999998
+        },
+        "detail": {
+          "samples": 37,
+          "p95Ms": 5.7962
+        },
+        "download": {
+          "samples": 35,
+          "p95Ms": 9.862699999999998
+        }
+      },
+      "reachedAPI": 296
+    },
+    {
+      "users": 25,
+      "requests": 742,
+      "perSecond": 23.715672482983283,
+      "failures": 0,
+      "networkErrors": 0,
+      "statusErrors": 0,
+      "contentErrors": 0,
+      "meanMs": 7.977614555256069,
+      "p95Ms": 29.494999999999944,
+      "steps": {
+        "map": {
+          "samples": 94,
+          "p95Ms": 6.6042499999999995
+        },
+        "summaries": {
+          "samples": 92,
+          "p95Ms": 51.91029999999999
+        },
+        "discovery": {
+          "samples": 94,
+          "p95Ms": 12.2871
+        },
+        "search": {
+          "samples": 92,
+          "p95Ms": 12.322299999999998
+        },
+        "area": {
+          "samples": 94,
+          "p95Ms": 8.325449999999998
+        },
+        "filter": {
+          "samples": 91,
+          "p95Ms": 8.847999999999997
+        },
+        "detail": {
+          "samples": 93,
+          "p95Ms": 6.236599999999999
+        },
+        "download": {
+          "samples": 92,
+          "p95Ms": 10.599399999999997
+        }
+      },
+      "reachedAPI": 742
+    },
+    {
+      "users": 50,
+      "requests": 1489,
+      "perSecond": 47.630865082071914,
+      "failures": 0,
+      "networkErrors": 0,
+      "statusErrors": 0,
+      "contentErrors": 0,
+      "meanMs": 6.137083948959031,
+      "p95Ms": 25.872199999999992,
+      "steps": {
+        "map": {
+          "samples": 187,
+          "p95Ms": 6.1231
+        },
+        "summaries": {
+          "samples": 186,
+          "p95Ms": 44.186
+        },
+        "discovery": {
+          "samples": 188,
+          "p95Ms": 10.90545
+        },
+        "search": {
+          "samples": 185,
+          "p95Ms": 10.3264
+        },
+        "area": {
+          "samples": 188,
+          "p95Ms": 6.586399999999999
+        },
+        "filter": {
+          "samples": 184,
+          "p95Ms": 9.242549999999998
+        },
+        "detail": {
+          "samples": 187,
+          "p95Ms": 6.502
+        },
+        "download": {
+          "samples": 184,
+          "p95Ms": 8.365599999999999
+        }
+      },
+      "reachedAPI": 1489
+    },
+    {
+      "users": 100,
+      "requests": 2984,
+      "perSecond": 95.26838579277633,
+      "failures": 0,
+      "networkErrors": 0,
+      "statusErrors": 0,
+      "contentErrors": 0,
+      "meanMs": 4.4807319034852515,
+      "p95Ms": 21.887299999999996,
+      "steps": {
+        "map": {
+          "samples": 374,
+          "p95Ms": 4.3260999999999985
+        },
+        "summaries": {
+          "samples": 371,
+          "p95Ms": 40.03949999999999
+        },
+        "discovery": {
+          "samples": 374,
+          "p95Ms": 9.269099999999995
+        },
+        "search": {
+          "samples": 374,
+          "p95Ms": 7.0745
+        },
+        "area": {
+          "samples": 373,
+          "p95Ms": 7.5557999999999925
+        },
+        "filter": {
+          "samples": 371,
+          "p95Ms": 5.800999999999994
+        },
+        "detail": {
+          "samples": 374,
+          "p95Ms": 5.444099999999995
+        },
+        "download": {
+          "samples": 373,
+          "p95Ms": 7.452599999999999
+        }
+      },
+      "reachedAPI": 2984
+    },
+    {
+      "users": 250,
+      "requests": 7456,
+      "perSecond": 237.50652298796203,
+      "failures": 0,
+      "networkErrors": 0,
+      "statusErrors": 0,
+      "contentErrors": 0,
+      "meanMs": 4.381124329399144,
+      "p95Ms": 21.641999999999978,
+      "steps": {
+        "map": {
+          "samples": 937,
+          "p95Ms": 8.1012
+        },
+        "summaries": {
+          "samples": 933,
+          "p95Ms": 37.95179999999999
+        },
+        "discovery": {
+          "samples": 934,
+          "p95Ms": 13.014149999999999
+        },
+        "search": {
+          "samples": 933,
+          "p95Ms": 9.661200000000001
+        },
+        "area": {
+          "samples": 929,
+          "p95Ms": 10.164999999999985
+        },
+        "filter": {
+          "samples": 927,
+          "p95Ms": 8.806599999999996
+        },
+        "detail": {
+          "samples": 931,
+          "p95Ms": 9.170499999999999
+        },
+        "download": {
+          "samples": 932,
+          "p95Ms": 8.238149999999997
+        }
+      },
+      "reachedAPI": 7456
+    },
+    {
+      "users": 500,
+      "requests": 14826,
+      "perSecond": 472.6733224783615,
+      "failures": 0,
+      "networkErrors": 0,
+      "statusErrors": 0,
+      "contentErrors": 0,
+      "meanMs": 10.674443882368804,
+      "p95Ms": 43.21524999999998,
+      "steps": {
+        "map": {
+          "samples": 1853,
+          "p95Ms": 23.14179999999999
+        },
+        "summaries": {
+          "samples": 1851,
+          "p95Ms": 79.0625
+        },
+        "discovery": {
+          "samples": 1852,
+          "p95Ms": 41.33059999999996
+        },
+        "search": {
+          "samples": 1850,
+          "p95Ms": 26.26484999999997
+        },
+        "area": {
+          "samples": 1853,
+          "p95Ms": 31.856999999999978
+        },
+        "filter": {
+          "samples": 1850,
+          "p95Ms": 31.674749999999992
+        },
+        "detail": {
+          "samples": 1857,
+          "p95Ms": 25.733599999999996
+        },
+        "download": {
+          "samples": 1860,
+          "p95Ms": 29.64574999999987
+        }
+      },
+      "reachedAPI": 14826
+    }
+  ]
+}

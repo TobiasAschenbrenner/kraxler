@@ -85,6 +85,18 @@ extension KraxlerTests {
         }
     }
 
+    nonisolated static func routeListResponse(
+        for request: URLRequest, routes: [ClimbingRoute] = [offlineRoute]
+    ) throws -> (HTTPURLResponse, Data) {
+        struct RouteList: Encodable {
+            let data: [ClimbingRoute]
+            let meta: [String: Int]
+        }
+        let list = RouteList(data: routes, meta: ["count": routes.count])
+        let body = String(decoding: try JSONEncoder().encode(list), as: UTF8.self)
+        return response(for: request, body: body)
+    }
+
     nonisolated static let offlineArea = ClimbingArea(
         id: "area-1",
         name: "Bas Cuvier",

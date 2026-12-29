@@ -2,6 +2,14 @@ import XCTest
 
 extension XCTestCase {
     @MainActor
+    func captureCard(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
     func launchApp(appearance: String, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-test-authenticated", "-appAppearance", appearance] + extra

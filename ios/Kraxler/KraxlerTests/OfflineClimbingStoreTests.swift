@@ -160,26 +160,7 @@ extension KraxlerTests {
         let store = try makeOfflineStore()
         let client = makeClient { request in
             #expect(request.url?.path == "/api/v1/areas/area-1/routes")
-            return Self.response(
-                for: request,
-                body: """
-                {
-                  "data": [{
-                    "id": "route-1",
-                    "areaId": "area-1",
-                    "name": "La Marie Rose",
-                    "location": { "type": "Point", "coordinates": [2.63823, 48.44704] },
-                    "discipline": "bouldering",
-                    "grade": { "system": "fontainebleau", "value": "6A", "rank": 22 },
-                    "styles": ["overhang"],
-                    "lengthMeters": 5,
-                    "pitches": 1,
-                    "description": "A historic Fontainebleau problem."
-                  }],
-                  "meta": { "count": 1 }
-                }
-                """
-            )
+            return try Self.routeListResponse(for: request)
         }
         let repository = ClimbingRepository(apiClient: client, offlineStore: store)
 

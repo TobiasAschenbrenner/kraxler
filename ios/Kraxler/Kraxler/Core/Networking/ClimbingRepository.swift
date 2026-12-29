@@ -32,14 +32,7 @@ final class ClimbingRepository {
     var networkRevision: Int { connectivity?.revision ?? 0 }
     var connectionRevision: Int { networkRevision &+ inventoryRevision }
     private var inventoryRevision = 0
-    @ObservationIgnored private var recentDiscovery: DiscoveryCache?
-    private struct DiscoveryCache {
-        let date: Date
-        let revision: Int
-        let areas: [ClimbingArea]
-        let window: MapBounds
-        let entries: [MapRoute]
-    }
+    private let discoveryCache = DiscoveryCache()
     private var usableAreaIDs: Set<String>?
 
     // Keep only the locally bundled asset name. Opening a tick never loads a
@@ -184,45 +177,30 @@ final class ClimbingRepository {
         let revision = connectionRevision
         if !isOffline {
             do {
-                let cache = recentDiscovery.flatMap {
-                    $0.revision == revision && -$0.date.timeIntervalSinceNow < 300 ? $0 : nil
-                }
-                let areas: [ClimbingArea]
-                if let cache { areas = cache.areas }
-                else { areas = try await apiClient.areas(in: .world) }
+                let areas = try await discoveryCache.areas(revision: revision, client: apiClient)
                 try Task.checkCancellation()
                 let ordered = await SearchDiscovery.orderForDisplay(areas, near: location)
-                guard var window = SearchDiscovery.routeWindow(for: ordered) else {
+                guard let requested = SearchDiscovery.routeWindow(for: ordered) else {
                     return SearchDiscovery(ordered: ordered, entries: [], source: .remote)
                 }
-                let entries: [MapRoute]
-                if let cache, cache.window.covers(window) {
-                    entries = cache.entries
-                    window = cache.window
-                } else {
-                    entries = try await apiClient.mapRoutes(in: window)
-                    try Task.checkCancellation()
-                    recentDiscovery = DiscoveryCache(date: .now, revision: revision, areas: areas,
-                                                     window: window, entries: entries)
-                }
-                let nearby = await SearchDiscovery.prepare(ordered: ordered, entries: entries,
-                                                           source: .remote, window: window)
+                let snapshot = try await discoveryCache.summaries(
+                    in: requested, areas: areas, revision: revision, client: apiClient
+                )
+                let nearby = await snapshot.prepare(ordered: ordered)
                 // A whole region can be sport-only. If a preference is short,
                 // cover every known crag in one cached request for summaries.
                 guard !preferences.styles.isEmpty,
                       let wider = SearchDiscovery.routeWindow(for: ordered, limit: ordered.count),
-                      !window.covers(wider) else { return nearby }
+                      !snapshot.window.covers(wider) else { return nearby }
                 let matches = await nearby.suggestedRoutes(for: preferences, excluding: ticked)
                 guard nearby.needsMoreMatches(matches, for: preferences) else { return nearby }
                 try Task.checkCancellation()
                 guard revision == connectionRevision else { throw CancellationError() }
                 do {
-                    let additional = try await apiClient.mapRoutes(in: wider)
-                    try Task.checkCancellation()
-                    recentDiscovery = DiscoveryCache(date: .now, revision: revision, areas: areas,
-                                                     window: wider, entries: additional)
-                    return await SearchDiscovery.prepare(ordered: ordered, entries: additional,
-                                                         source: .remote, window: wider)
+                    let expanded = try await discoveryCache.summaries(
+                        in: wider, areas: areas, revision: revision, client: apiClient
+                    )
+                    return await expanded.prepare(ordered: ordered)
                 } catch {
                     try Self.checkCancellation(error)
                     if isOffline || Self.isConnectionLoss(error) { throw error }

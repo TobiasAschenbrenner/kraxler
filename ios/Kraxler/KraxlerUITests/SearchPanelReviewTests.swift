@@ -12,8 +12,7 @@ final class SearchPanelReviewTests: XCTestCase {
             app.buttons["map-search-button"].tap()
             let panel = app.otherElements["map-search-panel"].firstMatch
             XCTAssertTrue(panel.waitForExistence(timeout: 8))
-            XCTAssertEqual(panel.frame.minX, app.frame.minX + 8, accuracy: 1)
-            XCTAssertEqual(panel.frame.maxX, app.frame.maxX - 8, accuracy: 1)
+            assertCollapsedCardInsets(panel, in: app)
             let search = app.textFields["map-search-field"]
             let close = app.buttons["map-search-close"]
             XCTAssertTrue(search.exists)
@@ -21,7 +20,7 @@ final class SearchPanelReviewTests: XCTestCase {
             XCTAssertGreaterThan(close.frame.minX, search.frame.maxX)
             XCTAssertFalse(app.staticTexts["Search"].exists)
             XCTAssertFalse(app.keyboards.firstMatch.exists)
-            capture("\(appearance)-search-idle")
+            captureCard("\(appearance)-search-idle")
 
             let handle = app.buttons["Sheet Grabber"].firstMatch
             XCTAssertTrue(handle.exists)
@@ -51,7 +50,7 @@ final class SearchPanelReviewTests: XCTestCase {
             XCTAssertLessThan(handle.frame.minY, collapsedTop - 100)
             XCTAssertEqual(panel.frame.maxY, restingBottom + 8, accuracy: 2)
             XCTAssertEqual(handle.frame.minY, expandedTop, accuracy: 2)
-            capture("\(appearance)-search-typing")
+            captureCard("\(appearance)-search-typing")
             // With a hardware keyboard, XCTest still exposes an off-screen keyboard.
             let keyboard = app.keyboards.firstMatch.frame.intersection(app.frame)
             if !keyboard.isEmpty {
@@ -71,7 +70,7 @@ final class SearchPanelReviewTests: XCTestCase {
             search.tap()
             search.typeText("cuvier\n")
             XCTAssertTrue(app.buttons["search-area-cuvier"].waitForExistence(timeout: 8))
-            capture("\(appearance)-search-results")
+            captureCard("\(appearance)-search-results")
             app.buttons["search-route-marie-rose"].tap()
             XCTAssertTrue(app.staticTexts["route-detail-name"].waitForExistence(timeout: 8))
             assertRouteHeader(in: app, origin: "search")
@@ -100,11 +99,4 @@ final class SearchPanelReviewTests: XCTestCase {
         start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)))
     }
 
-    @MainActor
-    private func capture(_ name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
 }

@@ -13,7 +13,7 @@ final class KraxlerUITests: XCTestCase {
     }
 
     @MainActor
-    func testMapLoadsAreasFromAPI() throws {
+    func testMapDisplaysFixtureAreasAfterSearch() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-test-authenticated"]
         app.launch()

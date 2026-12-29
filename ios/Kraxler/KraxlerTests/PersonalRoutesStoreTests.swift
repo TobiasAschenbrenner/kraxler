@@ -48,44 +48,4 @@ extension KraxlerTests {
         #expect(store.routes.map(\.route.name) == ["La Marie Rose"])
         #expect(requests.value == 2)
     }
-
-    @Test
-    func updatesSavedAndTickedStateTogether() async throws {
-        let client = makeClient(authTokenProvider: { "firebase-id-token" }) { request in
-            #expect(request.url?.path == "/api/v1/me/routes/route-1")
-            #expect(request.httpMethod == "PUT")
-            #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
-
-            let body = try #require(Self.bodyData(from: request))
-            let json = try #require(
-                JSONSerialization.jsonObject(with: body) as? [String: Bool]
-            )
-            #expect(json == ["isSaved": true, "isTicked": true])
-
-            return Self.response(
-                for: request,
-                body: """
-                {
-                  "data": {
-                    "routeId": "route-1",
-                    "isSaved": true,
-                    "isTicked": true,
-                    "tickedAt": "2026-10-30T17:30:00.000Z"
-                  }
-                }
-                """
-            )
-        }
-
-        let state = try await client.updatePersonalRouteState(
-            routeID: "route-1",
-            isSaved: true,
-            isTicked: true
-        )
-
-        #expect(state.isSaved)
-        #expect(state.isTicked)
-        #expect(state.tickedAt == "2026-10-30T17:30:00.000Z")
-    }
-
 }

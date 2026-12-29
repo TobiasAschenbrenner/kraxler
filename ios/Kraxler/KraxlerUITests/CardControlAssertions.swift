@@ -15,6 +15,15 @@ extension XCTestCase {
     }
 
     @MainActor
+    func assertCollapsedCardInsets(
+        _ panel: XCUIElement, in app: XCUIApplication,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        XCTAssertEqual(panel.frame.minX, app.frame.minX + 8, accuracy: 1, file: file, line: line)
+        XCTAssertEqual(panel.frame.maxX, app.frame.maxX - 8, accuracy: 1, file: file, line: line)
+    }
+
+    @MainActor
     func assertCardButton(
         _ button: XCUIElement,
         file: StaticString = #filePath,

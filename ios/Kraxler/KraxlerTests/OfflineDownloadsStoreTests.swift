@@ -11,23 +11,7 @@ extension KraxlerTests {
     func managesDownloadAndRemovalState() async throws {
         let store = try makeOfflineStore()
         let client = makeClient { request in
-            Self.response(
-                for: request,
-                body: """
-                {
-                  "data": [{
-                    "id": "route-1",
-                    "areaId": "area-1",
-                    "name": "La Marie Rose",
-                    "location": { "type": "Point", "coordinates": [2.63823, 48.44704] },
-                    "discipline": "bouldering",
-                    "grade": { "system": "fontainebleau", "value": "6A", "rank": 22 },
-                    "styles": ["overhang"]
-                  }],
-                  "meta": { "count": 1 }
-                }
-                """
-            )
+            try Self.routeListResponse(for: request)
         }
         let repository = ClimbingRepository(apiClient: client, offlineStore: store)
         let mapStore = OfflineMapStoreSpy()

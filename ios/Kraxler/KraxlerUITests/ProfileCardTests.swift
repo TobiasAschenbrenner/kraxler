@@ -101,13 +101,18 @@ final class ProfileCardTests: XCTestCase {
             let hasPhoto = appearance == "dark"
             let app = launchApp(appearance: appearance, extra: hasPhoto ? ["-ui-test-profile-photo"] : [])
             app.buttons["map-profile-button"].tap()
-            app.buttons["profile-account"].tap()
+            let account = app.buttons["profile-account"]
+            waitForStablePosition(of: account)
+            account.tap()
             let edit = app.buttons["profile-edit"]
             let camera = app.buttons["profile-change-photo"]
             for height in ["half", "full"] {
                 if height == "full" {
                     app.buttons["Back"].tap()
-                    app.buttons["profile-grabber"].tap()
+                    let handle = app.buttons["profile-grabber"]
+                    waitForStablePosition(of: handle)
+                    handle.tap()
+                    waitForStablePosition(of: handle)
                 }
                 XCTAssertTrue(edit.waitForExistence(timeout: 5))
                 XCTAssertTrue(edit.isHittable)

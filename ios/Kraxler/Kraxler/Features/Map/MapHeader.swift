@@ -31,6 +31,7 @@ struct MapHeader: View {
                     Text("Kraxler")
                         .font(.system(.title, design: .rounded, weight: .bold))
                     KraxlerBrandMark(size: 38)
+                        .accessibilityHidden(true)
                 }
                 CompactMapScaleView(scale: scale)
                     .accessibilityIdentifier("map-scale")

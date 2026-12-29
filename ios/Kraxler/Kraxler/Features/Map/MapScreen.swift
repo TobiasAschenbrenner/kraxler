@@ -159,7 +159,7 @@ struct MapScreen: View {
                                 .frame(height: inset)
                                 .offset(y: -inset)
                                 .allowsHitTesting(false)
-                                .accessibilityHidden(true)
+                                .accessibilityRepresentation { EmptyView() }
                         }
                     }
 

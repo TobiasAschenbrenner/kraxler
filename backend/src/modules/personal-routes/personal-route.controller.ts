@@ -159,32 +159,28 @@ export const putPersonalRouteState: RequestHandler = async (
 
     const { isSaved, isTicked } = parsedState.data;
 
-    if (!isSaved && !isTicked) {
-      await PersonalRouteModel.deleteOne({ userId, routeId }).exec();
-      response.json({ data: serializeState(routeId, false) });
-      return;
-    }
+    const data = await withPrivateWrite(userId, async () => {
+      const key = { userId, routeId };
+      if (!isSaved && !isTicked) {
+        await PersonalRouteModel.deleteOne(key).exec();
+        return serializeState(routeId, false);
+      }
 
-    const existing = await PersonalRouteModel.findOne({ userId, routeId })
-      .select({ tickedAt: 1 })
-      .lean()
-      .exec();
-    const tickedAt = isTicked ? (existing?.tickedAt ?? new Date()) : undefined;
-    const update = {
-      $set: {
-        isSaved,
-        ...(tickedAt === undefined ? {} : { tickedAt }),
-      },
-      ...(tickedAt === undefined ? { $unset: { tickedAt: 1 } } : {}),
-    };
-
-    await withPrivateWrite(userId, () => PersonalRouteModel.updateOne(
-      { userId, routeId },
-      update,
-      { upsert: true },
-    ).exec());
-
-    response.json({ data: serializeState(routeId, isSaved, tickedAt) });
+      // Set the date only once, even when two devices submit the first tick together.
+      const state = await PersonalRouteModel.findOneAndUpdate(
+        key,
+        [{
+          $set: {
+            isSaved,
+            createdAt: { $ifNull: ["$createdAt", "$$NOW"] },
+            tickedAt: isTicked ? { $ifNull: ["$tickedAt", "$$NOW"] } : "$$REMOVE",
+          },
+        }],
+        { updatePipeline: true, upsert: true, returnDocument: "after" },
+      ).lean().exec();
+      return serializeState(routeId, state.isSaved, state.tickedAt);
+    });
+    response.json({ data });
   } catch (error) {
     next(error);
   }

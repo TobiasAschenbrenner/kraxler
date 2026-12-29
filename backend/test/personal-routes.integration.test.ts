@@ -1,14 +1,12 @@
-import { MongoMemoryServer } from "mongodb-memory-server-core";
 import { Types } from "mongoose";
 import request from "supertest";
 import {
-  afterAll,
   afterEach,
-  beforeAll,
   beforeEach,
   describe,
   expect,
   it,
+  vi,
 } from "vitest";
 
 import {
@@ -16,17 +14,13 @@ import {
   type AuthTokenVerifier,
 } from "../src/auth/auth-token.js";
 import { createApp } from "../src/app.js";
-import {
-  connectToDatabase,
-  disconnectFromDatabase,
-} from "../src/database/mongo.js";
+import { useTestDatabase } from "./support/database.js";
 import { AreaModel } from "../src/modules/areas/area.model.js";
 import { AccountActivity } from "../src/modules/deletion/account-deletion.js";
 import { PersonalRouteModel } from "../src/modules/personal-routes/personal-route.model.js";
-import { gradeRankFor } from "../src/modules/routes/grade.js";
+import { requiredGradeRank } from "./support/grade.js";
 import { RouteModel } from "../src/modules/routes/route.model.js";
 
-let mongoServer: MongoMemoryServer;
 let routeId: Types.ObjectId;
 let climbingAreaId: Types.ObjectId;
 
@@ -50,18 +44,7 @@ const app = createApp({
 const authenticated = (method: "get" | "put", path: string, token = "alice-token") =>
   request(app)[method](path).set("Authorization", `Bearer ${token}`);
 
-beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create({
-    binary: { version: "8.2.6" },
-  });
-
-  await connectToDatabase(mongoServer.getUri());
-  await Promise.all([
-    AreaModel.syncIndexes(),
-    RouteModel.syncIndexes(),
-    PersonalRouteModel.syncIndexes(),
-  ]);
-});
+useTestDatabase(AreaModel, RouteModel, PersonalRouteModel);
 
 beforeEach(async () => {
   const fontainebleau = await AreaModel.create({
@@ -89,7 +72,7 @@ beforeEach(async () => {
     grade: {
       system: "fontainebleau",
       value: "6A",
-      rank: gradeRankFor("fontainebleau", "6A"),
+      rank: requiredGradeRank("fontainebleau", "6A"),
     },
     styles: ["overhang"],
   });
@@ -105,11 +88,6 @@ afterEach(async () => {
     RouteModel.deleteMany({}),
     AreaModel.deleteMany({}),
   ]);
-});
-
-afterAll(async () => {
-  await disconnectFromDatabase();
-  await mongoServer.stop();
 });
 
 describe("personal routes authentication", () => {
@@ -156,6 +134,37 @@ describe("PUT /api/v1/me/routes/:routeId", () => {
     expect(secondResponse.body.data.tickedAt).toBe(
       firstResponse.body.data.tickedAt,
     );
+  });
+
+  it("keeps the first tick date across simultaneous requests and retries", async () => {
+    const path = "/api/v1/me/routes/" + routeId.toString();
+    const tick = () => authenticated("put", path).send({ isSaved: false, isTicked: true }).expect(200);
+    const replies = await Promise.all([tick(), tick(), tick(), tick()]);
+    const records = await PersonalRouteModel.find({ userId: "alice", routeId }).lean();
+    expect(records).toHaveLength(1);
+    const timestamp = records[0]?.tickedAt?.toISOString();
+    expect(timestamp).toBeDefined();
+    for (const reply of replies) expect(reply.body.data.tickedAt).toBe(timestamp);
+    expect((await tick()).body.data.tickedAt).toBe(timestamp);
+  });
+
+  it("keeps a saved route when deletion begins after the initial access check", async () => {
+    await PersonalRouteModel.create({ userId: "alice", routeId, isSaved: true });
+    const lookup = RouteModel.exists({ _id: routeId });
+    lookup.pre(async () => {
+      await request(app).delete("/api/v1/me/account/data").auth("alice-token", { type: "bearer" })
+        .send({ confirm: true }).expect(200);
+    });
+    const exists = vi.spyOn(RouteModel, "exists").mockReturnValueOnce(lookup);
+    try {
+      const result = await authenticated("put", "/api/v1/me/routes/" + routeId.toString())
+        .send({ isSaved: false, isTicked: false });
+      expect(result.status).toBe(409);
+      expect(result.body.error.code).toBe("account_deletion_pending");
+      expect(await PersonalRouteModel.exists({ userId: "alice", routeId, isSaved: true })).toBeTruthy();
+    } finally {
+      exists.mockRestore();
+    }
   });
 
   it("removes an empty personal route record", async () => {
@@ -248,7 +257,6 @@ describe("GET /api/v1/me/routes/:routeId", () => {
     });
   });
 });
-
 
 describe("library climbing-area identity", () => {
   it.each([[true, false], [false, true], [true, true]])(

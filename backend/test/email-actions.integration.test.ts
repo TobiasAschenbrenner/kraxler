@@ -52,8 +52,10 @@ describe("email action pages", () => {
       const response = await request(app).get("/account/action").query({
         ...input, mode: "recoverEmail", apiKey: "other", continueUrl: "https://example.invalid",
       });
-      const destination = new URL(response.headers.location);
       expect(response.status).toBe(303);
+      const { location } = response.headers;
+      if (!location) throw new Error("Expected an account recovery redirect");
+      const destination = new URL(location);
       expect(destination.origin).toBe("https://demo-kraxler.firebaseapp.com");
       expect(destination.searchParams.get("apiKey")).toBe("fixture");
       expect(destination.searchParams.has("continueUrl")).toBe(false);

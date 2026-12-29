@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { deleteApp, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { MongoMemoryServer } from "mongodb-memory-server-core";
+import { startTestDatabase } from "./support/database.js";
 import request from "supertest";
 import { expect, it } from "vitest";
 
@@ -75,7 +75,7 @@ it.skipIf(process.env.KRAXLER_AUTH_EMULATOR !== "1")("verifies registration, res
 });
 
 it.skipIf(process.env.KRAXLER_AUTH_EMULATOR !== "1")("deletes an older active session via Admin, rejects its old token and permits email reuse", async () => {
-  const database = await MongoMemoryServer.create({ binary: { version: "8.2.6" } });
+  const database = await startTestDatabase();
   const previous = process.env.FIREBASE_AUTH_EMULATOR_HOST;
   process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9515";
   const demo = initializeApp({ projectId: project }, randomUUID());

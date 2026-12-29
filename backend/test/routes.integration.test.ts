@@ -1,10 +1,9 @@
-import { MongoMemoryServer } from "mongodb-memory-server-core";
+import { readFile } from "node:fs/promises";
+
 import { Types } from "mongoose";
 import request from "supertest";
 import {
-  afterAll,
   afterEach,
-  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -12,37 +11,14 @@ import {
 } from "vitest";
 
 import { app } from "../src/app.js";
-import {
-  connectToDatabase,
-  disconnectFromDatabase,
-} from "../src/database/mongo.js";
+import { useTestDatabase } from "./support/database.js";
 import { AreaModel } from "../src/modules/areas/area.model.js";
-import { gradeRankFor, type GradeSystem } from "../src/modules/routes/grade.js";
+import { requiredGradeRank } from "./support/grade.js";
 import { RouteModel } from "../src/modules/routes/route.model.js";
 
-let mongoServer: MongoMemoryServer;
 let areaId: Types.ObjectId;
 
-const requiredGradeRank = (system: GradeSystem, value: string): number => {
-  const rank = gradeRankFor(system, value);
-
-  if (rank === undefined) {
-    throw new Error(`Missing test grade ${system}:${value}.`);
-  }
-
-  return rank;
-};
-
-beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create({
-    binary: {
-      version: "8.2.6",
-    },
-  });
-
-  await connectToDatabase(mongoServer.getUri());
-  await Promise.all([AreaModel.syncIndexes(), RouteModel.syncIndexes()]);
-});
+useTestDatabase(AreaModel, RouteModel);
 
 beforeEach(async () => {
   const area = await AreaModel.create({
@@ -58,9 +34,22 @@ afterEach(async () => {
   await Promise.all([RouteModel.deleteMany({}), AreaModel.deleteMany({})]);
 });
 
-afterAll(async () => {
-  await disconnectFromDatabase();
-  await mongoServer.stop();
+it("serves the route contract decoded by the iOS offline tests", async () => {
+  const file = new URL("../../ios/Kraxler/KraxlerTests/Fixtures/area-routes.json", import.meta.url);
+  const contract = JSON.parse(await readFile(file, "utf8"));
+  const id = "000000000000000000000010";
+  await AreaModel.create({
+    _id: id, name: "Test wall", type: "climbingArea",
+    location: { type: "Point", coordinates: [11.24633, 49.74745] },
+  });
+  for (const { id: routeId, grade, ...route } of contract.data) {
+    await RouteModel.create({
+      ...route, _id: routeId,
+      grade: { ...grade, rank: requiredGradeRank(grade.system, grade.value) },
+    });
+  }
+  const response = await request(app).get("/api/v1/areas/" + id + "/routes").expect(200);
+  expect(response.body).toEqual(contract);
 });
 
 describe("GET /api/v1/areas/:areaId/routes", () => {

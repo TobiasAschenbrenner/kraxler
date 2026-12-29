@@ -12,6 +12,7 @@ node_modules/
 dist/
 coverage/
 npm-debug.log*
+backend/firebase-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*

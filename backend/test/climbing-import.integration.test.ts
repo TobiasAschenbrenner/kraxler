@@ -1,23 +1,16 @@
-import { MongoMemoryServer } from "mongodb-memory-server-core";
 import { Types } from "mongoose";
 import request from "supertest";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { app } from "../src/app.js";
 import { attachTopoMedia, importConnectedDataset, validateDataset, type Dataset } from "../src/database/import-climbing-sample.js";
-import { connectToDatabase, disconnectFromDatabase } from "../src/database/mongo.js";
+import { useTestDatabase } from "./support/database.js";
 import { AreaModel } from "../src/modules/areas/area.model.js";
-import { gradeRankFor } from "../src/modules/routes/grade.js";
+import { requiredGradeRank } from "./support/grade.js";
 import { RouteModel } from "../src/modules/routes/route.model.js";
 
-let mongoServer: MongoMemoryServer;
-beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create({ binary: { version: "8.2.6" } });
-  await connectToDatabase(mongoServer.getUri());
-  await Promise.all([AreaModel.syncIndexes(), RouteModel.syncIndexes()]);
-});
+useTestDatabase(AreaModel, RouteModel);
 afterEach(async () => { await Promise.all([AreaModel.deleteMany({}), RouteModel.deleteMany({})]); });
-afterAll(async () => { await disconnectFromDatabase(); await mongoServer?.stop(); });
 
 const sample = (): Dataset => {
   const areaId = new Types.ObjectId().toString();
@@ -31,15 +24,35 @@ const sample = (): Dataset => {
     routes: [{
       _id: new Types.ObjectId().toString(), areaId: sectorId, name: "Sonntagsspaziergang",
       location: { type: "Point", coordinates: [11.24633, 49.74745] },
-      discipline: "sport", grade: { system: "uiaa", value: "6+", rank: gradeRankFor("uiaa", "6+")! },
+      discipline: "sport", grade: { system: "uiaa", value: "6+", rank: requiredGradeRank("uiaa", "6+") },
       styles: [], lengthMeters: 20,
     }],
   };
 };
 
 describe("climbing sample import", () => {
+  it("rejects cyclic and missing parents before writing any catalogue data", async () => {
+    const data = sample();
+    const [crag, sector] = data.areas;
+    if (!crag || !sector) throw new Error("Missing sample hierarchy");
+    crag.parentAreaId = sector._id;
+    await expect(importConnectedDataset(data)).rejects.toThrow("Area hierarchy cycle");
+    crag.parentAreaId = new Types.ObjectId().toString();
+    await expect(importConnectedDataset(data)).rejects.toThrow("Missing parent");
+    expect(await AreaModel.countDocuments()).toBe(0);
+    expect(await RouteModel.countDocuments()).toBe(0);
+  });
+
+  it("rejects a roped grade on a bouldering problem", async () => {
+    const data = sample();
+    const [route] = data.routes;
+    if (!route) throw new Error("Missing sample route");
+    route.discipline = "bouldering";
+    await expect(validateDataset(data)).rejects.toThrow("Grade system conflicts with discipline");
+  });
+
   it("reuses seed IDs and region parents, preserves known styles and can run twice", async () => {
-    const location = { type: "Point", coordinates: [11.24633, 49.74745] };
+    const location: Dataset["areas"][number]["location"] = { type: "Point", coordinates: [11.24633, 49.74745] };
     const region = await AreaModel.create({ name: "Frankenjura", type: "region", location });
     const crag = await AreaModel.create({ name: "Röthelfels", type: "climbingArea", parentAreaId: region._id, location });
     const sector = await AreaModel.create({ name: "Main sector", type: "sector", parentAreaId: crag._id, location });

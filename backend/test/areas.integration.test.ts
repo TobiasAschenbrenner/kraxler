@@ -1,34 +1,14 @@
-import { MongoMemoryServer } from "mongodb-memory-server-core";
 import request from "supertest";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { app } from "../src/app.js";
-import {
-  connectToDatabase,
-  disconnectFromDatabase,
-} from "../src/database/mongo.js";
+import { useTestDatabase } from "./support/database.js";
 import { AreaModel } from "../src/modules/areas/area.model.js";
 
-let mongoServer: MongoMemoryServer;
-
-beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create({
-    binary: {
-      version: "8.2.6",
-    },
-  });
-
-  await connectToDatabase(mongoServer.getUri());
-  await AreaModel.syncIndexes();
-});
+useTestDatabase(AreaModel);
 
 afterEach(async () => {
   await AreaModel.deleteMany({});
-});
-
-afterAll(async () => {
-  await disconnectFromDatabase();
-  await mongoServer.stop();
 });
 
 describe("GET /api/v1/areas", () => {

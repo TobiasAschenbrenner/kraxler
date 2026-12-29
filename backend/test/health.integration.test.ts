@@ -15,7 +15,7 @@ describe("service status endpoints", () => {
     expect(response.body.uptimeSeconds).toEqual(expect.any(Number));
   });
 
-  it("reports that the service is ready", async () => {
+  it("reports that the service is not ready when the database is down", async () => {
     const response = await request(app).get("/ready");
 
     expect(response.headers["kraxler-profile-photos"]).toMatch(/^(protected|unavailable)$/);

@@ -5,7 +5,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Types } from "mongoose";
 
-import { AreaModel, type Area, type AreaType } from "../modules/areas/area.model.js";
+import { AreaModel, type Area } from "../modules/areas/area.model.js";
 import { gradeRankFor } from "../modules/routes/grade.js";
 import { RouteModel, type ClimbingRoute, type RouteTopo } from "../modules/routes/route.model.js";
 import { connectToDatabase, disconnectFromDatabase } from "./mongo.js";
@@ -38,9 +38,9 @@ interface TopoMediaManifest {
 }
 
 const objectIdPattern = /^[a-f\d]{24}$/i;
-const assert = (condition: unknown, message: string): void => {
+function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
-};
+}
 
 const distanceMeters = (a: number[], b: number[]): number => {
   const radians = (degrees: number): number => degrees * Math.PI / 180;
@@ -141,60 +141,63 @@ export const importConnectedDataset = async (data: Dataset) => {
   const areasById = new Map(data.areas.map((area) => [area._id, area]));
   const areaIdMap = new Map<string, Types.ObjectId>();
   const routeIdMap = new Map<string, string>();
-    const pending = [...data.areas];
-    while (pending.length > 0) {
-      const index = pending.findIndex((area) => !area.parentAreaId || areaIdMap.has(area.parentAreaId));
-      assert(index >= 0, "The sample hierarchy could not be resolved.");
-      const area = pending.splice(index, 1)[0]!;
-      const parentAreaId = area.parentAreaId ? areaIdMap.get(area.parentAreaId) : undefined;
-      let query: Record<string, unknown> = {
-        name: area.name, type: area.type as AreaType, parentAreaId: parentAreaId ?? null,
-      };
-      let matches = await AreaModel.find(query).limit(2).exec();
-      assert(matches.length <= 1, `More than one matching area exists: ${area.name}`);
-      // Existing seed crags such as Röthelfels and Cuvier already have region parents.
-      // Reuse a unique nearby crag while preserving that existing parent.
-      if (!parentAreaId && matches.length === 0) {
-        const candidates = await AreaModel.find({ name: area.name, type: area.type }).limit(2).exec();
-        assert(candidates.length <= 1, `Ambiguous existing area: ${area.name}. Resolve it before importing.`);
-        const candidate = candidates[0];
-        if (candidate) {
-          assert(distanceMeters(candidate.location.coordinates, area.location.coordinates) <= 2500,
-            `Existing ${area.name} is more than 2.5 km from the sample point. Review before merging.`);
-          matches = candidates;
-        }
-      }
-      if (matches[0]) query = { _id: matches[0]._id };
-      const saved = await AreaModel.findOneAndUpdate(query, {
-        $set: {
-          name: area.name,
-          type: area.type,
-          location: area.location,
-          ...(parentAreaId ? { parentAreaId } : {}),
-        },
-        $setOnInsert: { _id: new Types.ObjectId(area._id) },
-      }, { upsert: true, returnDocument: "after", runValidators: true }).exec();
-      assert(saved, `Could not save area: ${area.name}`);
-      areaIdMap.set(area._id, saved!._id);
-    }
-    for (const route of data.routes) {
-      const { _id, areaId: sampleAreaId, ...fields } = route;
-      const areaId = areaIdMap.get(sampleAreaId)!;
-      const { styles, ...knownFields } = fields;
-      // Reimporting an inherited point must never leave a stale route-level flag.
-      const locationPrecision = fields.locationPrecision ??
-        (areasById.get(sampleAreaId)?.type === "sector" ? "sector" : "area");
-      const saved = await RouteModel.findOneAndUpdate({ areaId, name: route.name }, {
-        $set: { ...knownFields, areaId, locationPrecision, ...(styles.length ? { styles } : {}) },
-        $setOnInsert: { _id: new Types.ObjectId(_id), ...(!styles.length ? { styles: [] } : {}) },
-      }, { upsert: true, returnDocument: "after", runValidators: true }).exec();
-      assert(saved, `Could not save route: ${route.name}`);
-      routeIdMap.set(_id, saved!._id.toString());
-    }
-    return {
-      areaIds: Object.fromEntries([...areaIdMap].map(([sample, actual]) => [sample, actual.toString()])),
-      routeIds: Object.fromEntries(routeIdMap),
+
+  const pending = [...data.areas];
+  while (pending.length > 0) {
+    const index = pending.findIndex((area) => !area.parentAreaId || areaIdMap.has(area.parentAreaId));
+    assert(index >= 0, "The sample hierarchy could not be resolved.");
+    const [area] = pending.splice(index, 1);
+    assert(area, "The sample area is missing.");
+    const parentAreaId = area.parentAreaId ? areaIdMap.get(area.parentAreaId) : undefined;
+    let query: Record<string, unknown> = {
+      name: area.name, type: area.type, parentAreaId: parentAreaId ?? null,
     };
+    let matches = await AreaModel.find(query).limit(2).exec();
+    assert(matches.length <= 1, `More than one matching area exists: ${area.name}`);
+    // Existing seed crags such as Röthelfels and Cuvier already have region parents.
+    // Reuse a unique nearby crag while preserving that existing parent.
+    if (!parentAreaId && matches.length === 0) {
+      const candidates = await AreaModel.find({ name: area.name, type: area.type }).limit(2).exec();
+      assert(candidates.length <= 1, `Ambiguous existing area: ${area.name}. Resolve it before importing.`);
+      const candidate = candidates[0];
+      if (candidate) {
+        assert(distanceMeters(candidate.location.coordinates, area.location.coordinates) <= 2500,
+          `Existing ${area.name} is more than 2.5 km from the sample point. Review before merging.`);
+        matches = candidates;
+      }
+    }
+    if (matches[0]) query = { _id: matches[0]._id };
+    const saved = await AreaModel.findOneAndUpdate(query, {
+      $set: {
+        name: area.name,
+        type: area.type,
+        location: area.location,
+        ...(parentAreaId ? { parentAreaId } : {}),
+      },
+      $setOnInsert: { _id: new Types.ObjectId(area._id) },
+    }, { upsert: true, returnDocument: "after", runValidators: true }).exec();
+    assert(saved, `Could not save area: ${area.name}`);
+    areaIdMap.set(area._id, saved._id);
+  }
+  for (const route of data.routes) {
+    const { _id, areaId: sampleAreaId, ...fields } = route;
+    const areaId = areaIdMap.get(sampleAreaId);
+    assert(areaId, "The destination area is missing for " + route.name);
+    const { styles, ...knownFields } = fields;
+    // Reimporting an inherited point must never leave a stale route-level flag.
+    const locationPrecision = fields.locationPrecision ??
+      (areasById.get(sampleAreaId)?.type === "sector" ? "sector" : "area");
+    const saved = await RouteModel.findOneAndUpdate({ areaId, name: route.name }, {
+      $set: { ...knownFields, areaId, locationPrecision, ...(styles.length ? { styles } : {}) },
+      $setOnInsert: { _id: new Types.ObjectId(_id), ...(!styles.length ? { styles: [] } : {}) },
+    }, { upsert: true, returnDocument: "after", runValidators: true }).exec();
+    assert(saved, `Could not save route: ${route.name}`);
+    routeIdMap.set(_id, saved._id.toString());
+  }
+  return {
+    areaIds: Object.fromEntries([...areaIdMap].map(([sample, actual]) => [sample, actual.toString()])),
+    routeIds: Object.fromEntries(routeIdMap),
+  };
 };
 
 const run = async (): Promise<void> => {
@@ -208,7 +211,7 @@ const run = async (): Promise<void> => {
   };
   const path = option("--data");
   assert(path, "Use --data /absolute/path/sample-data.json. Add --apply to import.");
-  let data = JSON.parse(await readFile(resolve(path!), "utf8")) as Dataset;
+  let data = JSON.parse(await readFile(resolve(path), "utf8")) as Dataset;
   const mediaPath = option("--media");
   if (mediaPath) {
     const media = JSON.parse(await readFile(resolve(mediaPath), "utf8")) as TopoMediaManifest;
@@ -227,8 +230,8 @@ const run = async (): Promise<void> => {
   await connectToDatabase(environment.mongoDbUri);
   try {
     const [areas, routes] = await Promise.all([AreaModel.find().lean().exec(), RouteModel.find().lean().exec()]);
-    await mkdir(dirname(resolve(backupPath!)), { recursive: true });
-    await writeFile(resolve(backupPath!), JSON.stringify({ createdAt: new Date().toISOString(), areas, routes }, null, 2), { flag: "wx", mode: 0o600 });
+    await mkdir(dirname(resolve(backupPath)), { recursive: true });
+    await writeFile(resolve(backupPath), JSON.stringify({ createdAt: new Date().toISOString(), areas, routes }, null, 2), { flag: "wx", mode: 0o600 });
     const result = await importConnectedDataset(data);
     const idMapPath = option("--id-map");
     if (idMapPath) {

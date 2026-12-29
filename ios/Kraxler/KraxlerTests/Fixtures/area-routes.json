@@ -1,0 +1,46 @@
+{
+  "data": [
+    {
+      "id": "000000000000000000000001",
+      "areaId": "000000000000000000000010",
+      "name": "Granite",
+      "location": {"type": "Point", "coordinates": [11.24633, 49.74745]},
+      "locationPrecision": "route",
+      "discipline": "bouldering",
+      "grade": {"system": "vScale", "value": "V3", "rank": 7},
+      "styles": ["slab"],
+      "topos": [{"id": "topo-1", "imageUrl": "https://example.test/granite.jpg", "routeNumber": "1", "pixelWidth": 900, "pixelHeight": 600}]
+    },
+    {
+      "id": "000000000000000000000002",
+      "areaId": "000000000000000000000010",
+      "name": "Gneiss",
+      "location": {"type": "Point", "coordinates": [11.24633, 49.74745]},
+      "locationPrecision": "area",
+      "discipline": "sport",
+      "grade": {"system": "french", "value": "6a", "rank": 10},
+      "styles": ["slab"]
+    },
+    {
+      "id": "000000000000000000000003",
+      "areaId": "000000000000000000000010",
+      "name": "Slate",
+      "location": {"type": "Point", "coordinates": [11.24633, 49.74745]},
+      "locationPrecision": "area",
+      "discipline": "sport",
+      "grade": {"system": "uiaa", "value": "6+", "rank": 15},
+      "styles": ["slab"]
+    },
+    {
+      "id": "000000000000000000000004",
+      "areaId": "000000000000000000000010",
+      "name": "Quartz",
+      "location": {"type": "Point", "coordinates": [11.24633, 49.74745]},
+      "locationPrecision": "area",
+      "discipline": "bouldering",
+      "grade": {"system": "fontainebleau", "value": "6A", "rank": 22},
+      "styles": ["slab"]
+    }
+  ],
+  "meta": { "count": 4 }
+}

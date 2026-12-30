@@ -17,7 +17,7 @@ The SwiftUI app uses Mapbox for maps and SwiftData for downloaded routes. A Type
 | --- | --- |
 | [Architecture and deployment](docs/architecture.md) | Data flow, offline storage, sync, releases and monitoring |
 | [Database design and recovery](docs/database.md) | Relationships, indexes, imports and restore checks |
-| [Security and privacy](docs/security.md) | Threat model, authentication and account deletion |
+| [Security and privacy](docs/security-and-privacy.md) | Threat model, authentication and account deletion |
 | [Clean code and automated testing](docs/quality-and-testing.md) | Code structure, test coverage and GitHub Actions |
 | [Performance](docs/performance/README.md) | Map rendering, API response times and connection bursts |
 

@@ -11,6 +11,15 @@ Kraxler is an offline climbing guide for iPhone. Climbers download an area’s m
 
 The SwiftUI app uses Mapbox for maps and SwiftData for downloaded routes. A TypeScript API built with Express serves the catalogue from MongoDB Atlas.
 
+<details>
+<summary><strong>Watch the iPhone walkthrough (1:29)</strong></summary>
+
+Find a route, download the area and log a climb in Airplane Mode. See how your Library updates when you reconnect.
+
+https://github.com/user-attachments/assets/40a26306-f479-463b-b04c-14a2475c6f73
+
+</details>
+
 ## Documentation
 
 | Guide | What it covers |

@@ -118,9 +118,9 @@ export function createDeliveryRouter(auth: VerificationAuth, send: SendEmail) {
         throw new ApiError(403, "invalid_operation", "Check your account status.");
       }
       if (newEmail) {
-        const age = Math.floor(Date.now() / 1000) - claims.auth_time;
-        if (!Number.isFinite(age) || age < -60 || age > 300) {
-          throw new ApiError(403, "recent_login", "Please confirm your password.");
+        const now = Math.floor(Date.now() / 1000);
+        if (!Number.isSafeInteger(claims.auth_time) || claims.auth_time <= 0 || claims.auth_time > now + 30) {
+          throw invalidSession;
         }
         if (newEmail.toLowerCase() === user.email.toLowerCase()) {
           throw new ApiError(400, "invalid_email", "Choose another email address.");

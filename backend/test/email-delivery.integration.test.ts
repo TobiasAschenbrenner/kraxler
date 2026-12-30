@@ -147,17 +147,38 @@ describe("branded delivery", () => {
     expect(send).toHaveBeenCalledWith(current, "verifyEmail", sample());
   });
 
-  it("allows a different address only after verification and a recent sign-in", async () => {
+  it("sends a change link for an active verified session even hours after sign-in", async () => {
     const { auth, claims, send, post } = fixture(true);
+    claims.auth_time -= 3600;
     expect((await post()).status).toBe(403);
     expect((await post({ newEmail: current.toUpperCase() })).status).toBe(400);
-    claims.auth_time -= 3600;
-    const stale = await post({ newEmail: other });
-    expect(stale.body.error.code).toBe("recent_login");
-    claims.auth_time += 3600;
     expect((await post({ newEmail: other })).status).toBe(204);
-    expect(auth.generateVerifyAndChangeEmailLink).toHaveBeenCalledWith(current, other);
-    expect(send).toHaveBeenCalledWith(other, "verifyAndChangeEmail", sample("verifyAndChangeEmail"));
+    expect(auth.verifyIdToken).toHaveBeenCalledWith("fixture", true);
+    expect(auth.generateVerifyAndChangeEmailLink).toHaveBeenCalledExactlyOnceWith(current, other);
+    expect(send).toHaveBeenCalledExactlyOnceWith(other, "verifyAndChangeEmail", sample("verifyAndChangeEmail"));
+    expect((await post({ newEmail: other })).status).toBe(429);
+  });
+
+  it("rejects invalid sessions before generating an address change link", async () => {
+    const { auth, claims, account, send, post } = fixture(true);
+    const change = () => post({ newEmail: other });
+    for (const code of ["auth/id-token-revoked", "auth/id-token-expired"]) {
+      auth.verifyIdToken.mockRejectedValueOnce({ code });
+      expect((await change()).status).toBe(401);
+    }
+    const now = claims.auth_time;
+    for (const time of [0, NaN, now + 300]) {
+      claims.auth_time = time;
+      expect((await change()).status).toBe(401);
+    }
+    claims.auth_time = now;
+    account.disabled = true;
+    expect((await change()).status).toBe(401);
+    account.disabled = false;
+    claims.firebase.sign_in_provider = "google.com";
+    expect((await change()).status).toBe(401);
+    expect(auth.generateVerifyAndChangeEmailLink).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("keeps the send budget below free limits and restores it on the next UTC day", async () => {

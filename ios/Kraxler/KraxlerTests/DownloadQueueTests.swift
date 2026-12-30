@@ -276,17 +276,28 @@ extension KraxlerTests {
     @Test
     func stalledAndFullStorageFailuresHaveDistinctRetryableStates() async throws {
         let area = Self.offlineArea
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let repository = ClimbingRepository(apiClient: localDownloadClient(), offlineStore: try makeOfflineStore())
         let maps = OfflineMapStoreSpy()
         maps.downloadError = URLError(.networkConnectionLost)
-        let downloads = OfflineDownloadsStore(
-            climbingRepository: ClimbingRepository(apiClient: localDownloadClient(), offlineStore: try makeOfflineStore()),
-            offlineMapStore: maps, stallLimit: .milliseconds(60)
+        let stalled = OfflineDownloadsStore(
+            climbingRepository: repository, offlineMapStore: maps, defaults: defaults, stallLimit: .milliseconds(60)
         )
-        await downloads.download(area)
-        #expect(downloads.notice?.issue == .failed)
+        await stalled.download(area)
+        #expect(stalled.notice?.issue == .failed)
+        #expect(stalled.operation(for: area.id) == .failed("Download failed"))
+        #expect(stalled.downloadedAreas == [area])
+        #expect(!stalled.isAvailableOffline(areaID: area.id))
+
+        // Only the simulated connection loss should use the accelerated watchdog.
+        let downloads = OfflineDownloadsStore(
+            climbingRepository: repository, offlineMapStore: maps, defaults: defaults
+        )
+        await downloads.load()
         #expect(downloads.operation(for: area.id) == .failed("Download failed"))
-        #expect(downloads.downloadedAreas == [area])
-        #expect(!downloads.isAvailableOffline(areaID: area.id))
+        #expect(downloads.queue[area.id]?.stagingID == stalled.queue[area.id]?.stagingID)
         maps.downloadError = TileRegionError.diskFull("Disk full")
         await downloads.download(area)
         #expect(downloads.notice?.issue == .storage)

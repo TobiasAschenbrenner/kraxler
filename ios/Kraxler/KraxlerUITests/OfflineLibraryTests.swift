@@ -10,9 +10,14 @@ final class OfflineLibraryTests: XCTestCase {
         let offline = app.descendants(matching: .any)["map-offline-indicator"].firstMatch
         XCTAssertTrue(offline.waitForExistence(timeout: 12))
         app.buttons["map-library-button"].tap()
-        app.buttons["library-grabber"].tap()
+        let grabber = app.buttons["library-grabber"]
+        waitForStablePosition(of: grabber)
+        grabber.tap()
+        waitForStablePosition(of: grabber)
+        XCTAssertEqual(grabber.value as? String, "Expanded")
         let row = app.buttons["library-route-fight-gravity"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))
         XCTAssertTrue(row.label.contains("Sport climbing · 24 m · Not downloaded"))
         XCTAssertFalse(app.buttons["library-retry-sync"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["library-pending"].exists)

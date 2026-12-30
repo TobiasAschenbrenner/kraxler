@@ -33,11 +33,7 @@ final class OfflineIndicatorTests: XCTestCase {
             screenshot.lifetime = .keepAlways
             add(screenshot)
 
-            app.buttons["map-search-button"].tap()
-            let search = app.textFields["map-search-field"]
-            XCTAssertTrue(search.waitForExistence(timeout: 5))
-            search.tap()
-            search.typeText("cuvier\n")
+            searchForCuvier(in: app)
             let area = app.buttons["search-area-cuvier"]
             XCTAssertTrue(area.waitForExistence(timeout: 5))
             app.buttons["map-search-grabber"].tap()

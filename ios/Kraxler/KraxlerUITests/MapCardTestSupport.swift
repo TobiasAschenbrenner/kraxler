@@ -82,14 +82,28 @@ extension XCTestCase {
     }
 
     @MainActor
-    func openCuvierFromSearch(in app: XCUIApplication) -> CGFloat {
+    @discardableResult
+    func searchForCuvier(in app: XCUIApplication) -> CGFloat {
         app.buttons["map-search-button"].tap()
         let search = app.textFields["map-search-field"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
-        let searchTop = app.buttons["Sheet Grabber"].firstMatch.frame.minY
+        let handle = app.buttons["map-search-grabber"]
+        waitForStablePosition(of: handle)
+        let searchTop = handle.frame.minY
+        XCTAssertTrue(search.wait(for: \.isHittable, toEqual: true, timeout: 5))
         search.tap()
-        if app.buttons["map-search-clear"].exists { app.buttons["map-search-clear"].tap() }
+        let clear = app.buttons["map-search-clear"]
+        if clear.exists { clear.tap() }
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Expanded")
         search.typeText("cuvier\n")
+        return searchTop
+    }
+
+    @MainActor
+    func openCuvierFromSearch(in app: XCUIApplication) -> CGFloat {
+        let searchTop = searchForCuvier(in: app)
         XCTAssertTrue(app.buttons["search-area-cuvier"].waitForExistence(timeout: 8))
         // These panel tests start at half height. Focusing Search expands it.
         let handle = app.buttons["map-search-grabber"]

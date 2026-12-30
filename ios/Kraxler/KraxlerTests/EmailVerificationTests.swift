@@ -11,9 +11,9 @@ extension KraxlerTests {
         var clock = Date()
         let auth = AuthenticationClientSpy(account: nil)
         var sends = 0
-        auth.onSend = { id, address, password in
+        auth.onSend = { id, address in
             #expect(id == "created-account")
-            #expect(address == nil && password == nil)
+            #expect(address == nil)
             sends += 1
         }
         let session = AuthSession(client: auth.client, defaults: defaults, now: { clock })
@@ -61,7 +61,7 @@ extension KraxlerTests {
         try session.signOut()
 
         let returning = AuthenticationClientSpy(account: user)
-        returning.onSend = { _, _, _ in Issue.record("Resent during cooldown") }
+        returning.onSend = { _, _ in Issue.record("Resent during cooldown") }
         let reopened = AuthSession(client: returning.client, defaults: defaults, now: { clock })
         reopened.start()
         await reopened.sendVerification()
@@ -81,9 +81,8 @@ extension KraxlerTests {
         let user = AuthenticatedAccount(id: "first", email: "original@example.com")
         let other = AuthenticatedAccount(id: "second", email: "other@example.com")
         let client = AuthenticationClientSpy(account: user)
-        client.onSend = { id, address, password in
+        client.onSend = { id, address in
             #expect(id == user.id && address == "updated@example.com")
-            #expect(password == nil)
         }
         let session = AuthSession(client: client.client, defaults: defaults)
         session.start()
@@ -99,14 +98,14 @@ extension KraxlerTests {
     @Test
     func failedSendCanRetryAndPendingAccountCanSignOut() async throws {
         let auth = AuthenticationClientSpy(account: nil)
-        auth.onSend = { _, _, _ in throw VerificationFailure.offline }
+        auth.onSend = { _, _ in throw VerificationFailure.offline }
         let session = AuthSession(client: auth.client)
         session.start()
         try await session.createAccount(email: "new@example.com", password: "example passphrase")
         #expect(session.verificationError == .offline)
         #expect(session.verification.sentAt == nil)
         #expect(!session.isAuthenticated)
-        auth.onSend = { _, _, _ in }
+        auth.onSend = { _, _ in }
         await session.sendVerification()
         #expect(session.verificationError == nil && session.verification.sentAt != nil)
         try session.signOut()
@@ -120,7 +119,7 @@ extension KraxlerTests {
             let user = AuthenticatedAccount(id: "social", email: "social@example.com",
                                             provider: provider, emailVerified: false)
             let auth = AuthenticationClientSpy(account: user)
-            auth.onSend = { _, _, _ in Issue.record("Unexpected verification") }
+            auth.onSend = { _, _ in Issue.record("Unexpected verification") }
             let session = AuthSession(client: auth.client)
             session.start()
             #expect(session.isAuthenticated && session.registration == nil)
@@ -130,13 +129,11 @@ extension KraxlerTests {
     }
 
     @Test
-    func changeKeepsCurrentEmailAndSupportsRecentLogin() async {
+    func changeUsesCurrentSessionAndKeepsOriginalEmailUntilConfirmed() async {
         let original = AuthenticatedAccount(id: "one", email: "original@example.com")
         let auth = AuthenticationClientSpy(account: original)
-        auth.onSend = { id, replacement, password in
+        auth.onSend = { id, replacement in
             #expect(id == "one" && replacement == "new@example.com")
-            guard let password else { throw VerificationFailure.recentLogin }
-            if password != "fixture" { throw VerificationFailure.wrongPassword }
         }
         let session = AuthSession(client: auth.client)
         session.start()
@@ -144,11 +141,7 @@ extension KraxlerTests {
             await session.sendVerification(to: bad)
             #expect(session.verificationError == .invalidEmail)
         }
-        await session.sendVerification(to: "new@example.com")
-        #expect(session.verificationError == .recentLogin)
-        await session.sendVerification(to: "new@example.com", password: "wrong")
-        #expect(session.verificationError == .wrongPassword)
-        await session.sendVerification(to: " new@example.com ", password: "fixture")
+        await session.sendVerification(to: " new@example.com ")
         #expect(session.verificationError == nil)
         #expect(session.verification.replacement == "new@example.com")
         await session.refreshIdentity()
@@ -179,11 +172,11 @@ extension KraxlerTests {
         let auth = AuthenticationClientSpy(account: AuthenticatedAccount(id: "one", email: "a@example.com"))
         let session = AuthSession(client: auth.client)
         session.start()
-        auth.onSend = { _, _, _ in
+        auth.onSend = { _, _ in
             try session.signOut()
             try await session.signIn(email: "second@example.com", password: "fixture")
         }
-        await session.sendVerification(to: "updated@example.com", password: "fixture")
+        await session.sendVerification(to: "updated@example.com")
         #expect(session.account?.email == "second@example.com")
         #expect(session.verification.replacement == nil && !session.sendingLink)
         auth.onRefresh = { _ in

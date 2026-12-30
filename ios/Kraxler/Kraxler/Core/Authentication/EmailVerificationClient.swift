@@ -27,12 +27,11 @@ extension AuthenticatedAccount {
 }
 
 enum VerificationFailure: LocalizedError, Equatable {
-    case recentLogin, wrongPassword, unavailable, invalidEmail, duplicateEmail, throttled, offline, expiredSession
+    case recentLogin, unavailable, invalidEmail, duplicateEmail, throttled, offline, expiredSession
 
     var errorDescription: String? {
         switch self {
-        case .recentLogin: "Confirm your password to change your email."
-        case .wrongPassword: "Incorrect password."
+        case .recentLogin: "Sign in again to continue."
         case .invalidEmail: "Enter a valid email address."
         case .duplicateEmail: "That email can’t be used. Try a different address."
         case .throttled: "Too many attempts. Try again later."
@@ -47,7 +46,6 @@ enum VerificationFailure: LocalizedError, Equatable {
         guard underlying.domain == AuthErrors.domain else { self = .unavailable; return }
         switch AuthErrorCode(rawValue: underlying.code) {
         case .requiresRecentLogin: self = .recentLogin
-        case .wrongPassword, .invalidCredential: self = .wrongPassword
         case .invalidEmail: self = .invalidEmail
         case .emailAlreadyInUse: self = .duplicateEmail
         case .tooManyRequests: self = .throttled
@@ -60,7 +58,7 @@ enum VerificationFailure: LocalizedError, Equatable {
 
 @MainActor
 struct EmailVerificationClient {
-    let send: (_ id: String, _ replacement: String?, _ password: String?) async throws -> Void
+    let send: (_ id: String, _ replacement: String?) async throws -> Void
     let requestReset: (_ email: String) async throws -> Void
     let refresh: (_ previous: AuthenticatedAccount) async throws -> AuthenticatedAccount
 
@@ -78,20 +76,11 @@ struct EmailVerificationClient {
         }
 
         return EmailVerificationClient(
-            send: { id, replacement, password in
+            send: { id, replacement in
                 let user = try currentUser(id)
                 do {
-                    // Send with the existing session first. Only a recent-login
-                    // challenge from the server or Firebase needs a credential.
-                    if replacement != nil, let password {
-                        guard !password.isEmpty, let email = user.email else {
-                            throw VerificationFailure.recentLogin
-                        }
-                        let credential = EmailAuthProvider.credential(withEmail: email, password: password)
-                        _ = try await user.reauthenticate(with: credential)
-                    }
                     if let branded {
-                        let token = try await currentUser(id).getIDToken(forcingRefresh: true)
+                        let token = try await user.getIDToken(forcingRefresh: true)
                         _ = try currentUser(id)
                         if try await branded.send(token: token, replacement: replacement) == .sent { return }
                     }

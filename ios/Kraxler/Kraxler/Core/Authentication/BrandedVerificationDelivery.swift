@@ -51,9 +51,6 @@ struct BrandedVerificationDelivery {
                 return .useFirebase
             case 400: throw VerificationFailure.invalidEmail
             case 401: throw VerificationFailure.expiredSession
-            case 403:
-                let detail = try? JSONDecoder().decode(Failure.self, from: data)
-                throw detail?.error.code == "recent_login" ? VerificationFailure.recentLogin : .unavailable
             case 409: throw VerificationFailure.duplicateEmail
             case 429: throw VerificationFailure.throttled
             default: throw VerificationFailure.unavailable

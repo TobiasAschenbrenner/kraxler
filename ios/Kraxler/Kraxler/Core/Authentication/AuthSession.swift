@@ -384,7 +384,7 @@ final class AuthSession {
         emailUpdated = false
     }
 
-    func sendVerification(to newAddress: String? = nil, password: String? = nil) async {
+    func sendVerification(to newAddress: String? = nil) async {
         guard let user = identity, user.provider == .password, !sendingLink,
               verification.remaining(at: now()) == 0 else { return }
         let replacement = newAddress?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -395,18 +395,13 @@ final class AuthSession {
                 verificationError = .invalidEmail
                 return
             }
-            // nil uses the current session. An explicit challenge needs an answer.
-            if password?.isEmpty == true {
-                verificationError = .recentLogin
-                return
-            }
         }
         let request = generation
         sendingLink = true
         clearEmailFeedback()
         defer { if generation == request { sendingLink = false } }
         do {
-            try await client.verification.send(user.id, replacement, password)
+            try await client.verification.send(user.id, replacement)
             guard request == generation else { return }
             verification = EmailVerificationState(replacement: replacement, sentAt: now())
             verification.save(for: user.id, defaults: defaults)

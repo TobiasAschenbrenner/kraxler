@@ -67,10 +67,7 @@ private final class UITestAuthenticationState {
                 return created
             },
             verification: EmailVerificationClient(
-                send: { [self] _, address, password in
-                    if ProcessInfo.processInfo.arguments.contains("-ui-test-reauth"), password == nil {
-                        throw VerificationFailure.recentLogin
-                    }
+                send: { [self] _, address in
                     replacement = address
                     checks = 0
                 },

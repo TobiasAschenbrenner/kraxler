@@ -197,7 +197,7 @@ final class EmailVerificationUITests: XCTestCase {
 
     func testChangeEmailWithConfirmationReturnsToAccount() {
         continueAfterFailure = false
-        let app = launchApp(appearance: "light", extra: ["-ui-test-confirm-email", "-ui-test-reauth"])
+        let app = launchApp(appearance: "light", extra: ["-ui-test-confirm-email"])
         openExpandedProfile(in: app)
         app.buttons["profile-account"].tap()
         let row = app.buttons["profile-change-email"]
@@ -224,13 +224,8 @@ final class EmailVerificationUITests: XCTestCase {
         XCTAssertTrue(send.isEnabled)
         XCTAssertEqual(send.frame.height, targetHeight, accuracy: 1)
         send.tap()
-        XCTAssertTrue(password.waitForExistence(timeout: 5))
-        XCTAssertFalse(send.isEnabled)
-        XCTAssertEqual(field.value as? String, "new@example.com")
-        password.tap()
-        password.typeText("example passphrase")
-        send.tap()
         XCTAssertTrue(app.staticTexts["verification-title"].waitForExistence(timeout: 5))
+        XCTAssertFalse(password.exists)
         XCTAssertTrue(app.descendants(matching: .any)["profile-email-updated"].waitForExistence(timeout: 14))
         XCTAssertTrue(row.exists)
         XCTAssertEqual(app.staticTexts["profile-email"].label, "new@example.com")

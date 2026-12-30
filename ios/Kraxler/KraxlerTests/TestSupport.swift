@@ -133,7 +133,7 @@ final class AuthenticationClientSpy {
     var onPrepareDeletion: (AuthenticatedAccount) async throws -> Void = { _ in }
     var onDelete: () async throws -> Void = {}
     var deletionResult: AuthenticationClient.DeletionResult = .deleted
-    var onSend: (String, String?, String?) async throws -> Void = { _, _, _ in }
+    var onSend: (String, String?) async throws -> Void = { _, _ in }
     var onReset: (String) async throws -> Void = { _ in }
     var onRefresh: (AuthenticatedAccount) async throws -> AuthenticatedAccount = { $0 }
     private(set) var signOutCallCount = 0
@@ -187,7 +187,7 @@ final class AuthenticationClientSpy {
                 return user
             },
             verification: EmailVerificationClient(
-                send: { [self] in try await onSend($0, $1, $2) },
+                send: { [self] in try await onSend($0, $1) },
                 requestReset: { [self] in try await onReset($0) },
                 refresh: { [self] in try await onRefresh($0) }
             ),

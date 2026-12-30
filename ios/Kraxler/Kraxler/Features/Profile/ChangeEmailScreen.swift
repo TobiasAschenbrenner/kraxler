@@ -8,12 +8,8 @@ struct ChangeEmailScreen: View {
     @Environment(\.cardSections) private var sections
     @Environment(\.dismiss) private var dismiss
     @State private var address = ""
-    @State private var needsPassword = false
-    @State private var password = ""
     @State private var editing = false
-    @FocusState private var focused: Field?
-
-    private enum Field { case address, password }
+    @FocusState private var focused: Bool
 
     private var pending: String? {
         editing ? nil : session.verification.replacement
@@ -42,13 +38,11 @@ struct ChangeEmailScreen: View {
         .cardBackNavigation(local: pending != nil, action: goBack)
         .cardPageBackground()
         .toolbar(.hidden, for: .navigationBar)
-        .cardInputFocus($focused, inactive: nil)
+        .cardInputFocus($focused, inactive: false)
         .onChange(of: session.emailUpdated) { _, updated in if updated { dismiss() } }
         .onAppear { session.showChangeScreen(true) }
         .onChange(of: address) { if !session.sendingLink { session.clearEmailFeedback() } }
-        .onChange(of: password) { if !password.isEmpty { session.clearEmailFeedback() } }
         .onDisappear {
-            password = ""
             session.showChangeScreen(false)
             if !session.emailUpdated { session.clearEmailFeedback() }
         }
@@ -66,24 +60,13 @@ struct ChangeEmailScreen: View {
                 .keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .focused($focused, equals: .address)
-                .dismissKeyboardOnOutsideTap(when: focused == .address)
-                .onSubmit { focused = needsPassword ? .password : nil }
+                .focused($focused)
+                .dismissKeyboardOnOutsideTap(when: focused)
+                .onSubmit { focused = false }
                 .disabled(session.sendingLink)
                 .accessibilityIdentifier("change-email-address")
         }
         .listRowBackground(sections.group)
-        if needsPassword {
-            Section("Current Password") {
-                SecureField("Password", text: $password)
-                    .textContentType(.password)
-                    .focused($focused, equals: .password)
-                    .dismissKeyboardOnOutsideTap(when: focused == .password)
-                    .disabled(session.sendingLink)
-                    .accessibilityIdentifier("change-email-password")
-            }
-            .listRowBackground(sections.group)
-        }
         Section {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let seconds = session.verification.remaining(at: context.date)
@@ -100,14 +83,14 @@ struct ChangeEmailScreen: View {
                 }
                 .buttonStyle(CardPrimaryActionStyle())
                 .disabled(!EmailVerificationState.isNewAddress(address, current: current)
-                          || session.sendingLink || seconds > 0 || (needsPassword && password.isEmpty))
+                          || session.sendingLink || seconds > 0)
                 .accessibilityIdentifier("change-email-send")
             }
             .listRowInsets(EdgeInsets())
         } header: {
             if let failure = session.verificationError {
                 Text(failure.localizedDescription)
-                    .foregroundStyle(failure == .recentLogin ? Color.secondary : KraxlerDesign.warning)
+                    .foregroundStyle(KraxlerDesign.warning)
                     .font(.subheadline)
                     .textCase(nil)
             }
@@ -117,19 +100,9 @@ struct ChangeEmailScreen: View {
     }
 
     private func send(to destination: String) async {
-        let credential = needsPassword ? password : nil
-        password = ""
-        focused = nil
-        await session.sendVerification(to: destination, password: credential)
-        if session.verificationError == .recentLogin || session.verificationError == .wrongPassword {
-            address = destination
-            editing = true
-            needsPassword = true
-            focused = .password
-        } else if session.verificationError == nil {
-            needsPassword = false
-            editing = false
-        }
+        focused = false
+        await session.sendVerification(to: destination)
+        if session.verificationError == nil { editing = false }
     }
 
     private func goBack() {

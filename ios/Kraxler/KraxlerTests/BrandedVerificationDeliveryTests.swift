@@ -33,14 +33,14 @@ extension KraxlerTests {
     }
 
     @Test
-    func brandedDeliveryMapsReauthenticationAndFreePlanLimits() async {
+    func brandedDeliveryRejectsInvalidSessionsAndHonoursFreePlanLimits() async {
         let cases: [(Int, VerificationFailure)] = [
-            (401, .expiredSession), (403, .recentLogin), (409, .duplicateEmail),
+            (401, .expiredSession), (403, .unavailable), (409, .duplicateEmail),
             (429, .throttled), (503, .unavailable), (302, .unavailable), (200, .unavailable), (404, .unavailable)
         ]
         for (status, expected) in cases {
             let client = BrandedVerificationDelivery { request in
-                let body = Data(#"{"error":{"code":"recent_login"}}"#.utf8)
+                let body = Data(#"{"error":{"code":"invalid_operation"}}"#.utf8)
                 return (body, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
             }
             do {

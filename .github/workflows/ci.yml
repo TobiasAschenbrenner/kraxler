@@ -57,12 +57,16 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Boot the iPhone simulator and wait for startup
+        run: |
+          device=$(xcrun simctl create "Kraxler CI" com.apple.CoreSimulator.SimDeviceType.iPhone-17)
+          xcrun simctl bootstatus "$device" -b
+          echo "KRAXLER_SIMULATOR_ID=$device" >> "$GITHUB_ENV"
       - name: Run Swift tests and offline UI smoke tests
         working-directory: ios/Kraxler
         run: |
-          device=$(xcrun simctl create "Kraxler CI" com.apple.CoreSimulator.SimDeviceType.iPhone-17)
           xcodebuild test -project Kraxler.xcodeproj -scheme Kraxler \
-            -destination "platform=iOS Simulator,id=$device" \
+            -destination "platform=iOS Simulator,id=$KRAXLER_SIMULATOR_ID" \
             -onlyUsePackageVersionsFromResolvedFile -parallel-testing-enabled NO \
             -only-testing:KraxlerTests \
             -only-testing:KraxlerUITests/OfflineLibraryTests \

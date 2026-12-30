@@ -35,11 +35,14 @@ struct KraxlerCard<Content: View>: View {
         let progress = min(1, max(0, (travel - half) / max(1, height - half)))
         let margin = KraxlerDesign.halfCardInset * (1 - progress)
         let panelHeight = min(height, max(half, travel)) - margin
+        let minContentHeight = max(0, half - max(KraxlerDesign.halfCardInset, bottomInset))
+        let maxContentHeight = max(minContentHeight, height - bottomInset)
 
         return content
             // Let scrolling content run to the physical card edge. Reserve the
             // home indicator and keyboard inside the scrollable safe area.
             .safeAreaPadding(.bottom, max(0, bottomInset - margin))
+            .environment(\.mapCardContentHeights, minContentHeight...maxContentHeight)
             .environment(\.isMapCardExpanded, isExpanded)
             .environment(\.mapCardBottomInset, bottomInset)
             .environment(\.cardPageOutline, CardPageOutline(height: panelHeight, floating: margin > 0))
@@ -239,6 +242,7 @@ struct MapCardActions {
 extension EnvironmentValues {
     // Stable across a drag, including the floating card's side margins.
     @Entry var mapCardWidth: CGFloat?
+    @Entry var mapCardContentHeights: ClosedRange<CGFloat>?
     @Entry var cardPageOutline: CardPageOutline?
     @Entry var mapCardBottomInset: CGFloat = 0
     @Entry var isMapCardExpanded = true

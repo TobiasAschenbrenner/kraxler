@@ -120,11 +120,41 @@ final class AreaFilterPanelTests: XCTestCase {
         XCTAssertEqual(apply.label, "Done")
         XCTAssertTrue(apply.isEnabled)
         app.buttons["Back"].tap()
-        let clear = app.buttons["Clear Filters"]
-        XCTAssertTrue(clear.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["route-link-marie-rose"].exists)
-        clear.tap()
-        XCTAssertTrue(app.buttons["route-link-marie-rose"].waitForExistence(timeout: 5))
+
+        let message = app.staticTexts["No Matching Routes"]
+        let route = app.buttons["route-link-marie-rose"]
+        XCTAssertTrue(message.waitForExistence(timeout: 5))
+        XCTAssertEqual(message.frame.midX, app.frame.midX, accuracy: 2)
+        XCTAssertFalse(app.buttons["Clear Filters"].exists)
+        XCTAssertFalse(route.exists)
+        captureCard("Area with no matching routes")
+
+        let fullCenter = message.frame.midY
+        let fullTop = handle.frame.minY
+        handle.swipeDown()
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Collapsed")
+        XCTAssertEqual(message.frame.midX, app.frame.midX, accuracy: 2)
+        XCTAssertEqual(message.frame.midY, fullCenter + (handle.frame.minY - fullTop) / 2, accuracy: 2)
+        captureCard("Collapsed area with no matching routes")
+        handle.swipeUp()
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Expanded")
+        XCTAssertEqual(message.frame.midY, fullCenter, accuracy: 2)
+
+        app.buttons["Remove Roof filter"].tap()
+        XCTAssertTrue(route.waitForExistence(timeout: 5))
+        XCTAssertFalse(message.exists)
+
+        app.buttons["route-filter-button"].tap()
+        app.buttons["style-roof"].tap()
+        apply.tap()
+        XCTAssertTrue(message.waitForExistence(timeout: 5))
+        app.buttons["route-filter-button"].tap()
+        app.buttons["filters-clear"].tap()
+        app.buttons["Back"].tap()
+        XCTAssertTrue(route.waitForExistence(timeout: 5))
+        XCTAssertFalse(message.exists)
     }
 
     @MainActor

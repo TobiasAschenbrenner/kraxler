@@ -1,7 +1,14 @@
-# Try the catalogue API
+[← Kraxler](../README.md)
 
-1. Import [Kraxler API](Kraxler%20API.postman_collection.json) into Postman. Set the collection’s `baseUrl` to the [running server](../backend/README.md#local-development).
-2. Run **Health**, then use **Areas** with `bbox` in west, south, east, north order. Copy a returned climbing area ID into `areaId`.
-3. Use **Routes** to list its climbs. Copy one ID into `routeId` for the detail request. Try **Search** with `searchQuery`.
+# Try the catalogue in Postman
 
-Use IDs and coordinates from the same catalogue. Keep credentials and local environment files out of the repository.
+Start the [local API](../README.md#run-locally) with the development seed. Import `postman/Kraxler API.postman_collection.json`. Set `baseUrl` to `http://localhost:3000`.
+
+## Follow one route
+
+1. **Health.** Run **Liveness** and **Readiness**. Both should return `200`.
+2. **Areas.** Run **List areas in map bounds** with `bbox` set to `2,48,12,50`. Copy the ID of **Cuvier** into `areaId`.
+3. **Routes.** Run **List routes for area** with the default filters. Expect three boulders. Copy the ID of **La Marie Rose** into `routeId` and run **Get route details**.
+4. **Search.** Run **Search areas and routes** with `searchQuery` set to `Cuvier`. Expect the climbing area **Cuvier** and its sector **Bas Cuvier**.
+
+If a request returns an empty list or `404`, refresh both IDs from the current database. Different seed installations generate different IDs.

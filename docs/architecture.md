@@ -1,38 +1,39 @@
-[Kraxler](../README.md) / Architecture and deployment
+[← Kraxler](../README.md)
 
-# From a map pin to an offline guide
+# Architecture and deployment
 
-A climber can lose reception between choosing a crag and reaching the wall. Kraxler downloads a guide for that crag while online and records library changes locally until the phone can reach the API again.
+The iPhone requests catalogue data from Express and fetches tiles and photos directly from Mapbox and Cloudinary. This keeps large media transfers off the API server.
 
-![The iPhone, Express API, MongoDB Atlas, Firebase, Mapbox and Cloudinary](images/architecture.svg)
+![The iPhone connects to Mapbox, Cloudinary, Firebase Auth and the Express API. Only the API accesses MongoDB Atlas.](images/architecture.svg)
 
-## Data sources
+## Where the app reads data
 
-| Question | Component | Behavior |
-|---|---|---|
-| Which routes belong to the visible crags? | [Express map query](../backend/src/modules/routes/map-routes.ts) | The server resolves sectors and coordinates in one response. |
-| Which pins and dots should be visible? | [Map marker store](../ios/Kraxler/Kraxler/Features/Map/MapMarkerStore.swift) | The phone can update the view as the camera moves within an already loaded window. |
-| Where does a screen read a route? | [Climbing repository](../ios/Kraxler/Kraxler/Core/Networking/ClimbingRepository.swift) | The same detail screen can display a server response or a saved route with local images. |
-| Who owns a save or tick? | [Authentication middleware](../backend/src/middleware/require-authentication.ts) | The API takes the user ID from a verified Firebase token. Shared route data stays separate. |
+`ClimbingRepository` selects the catalogue source so SwiftUI screens can use the same route model online and offline.
 
-The API returns image references with the records. The phone downloads the bytes from Cloudinary. Topos belong to the shared guide. A [profile thumbnail](security.md#what-happens-to-a-profile-photo) belongs to one account.
+| Data | Online | Offline |
+| --- | --- | --- |
+| Areas and routes | Express queries MongoDB Atlas | SwiftData snapshots of downloaded areas |
+| Topo photos | Cloudinary URLs from route records | Local files referenced by the snapshot |
+| Base map | Mapbox styles and tiles | Mapbox tile store |
+| Saves and ticks | The signed-in user’s library | Per-account cache and pending edits |
 
-## What survives a loss of reception?
+## Download, climb and reconnect
 
-![Online download, offline tick and replay after reconnection](images/offline-guide.svg)
+![A download stores tiles, route records and photos separately. Offline ticks enter a local queue and sync after reconnection.](images/offline-guide.svg)
 
-The [queue](../ios/Kraxler/Kraxler/Features/Offline/OfflineDownloadsStore.swift) runs one transfer at a time. [Mapbox](../ios/Kraxler/Kraxler/Features/Offline/MapboxOfflineMapStore.swift) handles a 5 km radius around the area. A map download alone cannot make a guide complete. The app also checks the SwiftData snapshot and referenced [topo files](../ios/Kraxler/Kraxler/Core/Persistence/OfflineTopoStore.swift). Staging replacement images before saving the new snapshot keeps the previous guide usable if a refresh fails.
+1. **Download.** Mapbox saves a 5 km radius at zoom levels 9–14. Kraxler stages photos before replacing the snapshot so a failed refresh can preserve the previous guide.
+2. **Offline.** Search and the map use complete downloads. Accounts on the same phone share guides and keep separate libraries.
+3. **Reconnect.** The app sends the latest edit per route. Ticking and undoing a climb offline sends one final state. Temporary failures stay queued.
 
-A downloaded area is shared on the device. Saved routes, ticks and pending changes belong to one account. The [sync queue](../ios/Kraxler/Kraxler/Features/Library/LibrarySyncQueue.swift) keeps the latest intended state for each route. If a climber changes their mind while offline, reconnecting sends the final choice. A temporary failure leaves the change pending.
+## Deployment
 
-## Deployment and service checks
+- **API.** Hostinger deploys the Node.js service from `main` independently of GitHub Actions. Check the running service after deployment.
+- **iPhone.** Xcode archives signed builds for TestFlight. The HTTPS API must stay compatible with previously installed versions.
 
-Hostinger deploys the Node.js API from GitHub’s `main` branch. The [server](../backend/src/server.ts) connects to MongoDB Atlas. [GitHub Actions](../.github/workflows/ci.yml) runs checks independently of deployment. Keeping database and media credentials on the server lets the app use a single API for catalogue and account operations. The signed iPhone app uses HTTPS and ships separately through TestFlight. This lets a backend fix reach installed builds while the API contract stays compatible.
+| Request | What HTTP 200 confirms |
+| --- | --- |
+| `GET /health` | Express can answer requests. |
+| `GET /ready` | Mongoose has an active MongoDB connection. |
+| `GET /ready/account-deletion` | The database is connected and the Firebase permission check passed. The result is cached for up to one minute. |
 
-| Read-only check | What a successful response establishes |
-|---|---|
-| `GET /health` | Express can answer a request. |
-| `GET /ready` | Mongoose reports an active MongoDB connection. The optional `Kraxler-Profile-Photos: protected` header reports local image processing and configuration. |
-| `GET /ready/account-deletion` | HTTP 200 and `Kraxler-Account-Deletion: identity-first` confirm a database connection and a successful permission check, cached for up to one minute. |
-
-For a failed request, compare these checks with the HTTP status and duration in the server logs. The [operations guide](../backend/README.md) covers credentials, provider configuration and recovery of pending deletions. The [device walkthrough](quality-and-testing.md#physical-iphone-check) covers the complete user journey.
+On `/ready`, the header `Kraxler-Profile-Photos: protected` confirms local JPEG processing and Cloudinary configuration. The check runs without contacting Cloudinary.

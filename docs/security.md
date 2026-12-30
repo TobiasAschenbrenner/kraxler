@@ -1,43 +1,60 @@
-[Kraxler](../README.md) / Security
+[← Kraxler](../README.md)
 
 # Security and privacy
 
-**The climbing catalogue is shared. Each climber owns their profile, preferences, saved routes and ticks.** The API authenticates private requests even when the iPhone already has a signed-in session.
+The climbing catalogue is public. Profiles, preferences, saved routes and ticks belong to one Firebase account.
 
 ## Threat model
 
-![Trust boundaries between the device, Express and managed services](images/threat-model.svg)
+**The highest risks are account takeover and permanent data loss.** Threats come from anonymous callers, other users and people with access to a shared phone or a forwarded link.
 
-The API treats client input as untrusted. Private routes take the account ID from a verified Firebase token. Shared catalogue reads accept anonymous requests. The table groups threats by STRIDE category.
+![Trust boundaries between the iPhone, the API and Firebase, Atlas and Cloudinary. The API checks identity and input before accessing private data.](images/threat-model.svg)
 
-| Threat | Control | Evidence |
-|---|---|---|
-| Spoofing · forged session or unverified address | [Authentication](../backend/src/middleware/require-authentication.ts) verifies bearer tokens. Password sign-ins need a verified email. Address changes require a recent sign-in and confirmation at the new address. | [Verification](../backend/test/verification.integration.test.ts) · [Email actions](../backend/test/email-actions.integration.test.ts) |
-| Elevation of privilege · access to another library | Private reads and writes use the verified UID. Responses carry `private, no-store`. | [Account isolation](../backend/test/personal-routes.integration.test.ts) |
-| Tampering · malformed coordinates or catalogue records | [Map queries](../backend/src/modules/areas/area.query.ts) validate bounds. Imports check area ancestry, grades and media references. | [Bounds](../backend/test/areas.integration.test.ts) · [Imports](../backend/test/climbing-import.integration.test.ts) |
-| Information disclosure · credentials, searches or locations in logs | The [request logger](../backend/src/middleware/request-logger.ts) records the request ID, method, route template, status and duration. [Account actions](../backend/src/app.ts) run before it. | [Success, error and unknown paths](../backend/test/request-logger.integration.test.ts) |
-| Information disclosure · second user on a shared phone | The library cache separates accounts. Sign-out clears the protected profile file. | [Account switching](../ios/Kraxler/KraxlerTests/LibraryStateSafetyTests.swift) · [Profile cache](../ios/Kraxler/KraxlerTests/ProfileTests.swift) |
-| Denial of service · excessive image processing | Body, pixel and per-account upload limits bound the work of [image processing](../backend/src/modules/profile/avatar-image.ts). | [Upload limits](../backend/test/profile.integration.test.ts) |
-| Tampering · a late write during deletion | [Account activity](../backend/src/modules/deletion/account-deletion.ts) coordinates writes and waits for confirmed identity removal before cleanup. | [Concurrent writes](../backend/test/personal-routes.integration.test.ts) · [Recovery](../backend/test/account-deletion.integration.test.ts) |
+Firebase Admin verifies private requests. Password accounts also require a verified email address. For branded emails, Resend delivers a single-use link that the recipient opens in a browser.
 
-**Operational limits.** Upload limits apply per server process. The application log policy covers Express. Hosting and proxy logs have their own settings. Treat signed photo links and single-use email links as credentials when sharing diagnostics.
+| STRIDE | What could go wrong | Safeguard |
+| --- | --- | --- |
+| Spoofing | Someone tries to change an email address with a revoked session. | The API checks for revocation. The user must confirm the new address. |
+| Tampering | A modified request supplies invalid map bounds. | Zod validates coordinates, filters and write payloads. |
+| Repudiation | A user disputes a library update. | Express logs the request ID, route template, status and duration. |
+| Information disclosure | A second user sees the previous climber’s library. | The phone separates libraries by user ID. Private responses use `private, no-store`. |
+| Denial of service | Repeated uploads exhaust image processing capacity. | Each process accepts six photo attempts per account per minute. Sharp caps decoding at 65,536 pixels. |
+| Elevation of privilege | A user tries to delete someone else’s account. | The API uses the verified user ID and rejects a supplied target. |
 
-Kraxler ships the public map token and Firebase client configuration with the app. Firebase Admin and Cloudinary credentials belong in the [backend environment](../backend/.env.example). Git ignores the local configuration files. The [dependency audit](../.github/workflows/dependencies.yml) checks the backend lockfile weekly.
+### Residual risks
 
-## What happens to a profile photo?
+- Someone with an unlocked phone could change the sign-in email or delete the Kraxler account (email or Google sign-in).
+- Anyone with a signed photo link can use it for one hour. Older public links work until replacement or removal.
+- Restarting a server process resets its upload counters.
+- Logs trace requests but cannot prove who held the phone. Check proxy logs separately.
 
-1. The iPhone sends a **256 × 256 JPEG up to 48 KiB**. The server allows six attempts per account per minute per process. Sharp decodes at most 65,536 pixels and strips source metadata by re-encoding.
-2. [Avatar storage](../backend/src/modules/profile/avatar-storage.ts) gives new photos random IDs and uses authenticated Cloudinary delivery. MongoDB stores the reference. The owner’s profile returns a [time-limited download URL](https://cloudinary.com/documentation/control_access_to_media#providing_time_limited_access_to_private_media_assets). Treat the URL as a credential while valid.
-3. **The link expires after one hour. The photo remains.** Reloading the profile issues a fresh link. The [offline profile](../ios/Kraxler/Kraxler/Core/Persistence/OfflineProfileStore.swift) saves the name and thumbnail under iOS file protection, excludes the folder from backups and omits the URL and email. After normal sign-out, the same account can reuse an in-memory thumbnail once within two minutes.
+<details>
+<summary>How the safeguards are tested</summary>
 
-The protected delivery policy applies to new uploads. [Older photo references](../backend/README.md#profile-photos) remain readable until replacement. Shared topo images have a separate delivery path.
+- **Identity.** The Firebase Auth emulator exercises registration, email changes and link reuse. API tests check revoked sessions and account isolation.
+- **Input and privacy.** Tests cover invalid coordinates, malformed images, upload limits and omission of search terms, coordinates and credentials from logs.
+- **Deletion.** Tests simulate concurrent writes, lost responses and restarts. An uncertain outcome must preserve private data.
 
-## When deletion is interrupted
+</details>
 
-The [server verifier](../backend/src/auth/auth-token.ts) uses [Firebase ID token verification](https://firebase.google.com/docs/auth/admin/verify-id-tokens) and checks [session revocation](https://firebase.google.com/docs/auth/admin/manage-sessions) for sensitive deletion requests.
+## Email changes and password resets
 
-- **Email and Google** use an active session and a short-lived preparation bound to the same user and provider. The server removes the Firebase identity. The app also attempts to disconnect the matching Google account.
-- **Apple** requires fresh authorization. The iPhone revokes Apple authorization and removes the Firebase identity. The server independently checks that identity.
-- **Recovery** runs on server startup and every 15 seconds. An uncertain outcome preserves the private data. Confirmed identity removal permits cleanup of the photo, profile, preferences, saves and ticks. A failed cleanup can then be retried safely.
+- **Change Email** uses the current session. The old address stays active until the user confirms the new one. Apple and Google addresses are read-only in Kraxler.
+- **Password reset** returns `202` for any well-formed address before account lookup. The response is the same whether an account exists or not.
 
-See [server configuration and deletion checks](../backend/README.md#account-deletion) and [iPhone account tests](../ios/Kraxler/KraxlerTests/AccountDeletionTests.swift). Use disposable accounts for manual deletion checks.
+## Profile photos
+
+Sharp re-encodes each 256 × 256 JPEG (up to 48 KiB) to strip metadata. Cloudinary stores new photos under random IDs with authenticated delivery.
+
+The protected offline profile contains only the name and thumbnail. Signing out clears the file.
+
+## Account deletion
+
+**The server waits for confirmed identity removal before erasing private data.**
+
+- **Email and Google.** The API checks for revocation and requires confirmation within two minutes of preparation. It then deletes the Firebase identity.
+- **Apple.** The phone obtains fresh authorisation, revokes the grant and deletes the Firebase identity.
+
+After active writes finish, cleanup removes the profile, preferences, photo, saves and ticks. The worker checks pending jobs at startup and every 15 seconds.
+
+The [backend guide](../backend/README.md) lists the required credentials, requests and recovery responses.

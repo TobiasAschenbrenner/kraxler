@@ -1,62 +1,55 @@
-[Kraxler](../README.md) / Code quality and tests
+[← Kraxler](../README.md)
 
 # Clean code and automated testing
 
-## Verification snapshot
+## Where changes belong
 
-Local verification through `afce0ed` used Node 24.12.0, MongoDB 8.2.6, the Firebase Auth emulator and an iPhone 17 Pro simulator on iOS 26.5.
+| Change | Responsibility | Regression check |
+| --- | --- | --- |
+| Grades | Domain rules compare equivalent grades within a discipline family. | The API and Swift tests use the same fixture. Online and offline matches agree. |
+| Map | `MapMarkerStore` loads data. `MarkerLayout` groups visible pins. | Clearing a filter after zooming in leaves distant routes off the map. |
+| Offline access | `ClimbingRepository` selects the source. `DiscoveryCache` handles expiry. | A downloaded guide opens after an offline restart. |
+| Library | `LibrarySyncQueue` keeps the latest edit per route. | A delayed response cannot overwrite a newer edit or cross accounts. |
 
-| Check | Passed | Failed | Skipped |
-|---|---:|---:|---:|
-| Backend · Vitest and Supertest | 145 | 0 | 0 |
-| iOS · Swift Testing | 201 | 0 | 1 |
-| iOS · XCTest interface tests | 109 | 0 | 0 |
-
-These local results combine multiple runs, including targeted reruns after fixes. Each test counts once. The skipped [live download test](../ios/README.md#offline-areas-and-map-movement) needs a configured Mapbox token. On a fresh iOS 27.3 simulator, the five CI interface checks, the accessibility audit and both offline profile tests also passed.
-
-A clean install passed lint, type checks, compilation and the default API tests. Running the seed twice left six area records and five routes. Both health checks returned HTTP 200 and searching for Cuvier returned two areas.
-
-## Code structure
-
-- [App test services](../ios/Kraxler/Kraxler/Features/App/UITestAppServices.swift) supply connectivity and fixture data to the real screens. [createApp](../backend/src/app.ts) accepts identity and photo services, so tests can reproduce failures locally.
-- [DiscoveryCache](../ios/Kraxler/Kraxler/Core/Networking/DiscoveryCache.swift) owns the five-minute lifetime, map bounds and connectivity revision. [ClimbingRepository](../ios/Kraxler/Kraxler/Core/Networking/ClimbingRepository.swift) selects the online or downloaded catalogue.
-- [Grade comparison](../ios/Kraxler/Kraxler/Domain/GradeComparison.swift) groups equivalent grades within a discipline family. Both the [API test](../backend/test/routes.integration.test.ts) and [Swift test](../ios/Kraxler/KraxlerTests/RouteContractTests.swift) read the [same response](../ios/Kraxler/KraxlerTests/Fixtures/area-routes.json). The Swift test filters it online and from SwiftData.
-- Tests are grouped by behaviour. [Database setup](../backend/test/support/database.ts) starts and stops isolated MongoDB processes. [Card helpers](../ios/Kraxler/KraxlerUITests/MapCardTestSupport.swift) handle repeatable navigation.
-
-## What the tests protect
-
-| Failure to prevent | Repeatable check |
-|---|---|
-| A route disappears because it belongs to a sector or its crag is outside the viewport | [API route lookups](../backend/test/routes.integration.test.ts) · [Map placement](../ios/Kraxler/KraxlerTests/MapMarkerTests.swift) |
-| A bad image or failed update destroys a working download | [Topo storage](../ios/Kraxler/KraxlerTests/OfflineTopoStoreTests.swift) · [Download state](../ios/Kraxler/KraxlerTests/OfflineDownloadsStoreTests.swift) |
-| A climber reopens the app without reception and loses a guide | [Relaunch from disk with failed token refresh](../ios/Kraxler/KraxlerTests/OfflineRelaunchTests.swift) |
-| A lost confirmation duplicates a tick or a late response reaches the next account | [Library sync](../ios/Kraxler/KraxlerTests/LibrarySyncTests.swift) · [Account switching](../ios/Kraxler/KraxlerTests/LibraryStateSafetyTests.swift) |
-| A provider failure during deletion removes an active user's profile | [API failure and recovery](../backend/test/account-deletion.integration.test.ts) · [iPhone confirmation and sign-out](../ios/Kraxler/KraxlerTests/AccountDeletionTests.swift) |
+`createApp` accepts identity and photo services, so tests can simulate provider failures against real Express handlers and a temporary MongoDB instance. On iOS, fixtures supply connectivity and data to the app’s SwiftUI screens.
 
 ## Continuous integration
 
-![Pull request, main and manual checks with a separate scheduled dependency audit](images/ci.svg)
+![GitHub Actions runs the API checks first and the selected iOS checks second. A separate workflow audits dependencies weekly.](images/ci.svg)
 
-[CI](../.github/workflows/ci.yml) runs the simulator job after the API passes when iOS files or the CI workflow change. Manual runs include both jobs. The [weekly audit](../.github/workflows/dependencies.yml) checks the lockfile independently. Both workflows use read-only repository access.
+GitHub Actions checks the API on pull requests and pushes to `main`. Changes to iOS or the CI workflow trigger the simulator job after the API passes. Manual runs include both jobs. The Monday dependency audit fails on high or critical npm advisories.
 
-## Repeat the checks
+## Local verification
 
-From `backend/` after [setup](../README.md#run-locally), run
+Build 3 was checked with Node.js 24, MongoDB 8.2.6 and an iPhone 17 Pro simulator on iOS 26.5.
+
+| Suite | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: |
+| API · Vitest and Supertest | 142 | 0 | 3 |
+| iOS · Swift Testing | 212 | 0 | 2 |
+| iOS · selected XCTest UI tests | 10 | 0 | 0 |
+
+The ten UI checks span two runs covering map gestures, live filters, Search and the topo viewer. Four skipped checks require the Firebase Auth emulator. The fifth downloads live tiles and photos.
+
+## Run the checks
+
+After installing dependencies, run the API checks from `backend/`. The first test run downloads the MongoDB binary.
 
 ```sh
-npm run lint
-npm run typecheck
-npm run build
+npm run lint && npm run typecheck && npm run build
 npm test -- --no-cache
 ```
 
-The first run downloads MongoDB 8.2.6. For the three additional API identity checks, start the [Auth emulator](../backend/README.md#test-locally) and run `KRAXLER_AUTH_EMULATOR=1 npm test`. Prefix the Xcode command with `TEST_RUNNER_KRAXLER_AUTH_EMULATOR=1` for the iOS identity check.
+In Xcode, choose **Kraxler** and an iPhone simulator. Use **Product → Test** for the full scheme. The CI subset uses an empty map style when a Mapbox token is unavailable.
 
-From `ios/Kraxler/`, select an installed simulator. This command runs the unit target and five interface tests covering reconnection, offline images in both appearances, offline search, route centering and download controls.
+<details>
+<summary>Run the Swift tests and five CI interface checks</summary>
+
+From `ios/Kraxler/`, substitute an installed simulator name if needed.
 
 ```sh
 xcodebuild test -project Kraxler.xcodeproj -scheme Kraxler \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5' \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
   -onlyUsePackageVersionsFromResolvedFile -parallel-testing-enabled NO \
   -only-testing:KraxlerTests \
   -only-testing:KraxlerUITests/OfflineLibraryTests \
@@ -66,20 +59,32 @@ xcodebuild test -project Kraxler.xcodeproj -scheme Kraxler \
   -only-testing:KraxlerUITests/DownloadStateTests/testPauseResumeAndSwipeCancellation
 ```
 
-The [interface tests](../ios/Kraxler/KraxlerUITests/) control data and connectivity. Without a token, [the test map](../ios/Kraxler/Kraxler/Features/Map/MapCanvas.swift) loads an empty local style. Mapbox still handles camera motion and marker placement. [Offline scenarios](../ios/Kraxler/Kraxler/Core/Networking/UITestOfflineScenario.swift) reconnect when the test returns the app to the foreground. The [live check](../ios/README.md#offline-areas-and-map-movement) exercises tile and media downloads. See [performance tests](performance/README.md) for request volume and timing.
+The five flows cover reconnection, offline images, offline search, route centring and download controls. To check labels, traits and tap targets at large text sizes, replace the selectors with `-only-testing:KraxlerUITests/AccessibilityTests`.
 
-For the full local interface suite, replace the `-only-testing` lines with `-only-testing:KraxlerUITests`. To isolate the [large-text audit](../ios/Kraxler/KraxlerUITests/AccessibilityTests.swift), use `-only-testing:KraxlerUITests/AccessibilityTests`. It checks labels and traits on the map and Settings, plus 44-point tap targets on the main map controls.
+</details>
 
-## Physical iPhone check
+<details>
+<summary>Include the optional identity and live download tests</summary>
 
-Use an area with a topo and a test account. The following steps check the complete guide on device.
+From `backend/`, start the Auth emulator in a separate terminal.
 
-| Step | Expected result |
-|---|---|
-| Sign in online, filter a crag, open a route and save it. | The route appears in **Library → Saved**. |
-| Download the crag and wait for completion. | The area appears in **Settings → Downloaded areas**. |
-| Enable airplane mode, switch Wi-Fi off, close the app and reopen it. | The signed-in climber can find the downloaded crag, zoom the map near it and open its routes and topo. |
-| Tick the route while offline and reopen the library. | The tick persists in **Ticked**. |
-| Restore connectivity and allow sync to finish. Sign out and back in. | The same account shows the saved route and a single tick. |
+```sh
+npx firebase-tools@16.0.1 emulators:start --only auth \
+  --project demo-kraxler-phase15 --config firebase.test.json
+```
 
-With VoiceOver, follow focus from Search to a route and back. Repeat with larger text and Reduce Motion. Check that the selected climb is announced and primary actions remain reachable.
+- **API.** Run `KRAXLER_AUTH_EMULATOR=1 npm test` from `backend/`.
+- **iOS sign-in.** Prefix the Xcode command above with `TEST_RUNNER_KRAXLER_AUTH_EMULATOR=1`.
+- **Live download.** With network access and a Mapbox token, prefix it with `TEST_RUNNER_KRAXLER_LIVE_DOWNLOADS=1`. This check uses Springtime and Peilstein in the hosted catalogue.
+
+</details>
+
+<details>
+<summary>Verify offline sync and accessibility on an iPhone</summary>
+
+1. Sign in, save a route with a topo and download its area. Confirm it appears in **Settings → Downloads**.
+2. Enable Airplane Mode, switch Wi-Fi off and relaunch. Find the area, open the topo and tick the route.
+3. Reconnect and wait for sync. Sign out and back in. Verify one saved route and one tick for that climb.
+4. Repeat Search → Route → Back with VoiceOver, larger text and Reduce Motion. Check that focus returns to the selected result.
+
+</details>

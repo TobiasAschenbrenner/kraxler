@@ -1,46 +1,59 @@
-[Kraxler](../README.md) / Database
+[← Kraxler](../README.md)
 
 # Database design and recovery
 
-**One shared catalogue, one library per account.** A climber can save a route and later tick it without changing the route other people see. MongoDB stores the two choices on the same personal record.
+MongoDB separates the shared catalogue from each climber’s library. Saving or ticking a route updates a personal record keyed by the Firebase user ID (UID) and route ID.
 
-The [expanded test catalogue](performance/expanded.json) contains **349 crags, 39 sectors, 55 regions and 5,432 routes**. Of those routes, 3,461 reference a topo. The smaller [development seed](../backend/src/database/seed.ts) makes local setup repeatable.
+![MongoDB collections and selected fields. Routes reference areas, personal routes reference routes, and account records use the external Firebase UID.](images/data-model.svg)
 
-![Core catalogue and personal data relationships](images/data-model.svg)
+Lines connect references to IDs. Indented fields belong to embedded documents. The diagram shows selected fields.
 
-MongoDB holds the documents. `userId` is the external Firebase UID. Each route embeds topo references and grade data. Image bytes live in Cloudinary.
+## Catalogue
 
-## Documents and indexes
+The seed links **Fontainebleau** (region) → **Cuvier** (climbing area) → **Bas Cuvier** (sector) → **La Marie Rose** (route).
 
-| User action | Stored data and index | Why |
-|---|---|---|
-| Open an area | [Area](../backend/src/modules/areas/area.model.ts) · `parentAreaId` | One hierarchy supports regions, crags and optional sectors. The API includes climbs in child sectors. |
-| Explore the map | Area and [Route](../backend/src/modules/routes/route.model.ts) · `location: 2dsphere` | GeoJSON points store longitude first. The same bounding box can find crags and individual starts. |
-| Browse a crag by grade | Route · `(areaId, grade.rank, name)` and unique `(areaId, name)` | The route embeds its grade, styles and topo references so it can be read as a unit. A numeric rank supports ordering within a scale. Two areas can have routes with the same name. |
-| Save or tick | [PersonalRoute](../backend/src/modules/personal-routes/personal-route.model.ts) · unique `(userId, routeId)` and `(userId, updatedAt ↓)` | One atomic update preserves the first `tickedAt` across concurrent requests. Clearing both flags removes the record. [Library tests](../backend/test/personal-routes.integration.test.ts) exercise both paths. |
-| Set climbing preferences | [UserProfile](../backend/src/modules/profile/profile.model.ts) · unique `userId` | The profile embeds disciplines, grade scales and ranges because the app reads them together. |
-| Delete an account | [AccountActivity](../backend/src/modules/deletion/account-deletion.ts) | Indexed `writerFor` and `checkAfter` coordinate writes and retries. The TTL index expires records with `expiresAt`. Pending deletion jobs survive a restart until resolved. |
+- **Hierarchy.** An index on `Area.parentAreaId` lets the API find child sectors and include their routes when opening a climbing area.
+- **Routes.** Each document embeds the grade, styles and topo references. Cloudinary stores the photos. The unique index `(areaId, name)` allows names to repeat across areas. `(areaId, grade.rank, name)` supports grade ordering.
+- **Location.** Both collections use `2dsphere` indexes on GeoJSON points, longitude first. Only `locationPrecision = "route"` identifies an individual start. Other routes use the crag or sector location.
 
-**A pin and a route start mean different things.** A route can inherit the location of its sector or crag. The app uses `locationPrecision` to decide whether to draw a route dot. The [map query](../backend/src/modules/routes/map-routes.ts) combines routes belonging to visible crags with routes inside the viewport. This keeps a climb visible when its crag centre falls just outside the map.
+## Personal data
 
-The [importer](../backend/src/database/import-climbing-sample.ts) checks parent references, hierarchy cycles and discipline consistency before writing. [Import tests](../backend/test/climbing-import.integration.test.ts) cover invalid packages and repeated imports.
+| Document | Storage rule |
+| --- | --- |
+| `PersonalRoute` | Unique by `(userId, routeId)`. An index on `(userId, updatedAt)` supports recent changes. |
+| `UserProfile` | One document per UID. The app reads preferences and grade ranges together, so the profile embeds them. |
+| `AccountActivity` | `writerFor` tracks active writes. `checkAfter` schedules retries. A TTL index removes records with an elapsed `expiresAt`. |
 
-## Data on the phone
-
-The [offline store](../ios/Kraxler/Kraxler/Core/Persistence/OfflineClimbingStore.swift) saves a snapshot of the crag and routes in SwiftData. The snapshot points to local topo files. Mapbox manages map regions separately. The [library cache](../ios/Kraxler/Kraxler/Core/Persistence/LibraryCache.swift) keys the library and pending edits by account ID, so another person using the same device gets their own state.
+The API accepts `isSaved` and `isTicked` together. An atomic update stores the save flag and a `tickedAt` timestamp. Retries preserve the first tick. Setting both flags to `false` deletes the record.
 
 ## Recovery
 
-| Situation | Mechanism | Evidence |
-|---|---|---|
-| A database member becomes unavailable | The Atlas Free connection advertises three hosts in a [replica set](https://www.mongodb.com/docs/manual/replication/). | Deployment configuration |
-| A catalogue import needs reversing | Before an applied import, the [importer](../backend/src/database/import-climbing-sample.ts) writes a new JSON file with area and route IDs and topo references. | [Import tests](../backend/test/climbing-import.integration.test.ts) |
-| The catalogue needs rebuilding | The [restore check](../backend/performance/recovery.mjs) loads an empty local database, compares its records and exercises the API. | **443 area records and 5,432 routes matched. All 32 API checks passed.** |
+Atlas replicates the database for availability. Before an import, Kraxler exports the catalogue with its original IDs so a restore preserves library references.
 
-Replication protects availability. A separate export keeps a copy of the catalogue from before an import. The restore check covers shared catalogue documents. Profile data, personal libraries, Firebase identities and the image files themselves have separate lifecycles. Keeping the original route IDs preserves the references from personal libraries.
+A restore into an empty local database matched all records. **All 32 API checks passed.**
 
-To repeat the check, place the catalogue export in the ignored `backend/performance/local/` directory and follow the [test setup](performance/README.md#repeat-the-measurements). From `backend/` run
+- **443 area records** — 55 regions, 349 climbing areas and 39 sectors
+- **5,432 routes** — 3,461 with at least one topo reference
+
+<details>
+<summary>Validate a catalogue and rehearse a restore</summary>
+
+Run from `backend/` with a separate data package. Validation checks the hierarchy, route fields and media references without connecting to MongoDB.
+
+```sh
+npm run import:climbing -- --data /path/to/data.json --media /path/to/media.json
+```
+
+For an intentional import, verify `MONGODB_URI` and append `--apply --backup /path/to/before.json`. Use a new backup filename.
+
+The backup contains catalogue records and media references only. Account data, Firebase identities and image files are stored separately.
+
+To test recovery, use a full catalogue export and the k6 setup in the [performance guide](performance/README.md).
 
 ```sh
 npm run perf -- performance/local/expanded.json --restore
 ```
+
+This command tests restoration in a disposable database. It leaves the configured database untouched.
+
+</details>

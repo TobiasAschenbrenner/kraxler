@@ -1,95 +1,182 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="820" height="470" viewBox="0 0 820 470" role="img" aria-labelledby="title description">
-  <title id="title">Catalogue and account relationships</title>
-  <desc id="description">An area has zero or one parent and many routes. Each personal route links one route to a Firebase user. The user can also have a profile and temporary write or deletion records. Database fields are a selection.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="878" height="586" viewBox="0 0 878 586" role="img" aria-labelledby="title description">
+  <title id="title">Kraxler catalogue and account documents</title>
+  <desc id="description">Selected fields and types in five MongoDB collections. Areas can reference a parent area. Routes reference an area. A personal route associates a route with a Firebase UID. Profiles and pending deletion jobs also use that UID. Nested fields are indented.</desc>
   <style>
-    :root { color-scheme:light dark; --paper:#fff; --ink:#191a1c; --faint:#f1f2f3; --mute:#51565b }
+    :root { color-scheme:light dark; --paper:#fff; --ink:#21374d; --sub:#53687d; --alt:#f3f6f9; --bar:#263a4d; --heading:#fff; --rule:#a0b2c2; --line:#57748b; --ext:#e5edf5 }
     @media (prefers-color-scheme:dark) {
-      :root { --paper:#121212; --ink:#f4f4f4; --faint:#242526; --mute:#c1c6cb }
+      :root { --paper:#121212; --ink:#eef3f8; --sub:#bdcbd9; --alt:#1c2025; --bar:#304257; --heading:#fff; --rule:#62788c; --line:#a0bcda; --ext:#23303e }
     }
-    text { fill:var(--ink); font:14px Helvetica,Arial,sans-serif; text-anchor:middle }
-    .name { font-weight:600 }
-    .detail { fill:var(--mute); font-size:13px }
-    .label { font-size:13px; paint-order:stroke; stroke:var(--paper); stroke-width:5; stroke-linejoin:round }
-    .ink { fill:var(--ink) }
+    text { font:13px Menlo,Consolas,monospace; fill:var(--ink) }
+    .name { font:600 16px Helvetica,Arial,sans-serif; fill:var(--heading) }
+    .heading { font:600 10.5px Helvetica,Arial,sans-serif; letter-spacing:.65px; fill:var(--sub) }
+    .type { text-anchor:end; fill:var(--sub) }
     .paper { fill:var(--paper) }
-    .band { fill:var(--faint) }
-    .box { fill:var(--paper); stroke:var(--ink); stroke-width:1.2 }
-    .line, .dash, .edge { fill:none; stroke:var(--ink); stroke-width:1.2 }
-    .dash { stroke:var(--mute); stroke-dasharray:4 4 }
-    .edge { marker-end:url(#arrow) }
+    .stripe { fill:var(--alt) }
+    .bar { fill:var(--bar) }
+    .external { fill:var(--ext) }
+    .external-name { font:600 15px Helvetica,Arial,sans-serif }
+    .outline, .guide { fill:none; stroke:var(--rule) }
+    .refs { fill:none; stroke:var(--line); stroke-width:1.55; stroke-linejoin:round }
+    .port { fill:var(--line) }
   </style>
-  <defs>
-    <marker id="arrow" orient="auto-start-reverse" markerWidth="8" markerHeight="8" refX="7" refY="4" viewBox="0 0 8 8">
-      <path d="M0 0 8 4 0 8 2 4Z" class="ink"/>
-    </marker>
-  </defs>
-  <rect class="paper" width="820" height="470" rx="20"/>
-  <!-- Catalogue -->
-  <rect class="box" x="24" y="78" width="185" height="124" rx="7"/>
-  <path class="line" d="M24 110h185"/>
-  <text class="name" x="116" y="99">Area</text>
-  <text class="detail" x="37" y="130" style="text-anchor:start">_id</text>
-  <text class="detail" x="37" y="150" style="text-anchor:start">name · type</text>
-  <text class="detail" x="37" y="170" style="text-anchor:start">parentAreaId ?</text>
-  <text class="detail" x="37" y="190" style="text-anchor:start">location</text>
-  <rect class="box" x="301" y="32" width="214" height="184" rx="7"/>
-  <path class="line" d="M301 64h214"/>
-  <text class="name" x="408" y="53">Route</text>
-  <text class="detail" x="314" y="84" style="text-anchor:start">_id · areaId</text>
-  <text class="detail" x="314" y="104" style="text-anchor:start">name · discipline</text>
-  <text class="detail" x="314" y="124" style="text-anchor:start">grade { system, value, rank }</text>
-  <text class="detail" x="314" y="144" style="text-anchor:start">styles [ ] · topos [ ]</text>
-  <text class="detail" x="314" y="164" style="text-anchor:start">location · locationPrecision ?</text>
-  <text class="detail" x="314" y="184" style="text-anchor:start">lengthMeters ? · pitches ?</text>
-  <text class="detail" x="314" y="204" style="text-anchor:start">description ?</text>
-  <path class="edge" d="M58 78V33H176V76"/>
-  <text class="label" x="117" y="26">0..1 parent</text>
-  <path class="edge" d="M209 137H299"/>
-  <text class="label" x="255" y="129">has</text>
-  <text class="detail" x="222" y="154">1</text>
-  <text class="detail" x="278" y="154">0..*</text>
-  <!-- Library and account -->
-  <rect class="box" x="609" y="78" width="187" height="124" rx="7"/>
-  <path class="line" d="M609 110h187"/>
-  <text class="name" x="702" y="99">PersonalRoute</text>
-  <text class="detail" x="622" y="130" style="text-anchor:start">userId · routeId</text>
-  <text class="detail" x="622" y="150" style="text-anchor:start">isSaved · tickedAt ?</text>
-  <text class="detail" x="622" y="170" style="text-anchor:start">createdAt · updatedAt</text>
-  <text class="detail" x="622" y="190" style="text-anchor:start">unique (userId, routeId)</text>
-  <path class="edge" d="M515 137H607"/>
-  <text class="label" x="561" y="129">appears in</text>
-  <text class="detail" x="528" y="154">1</text>
-  <text class="detail" x="587" y="154">0..*</text>
-  <rect class="box" x="316" y="313" width="184" height="70" rx="10"/>
-  <text class="name" x="408" y="344">Firebase identity</text>
-  <text class="detail" x="408" y="363">External UID</text>
-  <rect class="box" x="609" y="288" width="187" height="144" rx="7"/>
-  <path class="line" d="M609 320h187"/>
-  <text class="name" x="702" y="309">UserProfile</text>
-  <text class="detail" x="622" y="340" style="text-anchor:start">userId   (unique)</text>
-  <text class="detail" x="622" y="360" style="text-anchor:start">displayName</text>
-  <text class="detail" x="622" y="380" style="text-anchor:start">preferences { styles, … }</text>
-  <text class="detail" x="622" y="400" style="text-anchor:start">avatarPublicId · avatarUrl</text>
-  <text class="detail" x="622" y="420" style="text-anchor:start">usesDefaultAvatar</text>
-  <rect class="box" x="24" y="288" width="185" height="144" rx="7"/>
-  <path class="line" d="M24 320h185"/>
-  <text class="name" x="116" y="309">AccountActivity</text>
-  <text class="detail" x="37" y="340" style="text-anchor:start">_id · writerFor ?</text>
-  <text class="detail" x="37" y="360" style="text-anchor:start">pendingUid ? · provider ?</text>
-  <text class="detail" x="37" y="380" style="text-anchor:start">checkAfter ? · expiresAt ?</text>
-  <text class="detail" x="37" y="400" style="text-anchor:start">lease ? · released ?</text>
-  <text class="detail" x="37" y="420" style="text-anchor:start">identityDeleted ?</text>
-  <path class="edge" d="M407 313V249H702V204"/>
-  <text class="label" x="555" y="242">owns</text>
-  <text class="detail" x="396" y="300">1</text>
-  <text class="detail" x="724" y="224">0..*</text>
-  <path class="edge" d="M500 348H607"/>
-  <text class="label" x="554" y="340">has</text>
-  <text class="detail" x="514" y="367">1</text>
-  <text class="detail" x="586" y="367">0..1</text>
-  <path class="edge" d="M316 348H211"/>
-  <text class="label" x="264" y="340">tracks jobs</text>
-  <text class="detail" x="303" y="367">1</text>
-  <text class="detail" x="232" y="367">0..*</text>
-  <text class="detail" x="410" y="456">Selected fields   ·   ? optional   ·   0..1 zero or one   ·   0..* zero or more</text>
+  <rect class="paper" width="878" height="586" rx="10"/>
+  <g transform="translate(28 12)">
+    <path class="bar" d="M0 35 V9 Q0 0 9 0 H240 Q249 0 249 9 V35 Z"/>
+    <text class="name" x="12" y="23">areas</text>
+    <text class="heading" x="12" y="52">FIELD</text>
+    <text class="heading" x="237" y="52" text-anchor="end">TYPE</text>
+    <rect class="stripe" y="60" width="249" height="22"/>
+    <text x="12" y="75.5">_id</text><text class="type" x="237" y="75.5">ObjectId</text>
+    <text x="12" y="97.5">name</text><text class="type" x="237" y="97.5">String</text>
+    <rect class="stripe" y="104" width="249" height="22"/>
+    <text x="12" y="119.5">type</text><text class="type" x="237" y="119.5">String</text>
+    <text x="12" y="141.5">parentAreaId</text><text class="type" x="237" y="141.5">ObjectId</text>
+    <rect class="stripe" y="148" width="249" height="22"/>
+    <text x="12" y="163.5">location</text><text class="type" x="237" y="163.5">Object</text>
+    <path class="guide" d="M16 170v22"/>
+    <text x="26" y="185.5">type</text><text class="type" x="237" y="185.5">String</text>
+    <rect class="stripe" y="192" width="249" height="22"/>
+    <path class="guide" d="M16 192v22"/>
+    <text x="26" y="207.5">coordinates</text><text class="type" x="237" y="207.5">Number[]</text>
+    <rect class="outline" width="249" height="219" rx="9"/>
+  </g>
+  <g transform="translate(310 12)">
+    <path class="bar" d="M0 35 V9 Q0 0 9 0 H249 Q258 0 258 9 V35 Z"/>
+    <text class="name" x="12" y="23">routes</text>
+    <text class="heading" x="12" y="52">FIELD</text>
+    <text class="heading" x="246" y="52" text-anchor="end">TYPE</text>
+    <rect class="stripe" y="60" width="258" height="22"/>
+    <text x="12" y="75.5">_id</text><text class="type" x="246" y="75.5">ObjectId</text>
+    <text x="12" y="97.5">areaId</text><text class="type" x="246" y="97.5">ObjectId</text>
+    <rect class="stripe" y="104" width="258" height="22"/>
+    <text x="12" y="119.5">name</text><text class="type" x="246" y="119.5">String</text>
+    <text x="12" y="141.5">discipline</text><text class="type" x="246" y="141.5">String</text>
+    <rect class="stripe" y="148" width="258" height="22"/>
+    <text x="12" y="163.5">grade</text><text class="type" x="246" y="163.5">Object</text>
+    <path class="guide" d="M16 170v22"/>
+    <text x="26" y="185.5">system</text><text class="type" x="246" y="185.5">String</text>
+    <rect class="stripe" y="192" width="258" height="22"/>
+    <path class="guide" d="M16 192v22"/>
+    <text x="26" y="207.5">value</text><text class="type" x="246" y="207.5">String</text>
+    <path class="guide" d="M16 214v22"/>
+    <text x="26" y="229.5">rank</text><text class="type" x="246" y="229.5">Number</text>
+    <rect class="stripe" y="236" width="258" height="22"/>
+    <text x="12" y="251.5">styles</text><text class="type" x="246" y="251.5">String[]</text>
+    <text x="12" y="273.5">location</text><text class="type" x="246" y="273.5">Object</text>
+    <rect class="stripe" y="280" width="258" height="22"/>
+    <text x="12" y="295.5">locationPrecision</text><text class="type" x="246" y="295.5">String</text>
+    <text x="12" y="317.5">lengthMeters</text><text class="type" x="246" y="317.5">Number</text>
+    <rect class="stripe" y="324" width="258" height="22"/>
+    <text x="12" y="339.5">pitches</text><text class="type" x="246" y="339.5">Number</text>
+    <text x="12" y="361.5">description</text><text class="type" x="246" y="361.5">String</text>
+    <rect class="stripe" y="368" width="258" height="22"/>
+    <text x="12" y="383.5">topos</text><text class="type" x="246" y="383.5">Object[]</text>
+    <path class="guide" d="M16 390v22"/>
+    <text x="26" y="405.5">id</text><text class="type" x="246" y="405.5">String</text>
+    <rect class="stripe" y="412" width="258" height="22"/>
+    <path class="guide" d="M16 412v22"/>
+    <text x="26" y="427.5">imageUrl</text><text class="type" x="246" y="427.5">String</text>
+    <path class="guide" d="M16 434v22"/>
+    <text x="26" y="449.5">routeNumber</text><text class="type" x="246" y="449.5">String</text>
+    <rect class="outline" width="258" height="461" rx="9"/>
+  </g>
+  <g transform="translate(601 12)">
+    <path class="bar" d="M0 35 V9 Q0 0 9 0 H253 Q262 0 262 9 V35 Z"/>
+    <text class="name" x="12" y="23">personalroutes</text>
+    <text class="heading" x="12" y="52">FIELD</text>
+    <text class="heading" x="250" y="52" text-anchor="end">TYPE</text>
+    <rect class="stripe" y="60" width="262" height="22"/>
+    <text x="12" y="75.5">_id</text><text class="type" x="250" y="75.5">ObjectId</text>
+    <text x="12" y="97.5">routeId</text><text class="type" x="250" y="97.5">ObjectId</text>
+    <rect class="stripe" y="104" width="262" height="22"/>
+    <text x="12" y="119.5">userId</text><text class="type" x="250" y="119.5">String</text>
+    <text x="12" y="141.5">isSaved</text><text class="type" x="250" y="141.5">Boolean</text>
+    <rect class="stripe" y="148" width="262" height="22"/>
+    <text x="12" y="163.5">tickedAt</text><text class="type" x="250" y="163.5">Date</text>
+    <text x="12" y="185.5">createdAt</text><text class="type" x="250" y="185.5">Date</text>
+    <rect class="stripe" y="192" width="262" height="22"/>
+    <text x="12" y="207.5">updatedAt</text><text class="type" x="250" y="207.5">Date</text>
+    <rect class="outline" width="262" height="219" rx="9"/>
+  </g>
+  <g transform="translate(28 268)">
+    <path class="bar" d="M0 35 V9 Q0 0 9 0 H240 Q249 0 249 9 V35 Z"/>
+    <text class="name" x="12" y="23">accountactivities</text>
+    <text class="heading" x="12" y="52">FIELD</text>
+    <text class="heading" x="237" y="52" text-anchor="end">TYPE</text>
+    <rect class="stripe" y="60" width="249" height="22"/>
+    <text x="12" y="75.5">_id</text><text class="type" x="237" y="75.5">String</text>
+    <text x="12" y="97.5">writerFor</text><text class="type" x="237" y="97.5">String</text>
+    <rect class="stripe" y="104" width="249" height="22"/>
+    <text x="12" y="119.5">pendingUid</text><text class="type" x="237" y="119.5">String</text>
+    <text x="12" y="141.5">provider</text><text class="type" x="237" y="141.5">String</text>
+    <rect class="stripe" y="148" width="249" height="22"/>
+    <text x="12" y="163.5">checkAfter</text><text class="type" x="237" y="163.5">Date</text>
+    <text x="12" y="185.5">observeUntil</text><text class="type" x="237" y="185.5">Date</text>
+    <rect class="stripe" y="192" width="249" height="22"/>
+    <text x="12" y="207.5">commitUntil</text><text class="type" x="237" y="207.5">Date</text>
+    <text x="12" y="229.5">released</text><text class="type" x="237" y="229.5">Boolean</text>
+    <rect class="stripe" y="236" width="249" height="22"/>
+    <text x="12" y="251.5">lease</text><text class="type" x="237" y="251.5">String</text>
+    <text x="12" y="273.5">identityDeleted</text><text class="type" x="237" y="273.5">Boolean</text>
+    <rect class="stripe" y="280" width="249" height="22"/>
+    <text x="12" y="295.5">expiresAt</text><text class="type" x="237" y="295.5">Date</text>
+    <rect class="outline" width="249" height="307" rx="9"/>
+  </g>
+  <g transform="translate(601 268)">
+    <path class="bar" d="M0 35 V9 Q0 0 9 0 H253 Q262 0 262 9 V35 Z"/>
+    <text class="name" x="12" y="23">userprofiles</text>
+    <text class="heading" x="12" y="52">FIELD</text>
+    <text class="heading" x="250" y="52" text-anchor="end">TYPE</text>
+    <rect class="stripe" y="60" width="262" height="22"/>
+    <text x="12" y="75.5">_id</text><text class="type" x="250" y="75.5">ObjectId</text>
+    <text x="12" y="97.5">userId</text><text class="type" x="250" y="97.5">String</text>
+    <rect class="stripe" y="104" width="262" height="22"/>
+    <text x="12" y="119.5">displayName</text><text class="type" x="250" y="119.5">String</text>
+    <text x="12" y="141.5">avatarPublicId</text><text class="type" x="250" y="141.5">String</text>
+    <rect class="stripe" y="148" width="262" height="22"/>
+    <text x="12" y="163.5">usesDefaultAvatar</text><text class="type" x="250" y="163.5">Boolean</text>
+    <text x="12" y="185.5">preferences</text><text class="type" x="250" y="185.5">Object</text>
+    <rect class="stripe" y="192" width="262" height="22"/>
+    <path class="guide" d="M16 192v22"/>
+    <text x="26" y="207.5">styles</text><text class="type" x="250" y="207.5">Object[]</text>
+    <path class="guide" d="M16 214v22"/>
+    <path class="guide" d="M30 214v22"/>
+    <text x="40" y="229.5">discipline</text><text class="type" x="250" y="229.5">String</text>
+    <rect class="stripe" y="236" width="262" height="22"/>
+    <path class="guide" d="M16 236v22"/>
+    <path class="guide" d="M30 236v22"/>
+    <text x="40" y="251.5">scale</text><text class="type" x="250" y="251.5">String</text>
+    <path class="guide" d="M16 258v22"/>
+    <path class="guide" d="M30 258v22"/>
+    <text x="40" y="273.5">minimum</text><text class="type" x="250" y="273.5">String</text>
+    <rect class="stripe" y="280" width="262" height="22"/>
+    <path class="guide" d="M16 280v22"/>
+    <path class="guide" d="M30 280v22"/>
+    <text x="40" y="295.5">maximum</text><text class="type" x="250" y="295.5">String</text>
+    <rect class="outline" width="262" height="307" rx="9"/>
+  </g>
+  <g transform="translate(310 512)">
+    <path class="external" d="M0 35 V9 Q0 0 9 0 H249 Q258 0 258 9 V35 Z"/>
+    <text class="external-name" x="12" y="23">Firebase Authentication</text>
+    <text x="12" y="51.5">uid</text><text class="type" x="246" y="51.5">String</text>
+    <rect class="outline" width="258" height="63" rx="9" stroke-dasharray="5 4"/>
+  </g>
+  <path class="refs" d="M28 149 H10 V83 H28"/>
+  <path class="refs" d="M310 105 H293 V83 H277"/>
+  <path class="refs" d="M601 105 H584 V83 H568"/>
+  <path class="refs" d="M277 383 H293 V559 H310"/>
+  <path class="refs" d="M601 127 H584 V559 H568"/>
+  <path class="refs" d="M601 361H584"/>
+  <circle class="port" cx="28" cy="149" r="2.65"/>
+  <circle class="port" cx="28" cy="83" r="2.65"/>
+  <circle class="port" cx="310" cy="105" r="2.65"/>
+  <circle class="port" cx="277" cy="83" r="2.65"/>
+  <circle class="port" cx="601" cy="105" r="2.65"/>
+  <circle class="port" cx="568" cy="83" r="2.65"/>
+  <circle class="port" cx="277" cy="383" r="2.65"/>
+  <circle class="port" cx="310" cy="559" r="2.65"/>
+  <circle class="port" cx="601" cy="127" r="2.65"/>
+  <circle class="port" cx="568" cy="559" r="2.65"/>
+  <circle class="port" cx="601" cy="361" r="2.65"/>
+  <circle class="port" cx="584" cy="361" r="2.65"/>
 </svg>

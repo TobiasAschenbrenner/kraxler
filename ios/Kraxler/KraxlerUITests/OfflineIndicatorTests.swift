@@ -36,6 +36,7 @@ final class OfflineIndicatorTests: XCTestCase {
             searchForCuvier(in: app)
             let area = app.buttons["search-area-cuvier"]
             XCTAssertTrue(area.waitForExistence(timeout: 5))
+            XCTAssertFalse(app.staticTexts["Searching downloaded areas"].exists)
             app.buttons["map-search-grabber"].tap()
             waitForStablePosition(of: area)
             area.tap()

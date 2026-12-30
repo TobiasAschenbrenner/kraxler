@@ -211,17 +211,8 @@ struct MapSearchSheet: View {
         case .loaded(let areas, let routes, .remote) where areas.isEmpty && routes.isEmpty:
             ContentUnavailableView.search(text: query)
 
-        case .loaded(let areas, let routes, let source):
+        case .loaded(let areas, let routes, _):
             List {
-                if source == .offline {
-                    Label("Searching downloaded areas", systemImage: "arrow.down.circle.fill")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .listRowBackground(sections.tint)
-                        .accessibilityIdentifier("offline-search-indicator")
-                        .id("offline-search-indicator")
-                }
-
                 if !areas.isEmpty {
                     Section("Areas") {
                         ForEach(areas) { area in
@@ -260,8 +251,7 @@ struct MapSearchSheet: View {
                     .id("route-results")
                 }
             }
-            .cardScrolling(firstRow: source == .offline ? "offline-search-indicator"
-                : areas.isEmpty ? "route-results" : "area-results")
+            .cardScrolling(firstRow: areas.isEmpty ? "route-results" : "area-results")
             .listStyle(.insetGrouped)
             .listSectionSpacing(.compact)
             .scrollDismissesKeyboard(.interactively)

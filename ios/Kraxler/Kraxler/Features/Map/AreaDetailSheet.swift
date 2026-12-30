@@ -64,7 +64,7 @@ struct AreaDetailSheet: View {
         return routeContent(summary: summary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .modifier(AreaHeaderScroll(summary: summary, closeCard: closeCard))
-            .modifier(AreaContentFrame(isEmpty: matches?.isEmpty == true))
+            .modifier(CardEmptyStateFrame(isEmpty: matches?.isEmpty == true))
             .scrollEdgeEffectHidden(for: .bottom)
             .onAppear { isVisible = true }
             .onDisappear { isVisible = false }
@@ -190,25 +190,6 @@ struct AreaDetailSheet: View {
         await routeLoader.load(areaID: area.id, isOffline: climbingRepository.isOffline) {
             try await climbingRepository.routes(for: area.id).value
         }
-    }
-}
-
-// NavigationStack can settle before the card does. Read the changing height
-// here so resizing the empty state doesn't rerun the route filter.
-private struct AreaContentFrame: ViewModifier {
-    let isEmpty: Bool
-    @Environment(\.mapCardContentHeights) private var heights
-    @Environment(\.cardExpansion) private var expansion
-
-    private var cardHeight: CGFloat? {
-        guard isEmpty, let heights, let expansion else { return nil }
-        return heights.lowerBound + (heights.upperBound - heights.lowerBound) * expansion
-    }
-
-    func body(content: Content) -> some View {
-        content
-            .frame(height: cardHeight, alignment: .top)
-            .frame(maxHeight: .infinity, alignment: .top)
     }
 }
 

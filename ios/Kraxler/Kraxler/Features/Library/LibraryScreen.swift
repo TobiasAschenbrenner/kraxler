@@ -71,6 +71,7 @@ struct LibraryScreen: View {
                 .transition(.opacity)
             }
         }
+        .modifier(CardEmptyStateFrame(isEmpty: groups.isEmpty && personalRoutesStore.loadState == .loaded))
         .onChange(of: selectedSection) { resetPicker() }
         .onChange(of: groups.isEmpty) { resetPicker() }
         .onChange(of: expanded) { resetPicker() }

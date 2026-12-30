@@ -31,6 +31,37 @@ final class LibraryCardTests: XCTestCase {
         }
     }
 
+    func testEmptyLibraryStaysCenteredWhenResizingBothSections() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark", extra: ["-ui-test-empty-library"])
+        app.buttons["map-library-button"].tap()
+        let grabber = app.buttons["library-grabber"]
+        let picker = app.segmentedControls.firstMatch
+        waitForStablePosition(of: grabber)
+
+        for section in ["Saved", "Ticked"] {
+            let tab = picker.buttons[section]
+            if !tab.isSelected { tab.tap() }
+            let message = app.staticTexts["No \(section) Routes"]
+            XCTAssertTrue(message.waitForExistence(timeout: 5))
+            let halfCenter = message.frame.midY
+            let halfTop = grabber.frame.minY
+            XCTAssertEqual(message.frame.midX, app.frame.midX, accuracy: 2)
+
+            grabber.swipeUp()
+            waitForStablePosition(of: grabber)
+            XCTAssertEqual(grabber.value as? String, "Expanded")
+            XCTAssertEqual(message.frame.midY, halfCenter + (grabber.frame.minY - halfTop) / 2, accuracy: 2)
+            XCTAssertEqual(message.frame.midX, app.frame.midX, accuracy: 2)
+
+            grabber.swipeDown()
+            waitForStablePosition(of: grabber)
+            XCTAssertEqual(grabber.value as? String, "Collapsed")
+            XCTAssertEqual(message.frame.midY, halfCenter, accuracy: 2)
+            XCTAssertTrue(tab.isSelected)
+        }
+    }
+
     func testPickerReturnsOnSmallReverseScrollAwayFromTop() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-long-library"])

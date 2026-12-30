@@ -188,6 +188,25 @@ struct CardSurface: ViewModifier, Animatable {
     }
 }
 
+// NavigationStack can finish resizing before the card. Keep empty messages
+// centered using the same progress as the card surface.
+struct CardEmptyStateFrame: ViewModifier {
+    let isEmpty: Bool
+    @Environment(\.mapCardContentHeights) private var heights
+    @Environment(\.cardExpansion) private var expansion
+
+    private var cardHeight: CGFloat? {
+        guard isEmpty, let heights, let expansion else { return nil }
+        return heights.lowerBound + (heights.upperBound - heights.lowerBound) * expansion
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .frame(height: cardHeight, alignment: .top)
+            .frame(maxHeight: .infinity, alignment: .top)
+    }
+}
+
 extension View {
     func cardPageBackground() -> some View {
         containerBackground(for: .navigation) { CardPageBackground() }

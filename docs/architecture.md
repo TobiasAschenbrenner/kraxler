@@ -4,7 +4,7 @@
 
 The iPhone requests catalogue data from Express and fetches tiles and photos directly from Mapbox and Cloudinary. This keeps large media transfers off the API server.
 
-![The iPhone connects to Mapbox, Cloudinary, Firebase Auth and the Express API. Only the API accesses MongoDB Atlas.](images/architecture.svg)
+![The iPhone connects to Mapbox, Cloudinary, Firebase Auth and the Express API. UptimeRobot checks the API on Hostinger. Only the API accesses MongoDB Atlas.](images/architecture.svg)
 
 ## Where the app reads data
 
@@ -27,13 +27,19 @@ The iPhone requests catalogue data from Express and fetches tiles and photos dir
 
 ## Deployment
 
-- **API.** Hostinger deploys the Node.js service from `main` independently of GitHub Actions. Check the running service after deployment.
+- **API.** Hostinger deploys the Node.js service from `main` independently of GitHub Actions. After each deployment, check that all three endpoints below return HTTP 200.
 - **iPhone.** Xcode archives signed builds for TestFlight. The HTTPS API must stay compatible with previously installed versions.
 
-| Request | What HTTP 200 confirms |
-| --- | --- |
-| `GET /health` | Express can answer requests. |
-| `GET /ready` | Mongoose has an active MongoDB connection. |
-| `GET /ready/account-deletion` | The database is connected and the Firebase permission check passed. The result is cached for up to one minute. |
+## Monitoring and availability
+
+UptimeRobot emails the maintainer when it detects an outage and again on recovery. The [public status page](https://stats.uptimerobot.com/W4Unmpz3eV) and README badge track only `/health`.
+
+| Endpoint | What it checks | When |
+| --- | --- | --- |
+| `GET /health` | Express responds over HTTPS. | Every 5 minutes |
+| `GET /ready` | Mongoose reports an active MongoDB connection. The monitor looks for `"database":"up"` in the response. | Every 5 minutes |
+| `GET /ready/account-deletion` | MongoDB is connected and the Firebase permission check passed. The result is cached for up to one minute. | Manually after deployment |
+
+If `/health` is up but `/ready` fails, check the Express logs and Atlas connectivity first.
 
 On `/ready`, the header `Kraxler-Profile-Photos: protected` confirms local JPEG processing and Cloudinary configuration. The check runs without contacting Cloudinary.

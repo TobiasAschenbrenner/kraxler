@@ -1,5 +1,12 @@
 # Kraxler
 
+<a href="https://stats.uptimerobot.com/W4Unmpz3eV">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://badge.uptimerobot.com/psp/138a8264f6844cb7b5d0214896a0bd12.svg?style=logo&amp;theme=dark">
+    <img src="https://badge.uptimerobot.com/psp/138a8264f6844cb7b5d0214896a0bd12.svg?style=logo&amp;theme=light" alt="Kraxler API status">
+  </picture>
+</a>
+
 Kraxler is an offline climbing guide for iPhone. Climbers download an area’s map, routes and **topos** (photos showing the line of a climb). The app saves bookmarks and completed climbs (**ticks**) locally and syncs them when reception returns.
 
 The SwiftUI app uses Mapbox for maps and SwiftData for downloaded routes. A TypeScript API built with Express serves the catalogue from MongoDB Atlas.
@@ -8,7 +15,7 @@ The SwiftUI app uses Mapbox for maps and SwiftData for downloaded routes. A Type
 
 | Guide | What it covers |
 | --- | --- |
-| [Architecture and deployment](docs/architecture.md) | Data flow, offline storage, sync and releases |
+| [Architecture and deployment](docs/architecture.md) | Data flow, offline storage, sync, releases and monitoring |
 | [Database design and recovery](docs/database.md) | Relationships, indexes, imports and restore checks |
 | [Security and privacy](docs/security.md) | Threat model, authentication and account deletion |
 | [Clean code and automated testing](docs/quality-and-testing.md) | Code structure, test coverage and GitHub Actions |

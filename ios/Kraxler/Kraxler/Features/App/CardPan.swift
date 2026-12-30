@@ -1,6 +1,20 @@
 import SwiftUI
 import UIKit
 
+// This clear surface fills the pinned bar, including gaps between its controls.
+// Keeping it outside the list prevents a covered row from receiving the touch.
+struct PinnedHeaderSurface: UIViewRepresentable {
+    final class Surface: UIView {}
+
+    func makeUIView(context: Context) -> Surface {
+        let surface = Surface()
+        surface.isAccessibilityElement = false
+        return surface
+    }
+
+    func updateUIView(_ uiView: Surface, context: Context) {}
+}
+
 /// Decide at touch-down, before a list can scroll to its top during this drag.
 struct CardPan: UIGestureRecognizerRepresentable {
     let isExpanded: Bool
@@ -42,19 +56,24 @@ struct CardPan: UIGestureRecognizerRepresentable {
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var expanded = false
-        private var startedAtTop = true
+        private enum Origin { case header, top, scrolled }
+        private var origin = Origin.top
         private(set) var startY: CGFloat = 0
         private(set) var startTime: TimeInterval = 0
 
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             startY = touch.location(in: nil).y
             startTime = touch.timestamp
-            startedAtTop = true
+            origin = .top
             var ancestor = touch.view
             while let view = ancestor, view !== recognizer.view {
+                if view is PinnedHeaderSurface.Surface {
+                    origin = .header
+                    break
+                }
                 if let list = view as? UIScrollView, list.isScrollEnabled,
                    list.contentOffset.y + list.adjustedContentInset.top > 1 {
-                    startedAtTop = false
+                    origin = .scrolled
                     break
                 }
                 ancestor = view.superview
@@ -66,7 +85,7 @@ struct CardPan: UIGestureRecognizerRepresentable {
             guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
             let motion = pan.velocity(in: nil)
             guard abs(motion.y) > abs(motion.x) else { return false }
-            return !expanded || (startedAtTop && motion.y > 0)
+            return !expanded || (origin != .scrolled && motion.y > 0)
         }
 
         func gestureRecognizer(

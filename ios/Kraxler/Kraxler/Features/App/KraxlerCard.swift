@@ -14,20 +14,27 @@ struct KraxlerCard<Content: View>: View {
     var body: some View {
         GeometryReader { available in
             GeometryReader { screen in
-                let inset = max(0, screen.size.height - available.size.height)
-                panel(height: screen.size.height, bottomInset: max(inset, available.safeAreaInsets.bottom))
+                let top = available.safeAreaInsets.top
+                let height = screen.size.height - top
+                let inset = max(0, height - available.size.height)
+                // At the exact safe-area boundary NavigationStack extends under
+                // the status bar. Keep it detached throughout the drag and snap.
+                let clearance: CGFloat = top > 0 ? 1 : 0
+                panel(height: height, topClearance: clearance, bottomInset: max(inset, available.safeAreaInsets.bottom))
                     .environment(\.mapCardWidth, screen.size.width)
             }
-            .ignoresSafeArea([.keyboard, .container], edges: .bottom)
+            .ignoresSafeArea(.all, edges: .vertical)
         }
         .accessibilityAction(.escape, onDismiss)
     }
 
-    private func panel(height: CGFloat, bottomInset: CGFloat) -> some View {
-        let half = height * heightFraction
+    private func panel(height availableHeight: CGFloat, topClearance: CGFloat, bottomInset: CGFloat) -> some View {
+        let height = availableHeight - topClearance
+        let half = availableHeight * heightFraction
         let travel = (isExpanded ? height : half) - translation
         let progress = min(1, max(0, (travel - half) / max(1, height - half)))
         let margin = KraxlerDesign.halfCardInset * (1 - progress)
+        let panelHeight = min(height, max(half, travel)) - margin
 
         return content
             // Let scrolling content run to the physical card edge. Reserve the
@@ -35,9 +42,10 @@ struct KraxlerCard<Content: View>: View {
             .safeAreaPadding(.bottom, max(0, bottomInset - margin))
             .environment(\.isMapCardExpanded, isExpanded)
             .environment(\.mapCardBottomInset, bottomInset)
+            .environment(\.cardPageOutline, CardPageOutline(height: panelHeight, floating: margin > 0))
             .geometryGroup()
             .frame(maxWidth: .infinity)
-            .frame(height: min(height, max(half, travel)) - margin, alignment: .top)
+            .frame(height: panelHeight, alignment: .top)
             .overlayPreferenceValue(CardNavigationControls.self) { controls in
                 CardNavigationOverlay(controls: controls)
                     .accessibilityHidden(backdropBlur > 0)
@@ -156,16 +164,17 @@ struct CardSurface: ViewModifier, Animatable {
     func body(content: Content) -> some View {
         let shape = ConcentricRectangle(
             uniformTopCorners: .fixed(KraxlerDesign.cardTopRadius),
-            uniformBottomCorners: inset > 0 ? .concentric(minimum: .fixed(32)) : .fixed(0)
+            uniformBottomCorners: inset > 0 ? .concentric(minimum: .fixed(KraxlerDesign.minimumCardBottomRadius)) : .fixed(0)
         )
         let progress = min(1, max(0, 1 - inset / KraxlerDesign.halfCardInset))
         let opacity = 0.18 + 0.82 * progress
+        let backing = KraxlerDesign.screenBackground.mix(with: KraxlerDesign.cardBackground, by: progress)
         content
             .environment(\.cardExpansion, progress)
             .clipShape(shape)
             .background {
                 Color.clear.glassEffect(.regular, in: shape)
-                    .overlay(shape.fill(KraxlerDesign.cardBackground.opacity(opacity)))
+                    .overlay(shape.fill(backing.opacity(opacity)))
                 // Cover the glass rim too. Making this a separate shape keeps
                 // the glass concentric with the display while the card floats.
                 UnevenRoundedRectangle(topLeadingRadius: KraxlerDesign.cardTopRadius,
@@ -230,6 +239,7 @@ struct MapCardActions {
 extension EnvironmentValues {
     // Stable across a drag, including the floating card's side margins.
     @Entry var mapCardWidth: CGFloat?
+    @Entry var cardPageOutline: CardPageOutline?
     @Entry var mapCardBottomInset: CGFloat = 0
     @Entry var isMapCardExpanded = true
     @Entry var mapBackdropBlur: CGFloat = 0

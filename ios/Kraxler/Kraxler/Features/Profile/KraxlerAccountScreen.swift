@@ -27,7 +27,7 @@ struct KraxlerAccountScreen: View {
                         signOutErrorMessage = error.localizedDescription
                     }
                 } label: {
-                    KraxlerSettingsLabel(title: "Sign out", systemImage: "rectangle.portrait.and.arrow.right",
+                    KraxlerSettingsLabel(title: "Sign Out", systemImage: "rectangle.portrait.and.arrow.right",
                                          color: KraxlerDesign.warning)
                         .foregroundStyle(KraxlerDesign.warning)
                 }
@@ -40,7 +40,7 @@ struct KraxlerAccountScreen: View {
                     Button(role: .destructive) {
                         session.showDeletion = true
                     } label: {
-                        KraxlerSettingsLabel(title: "Delete account", systemImage: "trash", color: KraxlerDesign.warning)
+                        KraxlerSettingsLabel(title: "Delete Account", systemImage: "trash", color: KraxlerDesign.warning)
                             .foregroundStyle(KraxlerDesign.warning)
                     }
                     .accessibilityIdentifier("profile-delete-account")
@@ -77,7 +77,7 @@ struct KraxlerAccountScreen: View {
         // The navigation destination hosts its own accessibility tree.
         .accessibilityHidden(session.showDeletion)
         .alert(
-            "Sign out failed",
+            "Sign Out Failed",
             isPresented: Binding(
                 get: { signOutErrorMessage != nil },
                 set: { if !$0 { signOutErrorMessage = nil } }
@@ -112,7 +112,7 @@ struct KraxlerAccountScreen: View {
                     store.value = $0
                 }
             } label: {
-                KraxlerSettingsLabel(title: "Edit account", systemImage: "pencil")
+                KraxlerSettingsLabel(title: "Edit Profile", systemImage: "pencil")
             }
             .disabled(store.value == nil)
             .accessibilityIdentifier("profile-edit")
@@ -121,7 +121,7 @@ struct KraxlerAccountScreen: View {
                 NavigationLink {
                     ChangeEmailScreen(current: email, closeCard: closeCard)
                 } label: {
-                    KraxlerSettingsLabel(title: "Change email", systemImage: "envelope")
+                    KraxlerSettingsLabel(title: "Change Email", systemImage: "envelope")
                 }
                 .accessibilityIdentifier("profile-change-email")
             }

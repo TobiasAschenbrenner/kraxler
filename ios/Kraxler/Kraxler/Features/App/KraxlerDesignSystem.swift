@@ -27,8 +27,10 @@ enum KraxlerDesign {
         })
     }
 
-    static let cardBackground = cardColor(.systemBackground)
-    static let sectionBackground = cardColor(.secondarySystemBackground)
+    static let screenBackground = cardColor(.systemBackground)
+    static let screenControlBackground = cardColor(.secondarySystemBackground).opacity(0.66)
+    static let cardBackground = cardColor(.systemGroupedBackground)
+    static let sectionBackground = cardColor(.secondarySystemGroupedBackground)
     static let pagePadding: CGFloat = 20
     static let halfCardInset: CGFloat = 8
     static let cardRadius: CGFloat = 22
@@ -51,13 +53,13 @@ enum KraxlerDesign {
     static let sectionGroupSpacing: CGFloat = 24
     static let grabberHeight = pagePadding
     static let cardTopRadius = pagePadding + controlSize / 2
+    static let minimumCardBottomRadius: CGFloat = 32
     static func headerAnimation(compacting: Bool, reduceMotion: Bool) -> Animation? {
         reduceMotion ? nil : .easeOut(duration: compacting ? 0.19 : 0.13)
     }
 
     static let cardTitle: Font = .largeTitle.bold()
     static let cardSubtitle: Font = .footnote.weight(.medium)
-    static let navigationTitle: Font = .title3.weight(.semibold)
 
     // Native sheets elevate system colors in dark mode. Keep the same palette
     // as the cards on the map while respecting appearance and contrast settings.
@@ -83,7 +85,7 @@ struct KraxlerScreenBackground: View {
 
     var body: some View {
         ZStack {
-            KraxlerDesign.cardBackground
+            KraxlerDesign.screenBackground
 
             if showsTopography {
                 KraxlerTopographicPattern()
@@ -127,18 +129,44 @@ private struct KraxlerTopographicPattern: View {
     }
 }
 
+enum CardHeadingStyle {
+    case expanded, compact, subtitle
+}
+
 private struct CardHeadingFont: ViewModifier {
     @ScaledMetric(relativeTo: .largeTitle) private var expandedSize: CGFloat = 30
-    let compact: Bool
+    @ScaledMetric(relativeTo: .headline) private var compactSize: CGFloat = 18
+    let style: CardHeadingStyle
 
     func body(content: Content) -> some View {
-        content.font(compact ? KraxlerDesign.navigationTitle : .system(size: expandedSize, weight: .bold))
+        let font: Font = switch style {
+        case .expanded: .system(size: expandedSize, weight: .bold)
+        case .compact: .system(size: compactSize, weight: .semibold)
+        case .subtitle: KraxlerDesign.cardSubtitle
+        }
+        content.font(font)
     }
 }
 
 extension View {
-    func cardHeadingFont(compact: Bool) -> some View {
-        modifier(CardHeadingFont(compact: compact))
+    func cardHeadingFont(_ style: CardHeadingStyle) -> some View {
+        modifier(CardHeadingFont(style: style))
+    }
+}
+
+struct CardRowIcon: View {
+    let name: String
+    var color: Color = KraxlerDesign.accent
+    @ScaledMetric(relativeTo: .body) private var size = 21.0
+
+    var body: some View {
+        Image(systemName: name)
+            .resizable()
+            .scaledToFit()
+            .foregroundStyle(color)
+            .frame(width: min(size, 24), height: min(size, 24))
+            .frame(width: 24)
+            .accessibilityHidden(true)
     }
 }
 
@@ -151,9 +179,7 @@ struct KraxlerSettingsLabel: View {
         Label {
             Text(title)
         } icon: {
-            Image(systemName: systemImage)
-                .foregroundStyle(color)
-                .frame(width: 24)
+            CardRowIcon(name: systemImage, color: color)
         }
     }
 }

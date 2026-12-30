@@ -68,7 +68,7 @@ struct MarkerCard: View {
         }
         .scrollingCardHeader(centersTitle: true) {
             CardTitleHeader(
-                title: areas.isEmpty ? "Routes" : (routes.isEmpty ? "Climbing areas" : "Nearby climbs"),
+                title: areas.isEmpty ? "Routes" : (routes.isEmpty ? "Climbing Areas" : "Nearby Climbs"),
                 identifier: areas.isEmpty ? "route-group" : "area-group", closeCard: closeCard
             )
         }

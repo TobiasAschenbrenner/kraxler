@@ -11,17 +11,16 @@ struct MapHandSection: View {
     @AppStorage(MapHand.storageKey) private var hand = MapHand.right
 
     var body: some View {
-        Section("Map controls") {
-            VStack(alignment: .leading, spacing: KraxlerDesign.controlSpacing) {
-                KraxlerSettingsLabel(title: "Preferred hand", systemImage: "hand.raised")
-                Picker("Preferred hand", selection: $hand) {
-                    ForEach(MapHand.allCases) { choice in
-                        Text(choice.rawValue.capitalized).tag(choice)
-                    }
+        Section("Map Controls") {
+            Picker("Map Controls", selection: $hand) {
+                ForEach(MapHand.allCases) { choice in
+                    Text(choice.rawValue.capitalized).tag(choice)
                 }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("preferred-hand")
             }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .accessibilityLabel("Map Controls")
+            .accessibilityIdentifier("preferred-hand")
             .padding(.vertical, 8)
         }
         .listRowBackground(CardSectionFill(\.group))

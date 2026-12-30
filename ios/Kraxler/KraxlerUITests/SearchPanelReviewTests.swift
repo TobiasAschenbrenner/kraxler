@@ -2,6 +2,67 @@ import XCTest
 
 final class SearchPanelReviewTests: XCTestCase {
     @MainActor
+    func testAreaAndRouteKeepSearchHeightAndReturnToResults() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark")
+        app.buttons["map-search-button"].tap()
+        let field = app.textFields["map-search-field"]
+        waitForStablePosition(of: field)
+        field.tap()
+        field.typeText("cuvier")
+        let handle = app.buttons["Sheet Grabber"].firstMatch
+        let area = app.buttons["search-area-cuvier"]
+        let route = app.buttons["search-route-marie-rose"]
+        XCTAssertTrue(route.waitForExistence(timeout: 6))
+
+        for height in ["Expanded", "Collapsed"] {
+            if height == "Collapsed" { handle.tap() }
+            waitForStablePosition(of: handle)
+            XCTAssertEqual(handle.value as? String, height)
+            let top = handle.frame.minY
+            for (result, backID, detailID) in [
+                (area, "search-area-back", "route-link-marie-rose"),
+                (route, "search-route-back", "route-show-area")
+            ] {
+                let rowTop = result.frame.minY
+                result.tap()
+                let back = app.buttons[backID]
+                waitForStablePosition(of: back)
+                assertCardButton(back)
+                XCTAssertFalse(field.exists)
+                XCTAssertFalse(app.keyboards.firstMatch.exists)
+                XCTAssertTrue(app.buttons[detailID].waitForExistence(timeout: 5))
+                XCTAssertEqual(handle.value as? String, height)
+                XCTAssertEqual(handle.frame.minY, top, accuracy: 1)
+                if backID == "search-area-back" {
+                    let start = app.coordinate(withNormalizedOffset: .zero)
+                        .withOffset(CGVector(dx: app.frame.midX, dy: back.frame.midY))
+                    for dx: CGFloat in [-132, 100] {
+                        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: dx, dy: 0)),
+                                    withVelocity: XCUIGestureVelocity(rawValue: 160), thenHoldForDuration: 0.8)
+                        XCTAssertTrue(back.isHittable)
+                        XCTAssertEqual(handle.frame.minY, top, accuracy: 1)
+                    }
+                }
+                back.tap()
+                waitForStablePosition(of: field)
+                XCTAssertEqual(field.value as? String, "cuvier")
+                XCTAssertFalse(app.keyboards.firstMatch.exists)
+                XCTAssertEqual(handle.frame.minY, top, accuracy: 1)
+                XCTAssertEqual(result.frame.minY, rowTop, accuracy: 1)
+                XCTAssertFalse(app.buttons[detailID].exists)
+            }
+        }
+
+        route.tap()
+        let close = app.buttons["search-route-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 4))
+        close.tap()
+        XCTAssertTrue(handle.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["map-search-button"].isHittable)
+    }
+
+    @MainActor
     func testFloatingSearchInBothAppearances() throws {
         continueAfterFailure = false
         for appearance in ["light", "dark"] {
@@ -49,7 +110,11 @@ final class SearchPanelReviewTests: XCTestCase {
             XCTAssertFalse(app.staticTexts["Search"].exists)
             XCTAssertLessThan(handle.frame.minY, collapsedTop - 100)
             XCTAssertEqual(panel.frame.maxY, restingBottom + 8, accuracy: 2)
+            XCTAssertEqual(panel.frame.maxY, app.frame.maxY, accuracy: 1)
             XCTAssertEqual(handle.frame.minY, expandedTop, accuracy: 2)
+            let area = app.buttons["search-area-cuvier"]
+            let route = app.buttons["search-route-marie-rose"]
+            XCTAssertEqual(area.frame.height, route.frame.height, accuracy: 1)
             captureCard("\(appearance)-search-typing")
             // With a hardware keyboard, XCTest still exposes an off-screen keyboard.
             let keyboard = app.keyboards.firstMatch.frame.intersection(app.frame)

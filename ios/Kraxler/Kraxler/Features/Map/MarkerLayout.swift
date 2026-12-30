@@ -34,49 +34,42 @@ nonisolated enum ClimbingMarker: Identifiable, Hashable {
     }
 }
 
-nonisolated enum MarkerLayout {
+nonisolated struct MarkerLayout {
     static let routeZoom = 16.0
     static let areaDetailZoom = routeZoom + 1
     static let startZoom = routeZoom + 4
     static let prefetchZoom = routeZoom - 1
     static let spacing = 52.0
 
-    static func markers(
-        areas: [ClimbingArea], routes: [MapRoute], filters: RouteFilters, zoom: Double,
-        focusedStart: MapRoute? = nil
-    ) -> [ClimbingMarker] {
-        var grid = MarkerGrid(zoom: zoom, spacing: spacing)
-        let orderedAreas = areas.sorted { $0.id < $1.id }
+    private let overview: [ClimbingArea]
+    private let detail: [ClimbingArea]
+    private let starts: [MapRoute]
 
-        // At area zoom, only an active filter needs to inspect routes. Keep
-        // just the matching IDs instead of copying every route into a group.
-        if zoom < routeZoom {
-            if filters.isEmpty {
-                for area in orderedAreas { grid.add(area: area) }
-            } else {
-                let matches = routes.lazy.filter { $0.route.matches(filters) }
-                let ids = Set(matches.map(\.climbingAreaId))
-                for area in orderedAreas where ids.contains(area.id) { grid.add(area: area) }
-            }
-            return grid.markers
-        }
-
-        // A route explicitly opened from Search or Library may be outside
-        // the current filters or still waiting on the map's network request.
-        if let focusedStart, focusedStart.hasVerifiedStart { grid.add(route: focusedStart) }
+    // Filter and sort once per data or selection change, outside the camera animation.
+    init(areas: [ClimbingArea], routes: [MapRoute], filters: RouteFilters) {
         let matches = filters.isEmpty ? routes : routes.filter { $0.route.matches(filters) }
-        let byArea = Dictionary(grouping: matches, by: \.climbingAreaId)
-        for area in orderedAreas {
-            let matching = byArea[area.id] ?? []
-            guard filters.isEmpty || !matching.isEmpty else { continue }
-            // Inherited sector and area coordinates are never precise route starts.
-            if matching.isEmpty || matching.contains(where: { !$0.hasVerifiedStart }) {
-                grid.add(area: area)
-            }
+        let parents = Set(matches.lazy.map(\.climbingAreaId))
+        let inherited = Set(matches.lazy.filter { !$0.hasVerifiedStart }.map(\.climbingAreaId))
+        overview = areas.filter { filters.isEmpty || parents.contains($0.id) }.sorted { $0.id < $1.id }
+        detail = overview.filter { !parents.contains($0.id) || inherited.contains($0.id) }
+        starts = matches.filter(\.hasVerifiedStart).sorted { $0.id < $1.id }
+    }
+
+    func markers(in bounds: MapBounds, zoom: Double, focusedStart: MapRoute? = nil) -> [ClimbingMarker] {
+        var grid = MarkerGrid(zoom: zoom, spacing: Self.spacing)
+        let showsStarts = zoom >= Self.routeZoom
+        // A start selected from Search or Library keeps priority over nearby pins.
+        if showsStarts, let focusedStart, focusedStart.hasVerifiedStart {
+            grid.add(route: focusedStart)
         }
-        // A start may be inside the window even when its parent is outside.
-        for start in matches.filter(\.hasVerifiedStart).sorted(by: { $0.id < $1.id }) {
-            if start.id != focusedStart?.id { grid.add(route: start) }
+        for area in showsStarts ? detail : overview where bounds.contains(area.location) {
+            grid.add(area: area)
+        }
+        // A start can be in view even when its parent is far away.
+        if showsStarts {
+            for start in starts where bounds.contains(start.route.location) && start.id != focusedStart?.id {
+                grid.add(route: start)
+            }
         }
         return grid.markers
     }

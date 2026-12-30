@@ -4,6 +4,7 @@ import SwiftUI
 struct CardName: View {
     let name: String
     var showsBrandMark = false
+    var alignmentProgress: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -12,7 +13,7 @@ struct CardName: View {
             if reduceMotion {
                 label.truncationMode(.tail)
             } else {
-                OverflowingName(name: name, label: label).id(name)
+                OverflowingName(name: name, label: label, alignmentProgress: alignmentProgress).id(name)
             }
         }
         .lineLimit(1)
@@ -33,17 +34,46 @@ struct CardName: View {
 private struct OverflowingName<Label: View>: View {
     let name: String
     let label: Label
+    let alignmentProgress: CGFloat
     @Environment(\.layoutDirection) private var direction
     @State private var labelWidth: CGFloat = 0
-    @State private var offset: CGFloat = 0
-    @State private var fadeLeading = false
+    @State private var scrollStart: Date?
+    @State private var heldOffset: CGFloat = 0
 
     private let gap: CGFloat = 36
     private let speed: CGFloat = 29
+    private var distance: CGFloat { labelWidth + gap }
+
+    private func offset(at time: Date) -> CGFloat {
+        guard let scrollStart else { return heldOffset }
+        return min(distance, max(0, time.timeIntervalSince(scrollStart) * speed))
+    }
 
     var body: some View {
+        TimelineView(.animation(paused: scrollStart == nil)) { tick in
+            let position = offset(at: tick.date)
+            let nearestStart = position > distance / 2 ? distance : 0
+            let visible = position + (nearestStart - position) * alignmentProgress
+            scrollingLabel(offset: visible)
+        }
+        .task(id: alignmentProgress > 0 ? 0 : labelWidth) {
+            heldOffset = offset(at: Date())
+            scrollStart = nil
+            guard alignmentProgress == 0, labelWidth > 0, heldOffset < distance else { return }
+            do {
+                if heldOffset == 0 { try await Task.sleep(for: .seconds(1.35)) }
+                scrollStart = Date().addingTimeInterval(-heldOffset / speed)
+                try await Task.sleep(for: .seconds((distance - heldOffset) / speed))
+                heldOffset = distance
+                scrollStart = nil
+            } catch { return }
+        }
+    }
+
+    private func scrollingLabel(offset: CGFloat) -> some View {
+        let edgeOpacity = 1 - min(1, offset / (speed * 0.3), (distance - offset) / (speed * 0.4))
         // Only the original label takes up space and is read by VoiceOver.
-        Text(name)
+        return Text(name)
             .foregroundStyle(.clear)
             .frame(maxWidth: .infinity)
             .overlay(alignment: .leading) {
@@ -58,7 +88,7 @@ private struct OverflowingName<Label: View>: View {
             }
             .mask {
                 HStack(spacing: 0) {
-                    LinearGradient(colors: [fadeLeading ? .clear : .black, .black],
+                    LinearGradient(colors: [.black.opacity(edgeOpacity), .black],
                                    startPoint: .leading, endPoint: .trailing)
                         .frame(width: 16)
                     Rectangle()
@@ -70,19 +100,5 @@ private struct OverflowingName<Label: View>: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(name))
             .accessibilityAddTraits(.isStaticText)
-            .task(id: labelWidth) {
-                offset = 0
-                fadeLeading = false
-                guard labelWidth > 0 else { return }
-                let distance = labelWidth + gap
-                let duration = Double(distance / speed)
-                do {
-                    try await Task.sleep(for: .seconds(1.35))
-                    withAnimation(.linear(duration: duration)) { offset = distance }
-                    withAnimation(.easeIn(duration: 0.3)) { fadeLeading = true }
-                    try await Task.sleep(for: .seconds(max(0, duration - 0.4)))
-                    withAnimation(.easeOut(duration: 0.4)) { fadeLeading = false }
-                } catch { return }
-            }
     }
 }

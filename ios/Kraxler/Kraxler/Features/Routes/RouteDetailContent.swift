@@ -1,5 +1,81 @@
 import SwiftUI
 
+struct RouteTitleTransition {
+    let firstLine: CGFloat
+    let lowerLines: CGFloat
+    let scrollingLine: CGFloat
+    let extraHeightFraction: CGFloat
+    let alignment: CGFloat
+
+    init(expansion: CGFloat) {
+        // Bring the start of a scrolling name into place before blending the
+        // first line. The same positions apply if the drag reverses.
+        alignment = Self.fraction(expansion, in: 0...0.3)
+        let phase = Self.fraction(expansion, in: 0.15...0.8)
+        lowerLines = Self.fraction(phase, in: 0.5...1)
+        firstLine = Self.fraction(phase, in: 0.25...0.5)
+        extraHeightFraction = Self.fraction(phase, in: 0...0.5)
+        scrollingLine = 1 - firstLine
+    }
+
+    private static func fraction(_ value: CGFloat, in range: ClosedRange<CGFloat>) -> CGFloat {
+        min(1, max(0, (value - range.lowerBound) / (range.upperBound - range.lowerBound)))
+    }
+}
+
+private struct OverflowingRouteTitle: View {
+    let name: String
+    let compact: Bool
+    @Environment(\.cardExpansion) private var expansion
+
+    var body: some View {
+        let state = RouteTitleTransition(expansion: expansion ?? (compact ? 0 : 1))
+        TitleLayout(growth: state.extraHeightFraction) {
+            Text(name)
+                .fixedSize(horizontal: false, vertical: true)
+                .textRenderer(TitleLines(first: state.firstLine, rest: state.lowerLines))
+            if state.scrollingLine > 0 {
+                CardName(name: name, alignmentProgress: state.alignment)
+                    .opacity(state.scrollingLine)
+                    .blendMode(.plusLighter)
+                    .transition(.identity)
+            }
+        }
+        .compositingGroup()
+    }
+
+    private struct TitleLines: TextRenderer {
+        let first: CGFloat
+        let rest: CGFloat
+
+        func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+            for (index, line) in layout.enumerated() {
+                var layer = context
+                layer.opacity *= index == 0 ? first : rest
+                layer.draw(line)
+            }
+        }
+    }
+
+    private struct TitleLayout: Layout {
+        let growth: CGFloat
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            let wrapped = subviews[0].sizeThatFits(proposal)
+            guard subviews.count > 1 else { return wrapped }
+            let single = subviews[1].sizeThatFits(proposal)
+            return CGSize(width: max(single.width, wrapped.width),
+                          height: single.height + (wrapped.height - single.height) * growth)
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            for view in subviews {
+                view.place(at: bounds.origin, proposal: proposal)
+            }
+        }
+    }
+}
+
 struct RouteDetailContent<Actions: View>: View {
     let route: ClimbingRoute
     let localTopoURLs: [String: URL]
@@ -46,7 +122,8 @@ struct RouteDetailContent<Actions: View>: View {
                 }
 
                 if !missingDownload, let topos = route.topos, !topos.isEmpty {
-                    RouteTopoSection(topos: topos, localImageURLs: localTopoURLs)
+                    let photos = topos.map { TopoPhoto(topo: $0, localURL: localTopoURLs[$0.id]) }
+                    RouteTopoSection(photos: photos).id(photos)
                 }
 
                 if !route.styles.isEmpty {
@@ -81,19 +158,13 @@ struct RouteDetailContent<Actions: View>: View {
 
     private var routeHeader: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Group {
-                if compact {
-                    CardName(name: route.name)
-                } else {
-                    Text(route.name)
-                }
-            }
-            .font(KraxlerDesign.cardTitle)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { titleHeight = $0 }
-            .accessibilityIdentifier("route-detail-name")
-            .opacity(expanded && titleUnderHeader ? 0 : 1)
-            .accessibilityHidden(expanded && titleUnderHeader)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: titleUnderHeader)
+            routeTitle
+                .font(KraxlerDesign.cardTitle)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { titleHeight = $0 }
+                .accessibilityIdentifier("route-detail-name")
+                .opacity(expanded && titleUnderHeader ? 0 : 1)
+                .accessibilityHidden(expanded && titleUnderHeader)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: titleUnderHeader)
 
             HStack(spacing: 8) {
                 Text(route.grade.value)
@@ -112,10 +183,21 @@ struct RouteDetailContent<Actions: View>: View {
         }
     }
 
+    private var routeTitle: some View {
+        ViewThatFits(in: .horizontal) {
+            Text(route.name).fixedSize(horizontal: true, vertical: false)
+            OverflowingRouteTitle(name: route.name, compact: compact)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(route.name))
+        .accessibilityAddTraits(.isStaticText)
+    }
+
     private var facts: some View {
         HStack(spacing: 0) {
             fact(
-                title: "Grade system",
+                title: "Grade System",
                 value: route.grade.system.displayName,
                 systemImage: "chart.bar"
             )

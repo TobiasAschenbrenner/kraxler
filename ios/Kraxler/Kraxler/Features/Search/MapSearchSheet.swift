@@ -1,18 +1,64 @@
 import CoreLocation
 import SwiftUI
 
+enum SearchSelection: Hashable {
+    case area(ClimbingArea)
+    case route(SearchRoute)
+
+    var location: GeoJSONPoint? {
+        switch self {
+        case .area(let area): area.location
+        case .route(let route): route.mapLocation
+        }
+    }
+
+    var selectedArea: ClimbingArea? {
+        if case .area(let area) = self { return area }
+        return nil
+    }
+
+    var routeID: String? {
+        if case .route(let route) = self { return route.id }
+        return nil
+    }
+}
+
+struct SearchNavigation {
+    var path = NavigationPath() {
+        didSet {
+            if path.count < oldValue.count { selection = nil }
+        }
+    }
+    private(set) var selection: SearchSelection?
+
+    mutating func open(_ result: SearchSelection) {
+        guard selection == nil else { return }
+        selection = result
+        path.append(result)
+    }
+}
+
 struct MapSearchSheet: View {
-    private struct SearchRequest: Equatable {
+    private struct SearchKey: Equatable {
         let query: String
+        let scope: ClimbingRepository.SearchScope
+    }
+
+    private struct SearchRequest: Equatable {
+        let key: SearchKey
         let connectionRevision: Int
         let retry: Int
     }
 
     private enum SearchState {
-        case idle
         case loading
-        case loaded(SearchResults, ClimbingContentSource)
+        case loaded([ClimbingArea], [SearchRoute], ClimbingContentSource)
         case failed(String)
+
+        var hasResults: Bool {
+            if case .loaded = self { return true }
+            return false
+        }
     }
 
     let climbingRepository: ClimbingRepository
@@ -21,81 +67,65 @@ struct MapSearchSheet: View {
     let preferences: ClimbingPreferences
     let location: CLLocation?
     @Binding var query: String
-    @Binding var selectedRoute: SearchRoute?
-    let listExpanded: Bool
+    @Binding var navigation: SearchNavigation
     let closeCard: () -> Void
-    let onSelectArea: (ClimbingArea) -> Void
+    let areaDetail: (ClimbingArea) -> AreaDetailSheet
 
     @Environment(\.cardSections) private var sections
     @State private var retry = 0
-    @State private var path = NavigationPath()
-    @State private var searchState: SearchState = .idle
+    @State private var searchKey: SearchKey?
+    @State private var searchState: SearchState = .loading
     @FocusState private var isSearchFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some View {
-        navigationContent
-            // Start fading as soon as the path changes. During a paused
-            // swipe the root is visible too, but the field stays hidden until
-            // the pop commits. The capsule never slides with either page.
-            .overlayPreferenceValue(CardNavigationControls.self) { controls in
-                // The root Close button is present before the stack publishes
-                // its first header. Show the field on that same layout pass.
-                let visible = path.isEmpty && selectedRoute == nil
-                    && (controls?.backPhase ?? .idle) == .idle && controls?.backID == nil
-                ZStack {
-                    if visible {
-                        searchField
-                            .transition(.opacity)
-                    }
-                }
-                .animation(reduceMotion ? nil : .easeInOut(duration: visible ? 0.18 : 0.13), value: visible)
-                .padding(.trailing, KraxlerDesign.controlSize + KraxlerDesign.controlSpacing)
-                .padding(.horizontal, KraxlerDesign.pagePadding)
-                .padding(.top, KraxlerDesign.grabberHeight)
-                .frame(maxHeight: .infinity, alignment: .top)
-            }
-            .cardInputFocus($isSearchFocused, inactive: false)
-            .task(id: SearchRequest(
-                query: query, connectionRevision: climbingRepository.connectionRevision, retry: retry
-            )) {
-                await search()
-            }
+    private var request: SearchRequest {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let key = SearchKey(query: text, scope: climbingRepository.searchScope)
+        return SearchRequest(key: key, connectionRevision: climbingRepository.connectionRevision, retry: retry)
     }
 
-    // Putting lists and routes on the same clear stack keeps the query and
-    // scroll position alive beneath an interactive Back gesture.
-    private var navigationContent: some View {
-        NavigationStack(path: $path) {
+    var body: some View {
+        let current = request
+        NavigationStack(path: $navigation.path) {
             ZStack { content }
-                .environment(\.isMapCardExpanded, listExpanded)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .safeAreaInset(edge: .top, spacing: 0) { searchHeader }
                 .scrollEdgeEffectHidden(for: .top)
                 .cardPageBackground()
+                .searchPageControls()
                 .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(for: SearchRoute.self) { route in
-                    RouteDetailScreen(
-                        routeID: route.id,
-                        climbingRepository: climbingRepository,
-                        initialRoute: route.route,
-                        area: route.area,
-                        header: RouteCardHeader(origin: "search", closeCard: closeCard),
-                        personalRoutesStore: personalRoutesStore
-                    )
-                    .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: SearchSelection.self) { result in
+                    detail(result)
+                        .searchPageControls()
+                        .toolbar(.hidden, for: .navigationBar)
                 }
         }
-        .onChange(of: path.count) { previous, current in
-            if current < previous { selectedRoute = nil }
+        .cardInputFocus($isSearchFocused, inactive: false)
+        .task(id: current) { await search(current) }
+    }
+
+    @ViewBuilder
+    private func detail(_ result: SearchSelection) -> some View {
+        switch result {
+        case .area(let area):
+            areaDetail(area)
+        case .route(let route):
+            RouteDetailScreen(
+                routeID: route.id,
+                climbingRepository: climbingRepository,
+                initialRoute: route.route,
+                area: route.area,
+                header: RouteCardHeader(origin: "search", closeCard: closeCard),
+                personalRoutesStore: personalRoutesStore
+            )
         }
     }
 
-    private func openRoute(_ route: SearchRoute) {
-        // Append to the current path so Back from a recent route returns
-        // to the full Recents list, including its original scroll position.
-        path.append(route)
-        selectedRoute = route
+    private func open(_ result: SearchSelection) {
+        isSearchFocused = false
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) {
+            navigation.open(result)
+        }
     }
 
     private var searchHeader: some View {
@@ -103,7 +133,7 @@ struct MapSearchSheet: View {
             isSearchFocused = false
             closeCard()
         }) {
-            Color.clear.frame(height: KraxlerDesign.controlSize)
+            searchField
         }
     }
 
@@ -148,35 +178,40 @@ struct MapSearchSheet: View {
 
     @ViewBuilder
     private var content: some View {
-        switch searchState {
-        case .idle:
+        if request.key.query.count < 2 {
             SearchLanding(
                 repository: climbingRepository,
                 history: history,
                 preferences: preferences.payload(onboarding: nil),
                 ticked: Set((personalRoutesStore?.routes ?? []).filter(\.isTicked).map(\.routeId)),
                 location: location,
-                path: $path,
+                path: $navigation.path,
                 dismissKeyboard: { isSearchFocused = false },
-                openArea: onSelectArea,
-                openRoute: openRoute,
+                open: open,
                 closeCard: closeCard
             )
+        } else {
+            results
+        }
+    }
 
+    @ViewBuilder
+    private var results: some View {
+        switch searchKey == request.key ? searchState : .loading {
         case .loading:
             RouteListPlaceholder(label: "Searching…")
 
-        case .loaded(let results, .offline) where results.isEmpty:
+        case .loaded(let areas, let routes, .offline) where areas.isEmpty && routes.isEmpty:
             ContentUnavailableView(
-                "No matches in downloads",
+                "No Matches in Downloads",
                 systemImage: "arrow.down.circle",
                 description: Text("Connect to search all climbing areas and routes.")
             )
 
-        case .loaded(let results, .remote) where results.isEmpty:
+        case .loaded(let areas, let routes, .remote) where areas.isEmpty && routes.isEmpty:
             ContentUnavailableView.search(text: query)
 
-        case .loaded(let results, let source):
+        case .loaded(let areas, let routes, let source):
             List {
                 if source == .offline {
                     Label("Searching downloaded areas", systemImage: "arrow.down.circle.fill")
@@ -187,17 +222,17 @@ struct MapSearchSheet: View {
                         .id("offline-search-indicator")
                 }
 
-                if !results.areas.isEmpty {
+                if !areas.isEmpty {
                     Section("Areas") {
-                        ForEach(results.areas) { area in
+                        ForEach(areas) { area in
                             Button {
-                                isSearchFocused = false
                                 history.record(area: area, fromMap: false)
-                                onSelectArea(area)
+                                open(.area(area))
                             } label: {
                                 SearchAreaRow(area: area)
                             }
                             .buttonStyle(.plain)
+                            .listRowInsets(EdgeInsets())
                             .accessibilityIdentifier("search-area-\(area.id)")
                         }
                     }
@@ -205,19 +240,20 @@ struct MapSearchSheet: View {
                     .id("area-results")
                 }
 
-                if !results.routes.isEmpty {
+                if !routes.isEmpty {
                     Section("Routes") {
-                        ForEach(results.routes) { route in
+                        ForEach(routes) { item in
                             Button {
-                                isSearchFocused = false
-                                history.record(route: route, parentID: nil)
-                                openRoute(SearchRoute(route: route, area: nil))
+                                if let route = item.route {
+                                    history.record(route: route, parentID: item.area?.id)
+                                }
+                                open(.route(item))
                             } label: {
-                                SearchRouteRow(route: route)
-                                    .contentShape(Rectangle())
+                                DiscoveryRow(route: item)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityIdentifier("search-route-\(route.id)")
+                            .listRowInsets(EdgeInsets())
+                            .accessibilityIdentifier("search-route-\(item.id)")
                         }
                     }
                     .listRowBackground(sections.group)
@@ -225,7 +261,7 @@ struct MapSearchSheet: View {
                 }
             }
             .cardScrolling(firstRow: source == .offline ? "offline-search-indicator"
-                : results.areas.isEmpty ? "route-results" : "area-results")
+                : areas.isEmpty ? "route-results" : "area-results")
             .listStyle(.insetGrouped)
             .listSectionSpacing(.compact)
             .scrollDismissesKeyboard(.interactively)
@@ -233,11 +269,11 @@ struct MapSearchSheet: View {
 
         case .failed(let message):
             ContentUnavailableView {
-                Label("Search unavailable", systemImage: "wifi.exclamationmark")
+                Label("Search Unavailable", systemImage: "wifi.exclamationmark")
             } description: {
                 Text(message)
             } actions: {
-                Button("Try again") {
+                Button("Try Again") {
                     retry += 1
                 }
                 .buttonStyle(KraxlerPillButtonStyle())
@@ -245,26 +281,60 @@ struct MapSearchSheet: View {
         }
     }
 
-    private func search() async {
-        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        guard trimmedQuery.count >= 2 else {
-            searchState = .idle
+    private func search(_ current: SearchRequest) async {
+        guard !Task.isCancelled else { return }
+        let key = current.key
+        let edited = searchKey?.query != key.query
+        let refreshing = searchKey == key && searchState.hasResults
+        searchKey = key
+        guard key.query.count >= 2 else {
+            searchState = .loading
             return
         }
 
+        if !refreshing { searchState = .loading }
         do {
-            searchState = .loading
-            try await Task.sleep(for: .milliseconds(300))
-            let response = try await climbingRepository.search(trimmedQuery)
-            try Task.checkCancellation()
-            searchState = .loaded(response.value, response.source)
+            if edited { try await Task.sleep(for: .milliseconds(300)) }
+            let response = try await climbingRepository.search(key.query)
+            guard !Task.isCancelled, current == request else { return }
+            let routes = climbingRepository.searchRoutes(in: response)
+            searchState = .loaded(response.value.areas, routes, response.source)
         } catch is CancellationError {
             return
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, current == request, !refreshing else { return }
             searchState = .failed("Search could not be completed. Please try again.")
         }
+    }
+}
+
+// Consume these controls on their page so the whole header and its actions
+// follow the native slide, including an interactive swipe that gets cancelled.
+extension View {
+    func searchPageControls() -> some View {
+        overlayPreferenceValue(CardNavigationControls.self) { controls in
+            CardNavigationOverlay(controls: controls)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+        .transformPreference(CardNavigationControls.self) { controls in
+            controls?.backID = nil
+            controls?.close = nil
+        }
+        .overlayPreferenceValue(CardActionPreference.self) { action in
+            if let action { SearchPageAction(action: action) }
+        }
+        .transformPreference(CardActionPreference.self) { $0 = nil }
+    }
+}
+
+private struct SearchPageAction: View {
+    let action: CardAction
+    @Environment(\.cardExpansion) private var expansion
+
+    var body: some View {
+        action
+            .padding(.trailing, -KraxlerDesign.halfCardInset * (1 - (expansion ?? 1)))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
     }
 }
 
@@ -272,56 +342,34 @@ private struct SearchAreaRow: View {
     let area: ClimbingArea
 
     var body: some View {
-        Label {
-            Text(area.name)
-                .font(.headline)
-        } icon: {
-            Image(systemName: area.type.searchSymbolName)
-                .foregroundStyle(KraxlerDesign.accent)
-        }
-        .padding(.vertical, 4)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-    }
-}
-
-private struct SearchRouteRow: View {
-    let route: ClimbingRoute
-
-    var body: some View {
         HStack(spacing: 12) {
+            CardRowIcon(name: "mappin.and.ellipse")
+                .frame(width: 32, height: 32)
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(route.name)
-                        .font(.headline)
-                    Text(route.grade.value)
-                        .font(.headline.monospacedDigit())
-                        .foregroundStyle(KraxlerDesign.accent)
-                }
-                Text(route.discipline.displayName)
-                    .font(.caption)
+                Text(area.name)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Text(area.type.searchTitle)
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-
-            Spacer()
-            Image(systemName: "chevron.forward")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, 4)
+        .searchRowLayout()
     }
 }
 
 private extension ClimbingArea.AreaType {
-    var searchSymbolName: String {
+    var searchTitle: String {
         switch self {
         case .region:
-            "mountain.2.fill"
+            "Region"
         case .climbingArea:
-            "mappin.circle.fill"
+            "Climbing Area"
         case .sector:
-            "figure.climbing"
+            "Sector"
         }
     }
 }

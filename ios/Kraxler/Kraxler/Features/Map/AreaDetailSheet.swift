@@ -1,5 +1,17 @@
 import SwiftUI
 
+enum AreaOrigin {
+    case map, search, downloads
+
+    var backID: String? {
+        switch self {
+        case .map: nil
+        case .search: "search-area-back"
+        case .downloads: "area-downloads-back"
+        }
+    }
+}
+
 struct AreaDetailSheet: View {
     let area: ClimbingArea
     let climbingRepository: ClimbingRepository
@@ -8,7 +20,7 @@ struct AreaDetailSheet: View {
 
     @Binding var filters: RouteFilters
     let closeCard: () -> Void
-    var onBack: (() -> Void)?
+    let origin: AreaOrigin
     var onRoutesLoaded: (([ClimbingRoute]) -> Void)?
 
     @State private var routeLoader = AreaRouteLoader()
@@ -46,8 +58,8 @@ struct AreaDetailSheet: View {
             filters.isEmpty ? routes : routes.filter { $0.matches(filters) }
         }
         let summary = AreaSummaryHeader(
-            area: area, routes: matches, totalCount: filters.isEmpty ? nil : routeLoader.routes?.count,
-            hasBackButton: onBack != nil, filters: $filters, issue: downloadNotice?.issue
+            area: area, routes: matches,
+            origin: origin, filters: $filters, issue: downloadNotice?.issue
         )
         return routeContent(summary: summary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -66,14 +78,14 @@ struct AreaDetailSheet: View {
             }
             .preference(key: CardActionPreference.self,
                         value: isVisible && !destinationVisible && !showsFilters ? .area(areaActions) : nil)
-            .cardBackNavigation(enabled: onBack != nil, action: onBack)
+            .cardBackNavigation(enabled: origin != .map)
             .cardPageBackground()
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $showsFilters) {
                 RouteFilterSheet(
-                    filters: filters, preview: filterPreview, retry: loadRoutes,
+                    filters: $filters, preview: filterPreview, retry: loadRoutes,
                     onBack: { showsFilters = false }
-                ) { filters = $0 }
+                )
                 .onAppear(perform: hideAreaActions)
                 .onDisappear { destinationVisible = false }
             }
@@ -139,22 +151,24 @@ struct AreaDetailSheet: View {
     private var routeStatus: some View {
         switch routeLoader.state {
         case .loading:
-            RouteListPlaceholder(label: "Loading routes…")
+            DelayedPlaceholder(enabled: origin == .search) {
+                RouteListPlaceholder(label: "Loading routes…")
+            }
 
         case .loaded:
             emptyState.padding(.bottom, AreaActionPill.bottomClearance)
 
         case .notAvailableOffline:
-            ContentUnavailableView("Not available offline", systemImage: "wifi.slash")
+            ContentUnavailableView("Not Available Offline", systemImage: "wifi.slash")
 
         case .failed:
             VStack(spacing: 18) {
                 ContentUnavailableView {
-                    Label("Routes unavailable", systemImage: "wifi.exclamationmark")
+                    Label("Routes Unavailable", systemImage: "wifi.exclamationmark")
                 } description: {
                     Text("The routes for \(area.name) could not be loaded.")
                 } actions: {
-                    Button("Try again") { Task { await loadRoutes() } }
+                    Button("Try Again") { Task { await loadRoutes() } }
                         .buttonStyle(KraxlerPillButtonStyle())
                 }
             }
@@ -164,12 +178,12 @@ struct AreaDetailSheet: View {
     @ViewBuilder
     private var emptyState: some View {
         if filters.isEmpty {
-            ContentUnavailableView("No routes yet", systemImage: "figure.climbing")
+            ContentUnavailableView("No Routes Yet", systemImage: "figure.climbing")
         } else {
             ContentUnavailableView {
-                Label("No matching routes", systemImage: "line.3.horizontal.decrease.circle")
+                Label("No Matching Routes", systemImage: "line.3.horizontal.decrease.circle")
             } actions: {
-                Button("Clear filters") { filters = RouteFilters() }
+                Button("Clear Filters") { filters = RouteFilters() }
                     .buttonStyle(KraxlerPillButtonStyle())
             }
         }

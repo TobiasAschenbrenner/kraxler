@@ -59,13 +59,13 @@ extension KraxlerTests {
         let a = mapRoute("a", 11.000001)
         let b = mapRoute("b", 11.000002)
         let inherited = mapRoute("legacy", 11, precision: .area)
-        let markers = MarkerLayout.markers(areas: [area], routes: [a, b, inherited], filters: .init(),
-                                           zoom: MarkerLayout.startZoom, focusedStart: b)
+        let layout = MarkerLayout(areas: [area], routes: [a, b, inherited], filters: .init())
+        let markers = layout.markers(in: .world, zoom: MarkerLayout.startZoom, focusedStart: b)
         #expect(markers == [.areas([area], nearby: [b, a])])
         #expect(markers.first?.focusedStart(id: b.id) == b)
         #expect(markers.first?.focusedStart(id: nil) == nil)
         let store = MapMarkerStore()
-        store.updateZoom(MarkerLayout.startZoom)
+        store.updateWindow(.world, zoom: MarkerLayout.startZoom)
         store.updateFilters(.init(styles: [.crack]))
         store.target = .start(b)
         #expect(store.markers == [.routes([b])])
@@ -81,24 +81,26 @@ extension KraxlerTests {
     func deepFanTargetsEveryMemberAtTheFirstReadableSplit() throws {
         let areas = [crag("a", 9.700), crag("b", 9.709), crag("c", 9.718)]
         let start = 4.75
-        let fan = MarkerLayout.markers(areas: areas, routes: [], filters: .init(), zoom: start)
+        let layout = MarkerLayout(areas: areas, routes: [], filters: .init())
+        let fan = layout.markers(in: .world, zoom: start)
         #expect(fan == [.areas(areas)])
         let split = try #require(MarkerLayout.expansion(for: areas, zoom: start))
         #expect(abs(split.center.longitude - 9.709) < 0.000001)
         #expect(split.zoom > start + 7)
-        let markers = MarkerLayout.markers(areas: areas, routes: [], filters: .init(), zoom: split.zoom)
+        let markers = layout.markers(in: .world, zoom: split.zoom)
         #expect(markers.count == 3)
     }
 
     @Test
     func nearbyAreasFanOutAtTheNextUsefulZoom() throws {
         let areas = [crag("a", 11.25), crag("b", 11.27)]
-        let fan = MarkerLayout.markers(areas: areas.reversed(), routes: [], filters: .init(), zoom: 9)
+        let layout = MarkerLayout(areas: areas.reversed(), routes: [], filters: .init())
+        let fan = layout.markers(in: .world, zoom: 9)
         #expect(fan == [.areas(areas)])
         let next = try #require(MarkerLayout.expansion(for: areas, zoom: 9))
         #expect(next.zoom > 9 && next.zoom < MarkerLayout.routeZoom)
         #expect(abs(next.center.longitude - 11.26) < 0.00001)
-        let split = MarkerLayout.markers(areas: areas, routes: [], filters: .init(), zoom: next.zoom)
+        let split = layout.markers(in: .world, zoom: next.zoom)
         #expect(split.map(\.id) == ["map-area-a", "map-area-b"])
     }
 
@@ -110,7 +112,7 @@ extension KraxlerTests {
         #expect(MarkerLayout.expansion(for: areas, zoom: 10) == nil)
 
         let wrapping = [crag("a", 179.99), crag("b", -179.99)]
-        let markers = MarkerLayout.markers(areas: wrapping, routes: [], filters: .init(), zoom: 9)
+        let markers = MarkerLayout(areas: wrapping, routes: [], filters: .init()).markers(in: .world, zoom: 9)
         #expect(markers == [.areas(wrapping)])
         let next = try #require(MarkerLayout.expansion(for: wrapping, zoom: 9))
         #expect(abs(next.center.longitude) > 179.9)
@@ -123,7 +125,7 @@ extension KraxlerTests {
         let b = mapRoute("b", 11, style: .crack)
         let c = mapRoute("c", 11.0004, style: .slab)
         func layout(_ zoom: Double, _ filters: RouteFilters = .init()) -> [ClimbingMarker] {
-            MarkerLayout.markers(areas: [area], routes: [b, c, a], filters: filters, zoom: zoom)
+            MarkerLayout(areas: [area], routes: [b, c, a], filters: filters).markers(in: .world, zoom: zoom)
         }
         #expect(layout(15.75) == [.areas([area])])
         #expect(layout(16) == [.routes([a, b, c])])
@@ -144,16 +146,44 @@ extension KraxlerTests {
             mapRoute("area", 11, precision: .area),
         ]
         func layout(_ routes: [MapRoute]) -> [ClimbingMarker] {
-            MarkerLayout.markers(areas: [area], routes: routes, filters: .init(), zoom: 19)
+            MarkerLayout(areas: [area], routes: routes, filters: .init()).markers(in: .world, zoom: 19)
         }
         #expect(layout(inherited) == [.areas([area])])
         let separate = mapRoute("exact", 11.008)
         #expect(layout(inherited + [separate]) == [.areas([area]), .routes([separate])])
         // The parent crag can be outside the buffered viewport.
-        let remote = MarkerLayout.markers(areas: [], routes: [separate], filters: .init(), zoom: 19)
+        let remote = MarkerLayout(areas: [], routes: [separate], filters: .init()).markers(in: .world, zoom: 19)
         #expect(remote == [.routes([separate])])
         let same = mapRoute("same", 11)
         #expect(layout(inherited + [same]) == [.areas([area], nearby: [same])])
+    }
+
+    @Test
+    func zoomingIntoAWideFilterCacheOnlyDrawsLocalMarkers() async throws {
+        let store = MapMarkerStore()
+        store.updateWindow(.world, zoom: 5)
+        store.updateAreas([crag("crag", 11), crag("distant", 14)])
+        store.showsFilterPreview = true
+        let wide = try #require(store.routeBounds)
+        let here = mapRoute("here", 11)
+        let there = mapRoute("there", 12)
+        let distant = (0..<1_000).map { mapRoute("distant-\($0)", 14 + Double($0) * 0.001) }
+        await store.loadRoutes(in: wide) { _ in [here, there] + distant }
+        store.updateFilters(.init(styles: [.slab]))
+        store.showsFilterPreview = false
+        let first = MapBounds(west: 10.999, south: 48.999, east: 11.001, north: 49.001)
+        let second = MapBounds(west: 11.999, south: 48.999, east: 12.001, north: 49.001)
+        store.updateWindow(first, zoom: MarkerLayout.routeZoom)
+        #expect(store.markers == [.routes([here])])
+        store.updateWindow(.world, zoom: 5)
+        store.updateFilters(.init())
+        store.updateWindow(first, zoom: MarkerLayout.areaDetailZoom)
+        #expect(store.markers == [.routes([here])])
+        store.updateWindow(second, zoom: MarkerLayout.areaDetailZoom)
+        #expect(store.markers == [.routes([there])])
+        store.updateWindow(first, zoom: MarkerLayout.areaDetailZoom)
+        #expect(store.markers == [.routes([here])])
+        #expect(store.routeBounds == wide)
     }
 
     @Test
@@ -190,10 +220,9 @@ extension KraxlerTests {
     func lateResultCannotOverwriteNewerMapOrErasePinsDuringPan() async throws {
         let store = MapMarkerStore()
         store.updateAreas([crag("crag", 11)])
-        store.updateZoom(18)
         let old = mapRoute("old", 11)
         let current = mapRoute("current", 12)
-        store.updateWindow(MapBounds(west: 10.9, south: 48.9, east: 11.1, north: 49.1))
+        store.updateWindow(MapBounds(west: 10.9, south: 48.9, east: 11.1, north: 49.1), zoom: 18)
         let first = try #require(store.routeBounds)
         await store.loadRoutes(in: first) { _ in [old] }
 
@@ -213,25 +242,22 @@ extension KraxlerTests {
         let store = MapMarkerStore()
         let area = crag("crag", 11)
         store.updateAreas([area])
-        store.updateZoom(17)
         let close = MapBounds(west: 10.99, south: 48.99, east: 11.01, north: 49.01)
-        store.updateWindow(close)
+        store.updateWindow(close, zoom: 17)
         let first = try #require(store.routeBounds)
         let route = mapRoute("old", 11)
         await store.loadRoutes(in: first) { _ in [route] }
         #expect(store.markers == [.routes([route])])
 
         await store.loadRoutes(in: first) { _ in
-            store.updateZoom(9)
-            store.updateWindow(.world)
+            store.updateWindow(.world, zoom: 9)
             return [route]
         }
         #expect(store.routeBounds == nil)
         #expect(store.routeStatus == .idle)
         #expect(store.markers == [.areas([area])])
 
-        store.updateZoom(17)
-        store.updateWindow(close)
+        store.updateWindow(close, zoom: 17)
         #expect(store.routeStatus == .loading)
         #expect(store.markers == [.areas([area])])
     }

@@ -1,5 +1,6 @@
 #if DEBUG
     import Foundation
+    import UIKit
 
     // Deterministic content for UI verification. Release builds never include this transport.
     extension APIClient {
@@ -24,6 +25,22 @@
             base64Encoded:
                 "iVBORw0KGgoAAAANSUhEUgAAAFAAAAA8CAIAAAB+RarbAAAA5ElEQVR4nO3YwQ2DQAxEUYpIsdSwpaS1NJFDpCgCbBDKjGPyV3scrf0uCM00B2cE52D+dn+8ruj90/kJMOCzA3IzYMDtwLkZsAssHfwG+2FRXgtOzIABNwWPj08XYMDXAG+ay8Cewes/EDUsygOWLbQwAwbcHbwwAwYsApsHl7eZgAF/faHaNhMwYMVChfXt/4GlsChf2FfXgBMzYMBNwaOozQQMWAfeNMvBHliU99e3gL3gtRkw4O7g2dtmAr482AlL8rY2EzBgD3jXDBhwO3BuBnwWXAKL8oa++rfAiRkw4GP5J3pWcNGS+ivzAAAAAElFTkSuQmCC"
         )!
+
+        // A tall second photo makes cropping and changes in gallery height visible in tests.
+        fileprivate static let portraitTopo: Data = {
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            return UIGraphicsImageRenderer(size: CGSize(width: 96, height: 160), format: format).pngData { drawing in
+                let context = drawing.cgContext
+                context.setFillColor(UIColor.darkGray.cgColor)
+                context.fill(CGRect(x: 0, y: 0, width: 96, height: 160))
+                context.setStrokeColor(UIColor.yellow.cgColor)
+                context.setLineWidth(4)
+                context.addLines(between: [CGPoint(x: 48, y: 154), CGPoint(x: 74, y: 90),
+                                           CGPoint(x: 35, y: 50), CGPoint(x: 48, y: 6)])
+                context.strokePath()
+            }
+        }()
 
         override class func canInit(with request: URLRequest) -> Bool {
             request.url?.host == "localhost"
@@ -97,6 +114,13 @@
         private var markerTest: Bool { ProcessInfo.processInfo.arguments.contains("-ui-test-markers") }
 
         private var mapAreas: [[String: Any]] {
+            if ProcessInfo.processInfo.arguments.contains("-ui-test-edge-fan") {
+                return (0..<48).map { index in
+                    let longitude = index == 0 ? 6.9 : 7.9
+                    return ["id": "edge-\(index)", "name": "Area \(index)", "type": "climbingArea",
+                            "location": ["type": "Point", "coordinates": [longitude, 51.25]]]
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-ui-test-deep-fan") {
                 return [9.700, 9.709, 9.718].enumerated().map { index, longitude in
                     ["id": "deep-\(index)", "name": "Crag \(index)", "type": "climbingArea",
@@ -175,15 +199,16 @@
             if arguments.contains("-ui-test-gallery") {
                 let numbers: [String] = switch id {
                 case "marie-rose": ["14", "14", "14"]
-                case "dernier-jeu": ["14", "15"]
+                case "dernier-jeu": ["14", "15", "16", "17"]
                 case "scampi-fritti": ["16"]
                 default: []
                 }
                 return numbers.enumerated().map { index, number in
-                    [
+                    let image = index == 1 ? CaptureURLProtocol.portraitTopo : CaptureURLProtocol.topoImage
+                    return [
                         "id": "\(id)-\(index)",
-                        "imageUrl": "data:image/png;base64," + CaptureURLProtocol.topoImage.base64EncodedString(),
-                        "routeNumber": number, "pixelWidth": 80, "pixelHeight": 60,
+                        "imageUrl": "data:image/png;base64," + image.base64EncodedString(),
+                        "routeNumber": number, "pixelWidth": index == 1 ? 96 : 80, "pixelHeight": index == 1 ? 160 : 60,
                     ]
                 }
             }

@@ -29,7 +29,7 @@ struct ClimbingPreferencesScreen: View {
         }
         .cardScrolling()
         .scrollingCardHeader {
-            CardFormHeader(title: "Climbing preferences") {
+            CardFormHeader(title: "Disciplines & Grades") {
                 Button("Save", action: save)
                     .accessibilityIdentifier("preferences-save")
             }
@@ -70,7 +70,7 @@ struct ClimbingPreferenceFields<Heading: View>: View {
                 }
             }
             if !draft.choices.isEmpty {
-                CardSection(title: "Preferred grades") {
+                CardSection(title: "Preferred Grades") {
                     ForEach(ClimbingPreferences.order, id: \.self) { style in
                         if let range = draft.choices[style] {
                             gradeSection(style, range: range)
@@ -136,7 +136,7 @@ struct ClimbingPreferenceFields<Heading: View>: View {
             .accessibilityIdentifier("preference-grades-\(style.rawValue)")
             .accessibilityValue(expanded == style ? "Expanded" : "Collapsed")
             if expanded == style {
-                Picker("Grade system", selection: binding.scale) {
+                Picker("Grade System", selection: binding.scale) {
                     ForEach(style.scales, id: \.self) { scale in
                         Text(scale == .fontainebleau ? "Font" : scale.displayName).tag(scale)
                     }

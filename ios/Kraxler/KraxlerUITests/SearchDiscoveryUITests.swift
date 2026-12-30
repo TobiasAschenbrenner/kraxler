@@ -9,6 +9,61 @@ final class SearchDiscoveryUITests: XCTestCase {
         add(shot)
     }
 
+    func testReturningToSearchKeepsRecentsAndLongRouteResults() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark", extra: [
+            "-ui-test-online-resume", "-ui-test-markers", "-ui-test-history", "-ui-test-long-name"
+        ])
+        app.buttons["map-search-button"].tap()
+        let recents = app.buttons["search-all-recents"]
+        XCTAssertTrue(recents.waitForExistence(timeout: 5))
+        recents.tap()
+        let back = app.buttons["search-discovery-back"]
+        waitForStablePosition(of: back)
+        let last = app.buttons["recent-area-east-9"]
+        app.scrollViews.firstMatch.swipeUp()
+        waitForStablePosition(of: last)
+        let position = last.frame.minY
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        // The app switcher scales the whole window while it reopens.
+        waitForStablePosition(of: last)
+        XCTAssertTrue(back.isHittable)
+        XCTAssertEqual(last.frame.minY, position, accuracy: 1)
+        back.tap()
+        let field = app.textFields["map-search-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        let nearby = app.buttons["discovery-area-cuvier"]
+        let suggestion = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'suggested-route-'")).firstMatch
+        XCTAssertTrue(suggestion.waitForExistence(timeout: 5))
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(nearby.exists && recents.exists && suggestion.exists)
+        waitForStablePosition(of: field)
+        field.tap()
+        field.typeText("cuvier")
+        let long = app.buttons["search-route-marie-rose"]
+        let short = app.buttons["search-route-dernier-jeu"]
+        XCTAssertTrue(short.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["search-area-cuvier"].label.contains("Climbing Area"))
+        XCTAssertTrue(long.label.contains("traversée de Cuvier"))
+        XCTAssertTrue(long.label.contains("6A"))
+        XCTAssertTrue(short.label.contains("Cuvier"))
+        XCTAssertEqual(short.value as? String, "Bouldering")
+        capture("Typed routes above the keyboard")
+        field.typeText("\n")
+        waitForStablePosition(of: long)
+        XCTAssertEqual(long.frame.height, short.frame.height, accuracy: 1)
+        let area = app.buttons["search-area-cuvier"]
+        XCTAssertEqual(area.frame.height, short.frame.height, accuracy: 1)
+        XCTAssertEqual(area.frame.minX, short.frame.minX, accuracy: 1)
+        capture("One-line Search names")
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(long.isHittable)
+        XCTAssertEqual(field.value as? String, "cuvier")
+    }
+
     func testHalfHeightStripAndMapVisits() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-markers", "-ui-test-history"])
@@ -151,6 +206,13 @@ final class SearchDiscoveryUITests: XCTestCase {
         let areaRows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'all-areas-'"))
         XCTAssertEqual(areaRows.count, 6)
         capture("All areas")
+        app.buttons["all-areas-cuvier"].tap()
+        let areaBack = app.buttons["search-area-back"]
+        waitForStablePosition(of: areaBack)
+        areaBack.tap()
+        waitForStablePosition(of: back)
+        XCTAssertTrue(app.buttons["all-areas-cuvier"].isHittable)
+        XCTAssertFalse(app.textFields["map-search-field"].exists)
         back.tap()
         let first = app.buttons["recent-area-cuvier"]
         XCTAssertTrue(first.waitForExistence(timeout: 5))
@@ -164,15 +226,15 @@ final class SearchDiscoveryUITests: XCTestCase {
         XCTAssertTrue(first.waitForNonExistence(timeout: 4))
         app.buttons["search-all-recents"].tap()
         XCTAssertTrue(app.staticTexts["Older"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["This week"].exists)
+        XCTAssertTrue(app.staticTexts["This Week"].exists)
         capture("History groups")
-        app.buttons["Clear This week"].tap()
+        app.buttons["Clear This Week"].tap()
         let undo = app.buttons["search-undo-clear"]
         XCTAssertTrue(undo.waitForExistence(timeout: 3))
-        XCTAssertFalse(app.staticTexts["This week"].exists)
+        XCTAssertFalse(app.staticTexts["This Week"].exists)
         XCTAssertTrue(app.staticTexts["Older"].exists)
         undo.tap()
-        XCTAssertTrue(app.staticTexts["This week"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["This Week"].waitForExistence(timeout: 3))
         // Returning from the list should also work from the card body,
         // while the same direction above moved the carousel a page.
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.55))
@@ -203,7 +265,7 @@ final class SearchDiscoveryUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["route-detail-name"].waitForExistence(timeout: 6))
         let back = app.buttons["search-route-back"]
         waitForStablePosition(of: back)
-        XCTAssertEqual(grabber.value as? String, "Collapsed")
+        XCTAssertEqual(grabber.value as? String, "Expanded")
         back.tap()
         let recents = app.buttons["search-all-recents"]
         XCTAssertTrue(recents.waitForExistence(timeout: 4))
@@ -217,7 +279,7 @@ final class SearchDiscoveryUITests: XCTestCase {
         recent.tap()
         XCTAssertTrue(back.waitForExistence(timeout: 4))
         waitForStablePosition(of: back)
-        XCTAssertEqual(grabber.value as? String, "Collapsed")
+        XCTAssertEqual(grabber.value as? String, "Expanded")
         back.tap()
         XCTAssertTrue(app.buttons["search-discovery-back"].waitForExistence(timeout: 4))
         XCTAssertTrue(recent.isHittable)

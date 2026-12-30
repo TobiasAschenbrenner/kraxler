@@ -234,15 +234,95 @@ extension KraxlerTests {
         let both = ProfilePreferences(styles: [
             sport, .init(discipline: .bouldering, scale: .vScale, minimum: nil, maximum: nil)
         ])
-        let expanded = try await repository.discovery(near: nil, preferences: both)
-        let mix = await expanded.suggestedRoutes(for: both, excluding: [])
+        var previews: [[String]] = []
+        let expanded = try await repository.discovery(near: nil, preferences: both) { nearby in
+            #expect(calls.value == 1)
+            previews.append(nearby.suggestions.map(\.id))
+        }
+        #expect(previews == [["route-1", "route-2", "route-3", "route-4", "route-5"]])
+        let mix = expanded.suggestions
         #expect(mix.map(\.id) == ["route-1", "route-60", "route-2", "route-61", "route-3"])
         let bouldering = ProfilePreferences(styles: [both.styles[1]])
         let ticked: Set<String> = ["route-60"]
         let cached = try await repository.discovery(near: nil, preferences: bouldering, excluding: ticked)
-        let problems = await cached.suggestedRoutes(for: bouldering, excluding: ticked)
+        let problems = cached.suggestions
         #expect(problems.map(\.id) == ["route-61", "route-62", "route-63", "route-64", "route-65"])
         #expect(calls.value == 2)
+    }
+
+    @Test
+    func mapPreparesOnlyTheAreaIndexAndSearchSharesIt() async throws {
+        let areaCalls = ThreadSafeCounter()
+        let routeCalls = ThreadSafeCounter()
+        let client = makeClient { request in
+            let data: Data
+            if request.url?.path == "/api/v1/areas" {
+                _ = areaCalls.incrementAndGet()
+                data = try JSONEncoder().encode([Self.offlineArea])
+            } else {
+                #expect(request.url?.path == "/api/v1/map-routes")
+                _ = routeCalls.incrementAndGet()
+                data = try JSONEncoder().encode([MapRoute(climbingAreaId: Self.offlineArea.id, route: Self.offlineRoute)])
+            }
+            return Self.response(for: request, body: "{\"data\":\(String(decoding: data, as: UTF8.self))}")
+        }
+        let monitor = ConnectivityMonitor()
+        let repository = ClimbingRepository(apiClient: client, connectivity: monitor)
+        monitor.update(isConnected: false)
+        await repository.prepareSearchAreas()
+        #expect(areaCalls.value == 0)
+        monitor.update(isConnected: true)
+        async let first: Void = repository.prepareSearchAreas()
+        async let second: Void = repository.prepareSearchAreas()
+        _ = await (first, second)
+        #expect(areaCalls.value == 1)
+        #expect(routeCalls.value == 0)
+        let catalog = try await repository.discovery(near: nil)
+        #expect(catalog.suggestions.first?.id == Self.offlineRoute.id)
+        #expect(areaCalls.value == 1)
+        #expect(routeCalls.value == 1)
+    }
+
+    @Test
+    func firstSearchShowsAreasAndRecentRoutesBeforeSummariesAndReusesIndexOnRetry() async throws {
+        let areaCalls = ThreadSafeCounter()
+        let routeCalls = ThreadSafeCounter()
+        let client = makeClient { request in
+            let data: Data
+            if request.url?.path == "/api/v1/areas" {
+                _ = areaCalls.incrementAndGet()
+                data = try JSONEncoder().encode([Self.offlineArea])
+            } else {
+                #expect(request.url?.path == "/api/v1/map-routes")
+                if routeCalls.incrementAndGet() == 1 { throw URLError(.timedOut) }
+                data = try JSONEncoder().encode([MapRoute(climbingAreaId: Self.offlineArea.id, route: Self.offlineRoute)])
+            }
+            return Self.response(for: request, body: "{\"data\":\(String(decoding: data, as: UTF8.self))}")
+        }
+        let repository = ClimbingRepository(apiClient: client)
+        let visit = SearchHistory.Visit(id: .route(Self.offlineRoute.id), date: .now, fromMap: false,
+                                        routeLabel: .init(name: "Recent", grade: "V3", areaID: Self.offlineArea.id))
+        var preview: SearchDiscovery?
+        do {
+            _ = try await repository.discovery(near: nil) { partial in
+                #expect(routeCalls.value == 0)
+                preview = partial
+            }
+            Issue.record("The first route request should time out")
+        } catch {
+            #expect((error as? URLError)?.code == .timedOut)
+        }
+        let partial = try #require(preview)
+        #expect(partial.nearbyAreas.map(\.area) == [Self.offlineArea])
+        #expect(partial.recents([visit]).first?.id == visit.id)
+        #expect(partial.suggestions.isEmpty)
+        let complete = try await repository.discovery(near: nil)
+        #expect(complete.suggestions.map(\.id) == [Self.offlineRoute.id])
+        _ = try await repository.discovery(near: nil) { _ in
+            Issue.record("A warm search should go straight to the complete catalog")
+        }
+        #expect(areaCalls.value == 1)
+        #expect(routeCalls.value == 2)
     }
 
     @Test
@@ -278,7 +358,9 @@ extension KraxlerTests {
         let filters = RouteFilters(gradeSystem: .vScale, gradeMin: "V3", gradeMax: "V3")
         #expect(try await repository.routes(for: Self.offlineArea.id, filters: filters).value == [Self.offlineRoute])
         monitor.update(isConnected: false)
-        let offline = try await repository.discovery(near: nil)
+        let offline = try await repository.discovery(near: nil) { _ in
+            Issue.record("An offline search should never show the remote preview")
+        }
         #expect(offline.source == .offline)
         #expect(offline.areas.isEmpty)
         #expect(calls.value == 3)

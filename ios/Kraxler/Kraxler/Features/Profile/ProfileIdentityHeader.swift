@@ -14,7 +14,7 @@ struct ProfileIdentityHeader: View {
         HStack(spacing: KraxlerDesign.controlSpacing) {
             ProfileAvatar(image: image, size: 60)
             VStack(alignment: .leading, spacing: 3) {
-                Text(name).font(KraxlerDesign.navigationTitle).foregroundStyle(.primary)
+                Text(name).font(.title3.weight(.semibold)).foregroundStyle(.primary)
                 Text("Account").font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)

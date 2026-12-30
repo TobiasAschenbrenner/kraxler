@@ -24,7 +24,7 @@ final class OnboardingUITests: XCTestCase {
         let app = start("google", appearance: "dark")
         let camera = app.buttons["profile-change-photo"]
         camera.tap()
-        XCTAssertTrue(app.buttons["Choose photo"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Choose Photo"].waitForExistence(timeout: 5))
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.35)).tap()
         let field = app.textFields["onboarding-name"]
         field.tap()
@@ -33,12 +33,12 @@ final class OnboardingUITests: XCTestCase {
         next.tap()
         let sport = app.buttons["preference-sport"]
         XCTAssertTrue(sport.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Preferred grades"].exists)
+        XCTAssertFalse(app.staticTexts["Preferred Grades"].exists)
         XCTAssertFalse(sport.isSelected)
         XCTAssertFalse(app.staticTexts["Choose any that apply."].exists)
         assertCardButton(app.buttons["Back"])
         sport.tap()
-        XCTAssertTrue(app.staticTexts["Preferred grades"].exists)
+        XCTAssertTrue(app.staticTexts["Preferred Grades"].exists)
         let scale = app.segmentedControls.buttons["UIAA"]
         scale.tap()
         let minimum = app.buttons["filter-grade-min"].firstMatch
@@ -96,7 +96,7 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["profile-preferences"].tap()
         XCTAssertTrue(sport.waitForExistence(timeout: 5))
         XCTAssertFalse(sport.isSelected)
-        XCTAssertFalse(app.staticTexts["Preferred grades"].exists)
+        XCTAssertFalse(app.staticTexts["Preferred Grades"].exists)
     }
 
     func testSaveFailureRetainsNameForRetry() {

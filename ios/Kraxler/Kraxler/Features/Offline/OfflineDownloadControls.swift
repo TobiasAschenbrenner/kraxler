@@ -29,7 +29,7 @@ struct OfflineDownloadControl: View {
                     Task { await store.download(area) }
                 } label: {
                     Image(systemName: "icloud.and.arrow.down")
-                        .foregroundStyle(KraxlerDesign.actionColor)
+                        .foregroundStyle(.primary)
                         .areaActionTarget()
                 }
                 .disabled(operation == .removing)
@@ -42,12 +42,12 @@ struct OfflineDownloadControl: View {
     private var downloadMenu: some View {
         let ready = store.isAvailableOffline(areaID: area.id)
         let update = UIAction(
-            title: ready ? "Update download" : "Complete download", image: UIImage(systemName: "arrow.clockwise")
+            title: ready ? "Update Download" : "Complete Download", image: UIImage(systemName: "arrow.clockwise")
         ) { _ in
             Task { await store.download(area) }
         }
         let remove = UIAction(
-            title: "Remove download", image: UIImage(systemName: "trash"), attributes: .destructive
+            title: "Remove Download", image: UIImage(systemName: "trash"), attributes: .destructive
         ) { _ in
             Task { await store.remove(areaID: area.id) }
         }

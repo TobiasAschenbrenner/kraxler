@@ -73,7 +73,7 @@ struct DownloadedAreaRow: View {
 
     private var options: some View {
         let update = UIAction(
-            title: ready ? "Update" : "Complete download", image: UIImage(systemName: "arrow.clockwise")
+            title: ready ? "Update" : "Complete Download", image: UIImage(systemName: "arrow.clockwise")
         ) { _ in request() }
         let delete = UIAction(
             title: "Remove", image: UIImage(systemName: "trash"), attributes: .destructive

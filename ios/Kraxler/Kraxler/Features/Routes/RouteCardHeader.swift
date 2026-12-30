@@ -40,13 +40,13 @@ private struct RouteHeading: View, Animatable {
         VStack(spacing: 1) {
             if compact, let routeName {
                 CardName(name: routeName)
-                    .font(KraxlerDesign.navigationTitle)
+                    .cardHeadingFont(.compact)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("route-header-name")
             }
             if let areaName {
                 CardName(name: areaName, showsBrandMark: !compact)
-                    .font(compact ? KraxlerDesign.cardSubtitle : KraxlerDesign.navigationTitle)
+                    .cardHeadingFont(compact ? .subtitle : .compact)
                     .foregroundStyle(compact ? .secondary : .primary)
                     .accessibilityAddTraits(compact ? [] : .isHeader)
                     .accessibilityIdentifier("route-area-name")

@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import UIKit
 
 extension AppServices {
     private static let isUITest = ProcessInfo.processInfo.arguments.contains {
@@ -57,6 +58,15 @@ extension AppServices {
     func startOfflineScenarioIfRequested() async -> Bool {
         let arguments = ProcessInfo.processInfo.arguments
         guard arguments.contains("-ui-test-authenticated") else { return false }
+        if arguments.contains("-ui-test-online-resume") {
+            connectivity.update(isConnected: true)
+            authSession.start()
+            let returns = NotificationCenter.default.notifications(named: UIApplication.willEnterForegroundNotification)
+            for await _ in returns.map({ _ in () }) {
+                connectivity.update(isConnected: true)
+            }
+            return true
+        }
         if arguments.contains("-ui-test-cellular") {
             connectivity.update(isConnected: true, usesMobileData: true)
             authSession.start()

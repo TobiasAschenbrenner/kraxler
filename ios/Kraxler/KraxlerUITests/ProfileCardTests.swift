@@ -133,10 +133,10 @@ final class ProfileCardTests: XCTestCase {
                 XCTAssertEqual(photoFrame.midX, accountPhoto.midX, accuracy: 1)
                 XCTAssertEqual(photoFrame.midY, accountPhoto.midY, accuracy: 1)
                 XCTAssertEqual(photoFrame.height, 84, accuracy: 1)
-                let choose = app.buttons["Choose photo"]
+                let choose = app.buttons["Choose Photo"]
                 camera.tap()
                 XCTAssertTrue(choose.waitForExistence(timeout: 5))
-                let remove = app.buttons["Remove photo"]
+                let remove = app.buttons["Remove Photo"]
                 XCTAssertEqual(remove.exists, hasPhoto)
                 captureCard(appearance + "-" + height + "-camera-menu")
                 // Allow for the system menu's rounded edge above its first row.
@@ -331,7 +331,7 @@ final class ProfileCardTests: XCTestCase {
         XCTAssertEqual(trad.isSelected, selected)
         XCTAssertEqual(trad.frame, original)
         let preview = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        preview.name = "Climbing preferences"
+        preview.name = "Disciplines & Grades"
         preview.lifetime = .keepAlways
         add(preview)
         app.buttons["preferences-save"].tap()

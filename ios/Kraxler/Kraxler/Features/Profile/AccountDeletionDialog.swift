@@ -71,7 +71,7 @@ struct AccountDeletionDialog: View {
                 Button(role: .destructive) {
                     Task { await confirm(removeDownloads) }
                 } label: {
-                    Text("Delete account")
+                    Text("Delete Account")
                         .opacity(session.deleting ? 0 : 1)
                         .overlay { if session.deleting { ProgressView().tint(.white) } }
                         .cardActionLabel()

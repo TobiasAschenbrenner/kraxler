@@ -2,6 +2,21 @@ import XCTest
 
 extension XCTestCase {
     @MainActor
+    func assertCompactHeaderReturnsAfterShortPull(_ title: XCUIElement, row: XCUIElement, in app: XCUIApplication) {
+        let headerFrame = title.frame
+        let rowFrame = row.frame
+        let grabber = app.buttons["Sheet Grabber"].firstMatch
+        // A list extending behind the status bar changes its top inset on the first frame of a pull.
+        XCTAssertGreaterThanOrEqual(app.collectionViews.firstMatch.frame.minY, grabber.frame.minY - 1)
+        let start = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 28)),
+                    withVelocity: XCUIGestureVelocity(rawValue: 80), thenHoldForDuration: 0.3)
+        waitForStablePosition(of: title)
+        XCTAssertEqual(title.frame.midY, headerFrame.midY, accuracy: 1)
+        XCTAssertEqual(row.frame.minY, rowFrame.minY, accuracy: 1)
+    }
+
+    @MainActor
     func reconnectOfflineFixture(_ app: XCUIApplication) {
         XCUIDevice.shared.press(.home)
         app.activate()
@@ -76,6 +91,11 @@ extension XCTestCase {
         if app.buttons["map-search-clear"].exists { app.buttons["map-search-clear"].tap() }
         search.typeText("cuvier\n")
         XCTAssertTrue(app.buttons["search-area-cuvier"].waitForExistence(timeout: 8))
+        // These panel tests start at half height. Focusing Search expands it.
+        let handle = app.buttons["map-search-grabber"]
+        handle.tap()
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Collapsed")
         app.buttons["search-area-cuvier"].tap()
         XCTAssertTrue(app.buttons["route-link-marie-rose"].waitForExistence(timeout: 8))
         return searchTop

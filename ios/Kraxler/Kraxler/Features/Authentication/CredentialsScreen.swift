@@ -149,7 +149,7 @@ struct CredentialsScreen: View {
                     }
                     .accessibilityIdentifier("authentication-forgot-password")
                 } else {
-                    Button("Sign in") {
+                    Button("Sign In") {
                         password = ""
                         email = email.trimmingCharacters(in: .whitespacesAndNewlines)
                         isPasswordVisible = false

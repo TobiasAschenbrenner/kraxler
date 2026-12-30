@@ -11,13 +11,11 @@ struct SearchLanding: View {
     let location: CLLocation?
     @Binding var path: NavigationPath
     let dismissKeyboard: () -> Void
-    let openArea: (ClimbingArea) -> Void
-    let openRoute: (SearchRoute) -> Void
+    let open: (SearchSelection) -> Void
     let closeCard: () -> Void
 
-    @State private var suggestions: [SearchRoute] = []
     @State private var catalog: SearchDiscovery?
-    @State private var loadedRevision: Int?
+    @State private var loadedScope: ClimbingRepository.SearchScope?
     @State private var failed = false
     @State private var retry = 0
     @State private var removed: [SearchHistory.Visit] = []
@@ -34,52 +32,66 @@ struct SearchLanding: View {
     }
 
     var body: some View {
+        let scope = repository.searchScope
         let request = Request(revision: repository.connectionRevision, hasLocation: location != nil,
                               retry: retry, preferences: preferences, ticked: ticked)
-        Group {
-            if let catalog, loadedRevision == request.revision {
+        ZStack {
+            if let catalog, loadedScope == scope {
                 loaded(catalog)
             } else if failed {
-                Button("Try again") { retry += 1 }
-                    .buttonStyle(KraxlerPillButtonStyle())
-                    .accessibilityLabel("Reload suggestions")
+                retryButton
             } else {
-                Color.clear
+                RouteListPlaceholder(label: "Loading areas…")
             }
         }
         .overlay(alignment: .bottom) { undoToast }
         .navigationDestination(for: Page.self) { page in
-            if let catalog {
+            if let catalog, loadedScope == scope {
                 details(page, catalog: catalog)
                     .overlay(alignment: .bottom) { undoToast }
                     .cardPageBackground()
+                    .searchPageControls()
                     .toolbar(.hidden, for: .navigationBar)
             }
         }
         // Never keep a list of online-only areas visible after going offline.
-        .onChange(of: request.revision) {
+        .onChange(of: scope) {
+            catalog = nil
+            loadedScope = nil
             if !path.isEmpty { path = NavigationPath() }
         }
         .task(id: request) {
             failed = false
-            do {
-                let result = try await repository.discovery(near: location, preferences: preferences, excluding: ticked)
-                let matches = await result.suggestedRoutes(for: preferences, excluding: ticked)
-                try Task.checkCancellation()
-                guard request.revision == repository.connectionRevision else { return }
-                suggestions = matches
+            let refreshing = loadedScope == scope && catalog != nil
+            @MainActor func show(_ result: SearchDiscovery) {
+                guard !Task.isCancelled, request.revision == repository.connectionRevision else { return }
                 catalog = result
-                loadedRevision = request.revision
+                loadedScope = scope
+            }
+            do {
+                let result = try await repository.discovery(
+                    near: location, preferences: preferences, excluding: ticked
+                ) { preview in
+                    // On return, keep the full list until the new suggestions are ready.
+                    if !refreshing { show(preview) }
+                }
+                show(result)
             } catch {
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, request.revision == repository.connectionRevision else { return }
                 failed = true
             }
         }
     }
 
+    private var retryButton: some View {
+        Button("Try Again") { retry += 1 }
+            .buttonStyle(KraxlerPillButtonStyle())
+            .accessibilityLabel("Reload suggestions")
+    }
+
     private func areaTitle(_ catalog: SearchDiscovery) -> LocalizedStringKey {
-        catalog.source == .offline ? "Downloaded areas"
-            : catalog.areas.first?.metres == nil ? "Suggested areas" : "Nearby areas"
+        catalog.source == .offline ? "Downloaded Areas"
+            : catalog.areas.first?.metres == nil ? "Suggested Areas" : "Nearby Areas"
     }
 
     private func loaded(_ catalog: SearchDiscovery) -> some View {
@@ -96,15 +108,14 @@ struct SearchLanding: View {
                         recentPages(Array(recents.prefix(SearchHistory.previewLimit)))
                     }
                 }
-                if !suggestions.isEmpty {
-                    section("Suggested routes") {
-                        SearchRows(items: suggestions) { item in
+                if !catalog.suggestions.isEmpty {
+                    section("Suggested Routes") {
+                        SearchRows(items: catalog.suggestions) { item in
                             Button {
-                                dismissKeyboard()
                                 if let route = item.route {
                                     history.record(route: route, parentID: item.area?.id)
                                 }
-                                openRoute(item)
+                                open(.route(item))
                             } label: {
                                 DiscoveryRow(route: item)
                             }
@@ -112,6 +123,9 @@ struct SearchLanding: View {
                             .accessibilityIdentifier("suggested-route-\(item.id)")
                         }
                     }
+                }
+                if failed {
+                    retryButton.frame(maxWidth: .infinity)
                 }
             }
             .padding(.horizontal, KraxlerDesign.pagePadding)
@@ -146,16 +160,15 @@ struct SearchLanding: View {
         case .recents:
             let recents = catalog.recents(history.visits)
             detail("Recents") {
-                historyGroup("This week", items: recents.filter { $0.visit.isThisWeek() }, all: recents)
+                historyGroup("This Week", items: recents.filter { $0.visit.isThisWeek() }, all: recents)
                 historyGroup("Older", items: recents.filter { !$0.visit.isThisWeek() }, all: recents)
             }
         }
     }
 
     private func selectArea(_ area: ClimbingArea) {
-        dismissKeyboard()
         history.record(area: area, fromMap: false)
-        openArea(area)
+        open(.area(area))
     }
 
     private func section(_ title: LocalizedStringKey, destination: Page? = nil,
@@ -172,7 +185,7 @@ struct SearchLanding: View {
                         Image(systemName: "chevron.forward")
                             .font(.subheadline.weight(.bold)).foregroundStyle(.secondary)
                     }
-                    .font(KraxlerDesign.navigationTitle)
+                    .font(.headline)
                     .padding(.horizontal, 8)
                     .contentShape(Rectangle().inset(by: -8))
                 }
@@ -182,7 +195,7 @@ struct SearchLanding: View {
             } else {
                 Text(title)
                     .foregroundStyle(.secondary)
-                    .font(KraxlerDesign.navigationTitle)
+                    .font(.headline)
                     .padding(.leading, 8)
                     .accessibilityAddTraits(.isHeader)
             }
@@ -259,11 +272,10 @@ struct SearchLanding: View {
         SearchRows(items: items) { item in
             HStack(spacing: 0) {
                 Button {
-                    dismissKeyboard()
                     history.revisit(item.visit)
                     switch item.destination {
-                    case .area(let area): openArea(area.area)
-                    case .route(let route): openRoute(route)
+                    case .area(let area): open(.area(area.area))
+                    case .route(let route): open(.route(route))
                     }
                 } label: {
                     DiscoveryRow(recent: item)

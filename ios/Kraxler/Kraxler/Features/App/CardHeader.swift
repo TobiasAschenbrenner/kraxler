@@ -104,7 +104,7 @@ struct CardFormHeader<Action: View>: View {
     var body: some View {
         CardHeader(backID: "Back", backWidth: KraxlerDesign.pillWidth) {
             Text(title)
-                .font(KraxlerDesign.navigationTitle)
+                .cardHeadingFont(.compact)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
                 .accessibilityAddTraits(.isHeader)
@@ -123,7 +123,7 @@ struct CardDetailHeader: View {
     var body: some View {
         CardHeader(backID: backID, close: close) {
             Text(title)
-                .font(KraxlerDesign.navigationTitle)
+                .cardHeadingFont(.compact)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
                 .accessibilityAddTraits(.isHeader)
@@ -179,7 +179,7 @@ struct CardTitleHeader: View {
 
     private func heading(compact: Bool) -> some View {
         Text(title)
-            .cardHeadingFont(compact: compact)
+            .cardHeadingFont(compact ? .compact : .expanded)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier(identifier + "-title")
     }

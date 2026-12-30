@@ -224,9 +224,37 @@ final class MapNavigationTests: XCTestCase {
         XCTAssertTrue(close.isHittable)
     }
 
+    func testMapCountFollowsWholeFanAtTheScreenEdge() {
+        let app = launchApp(appearance: "dark", extra: ["-ui-test-edge-fan"])
+        let fan = app.buttons["map-area-group-edge-0"]
+        XCTAssertTrue(fan.waitForExistence(timeout: 8))
+        app.buttons["map-filter-button"].tap()
+        let action = app.buttons["filters-apply"]
+        func checkCount(_ title: String) {
+            expectation(for: NSPredicate(format: "label == %@", title), evaluatedWith: action)
+            waitForExpectations(timeout: 6)
+        }
+        func pan(_ distance: CGFloat) {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: distance > 0 ? 0.18 : 0.7, dy: 0.25))
+            start.press(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: distance, dy: 0)),
+                        withVelocity: .slow, thenHoldForDuration: 0.35)
+        }
+        checkCount("Show 48 Areas")
+        pan(app.frame.maxX - fan.frame.midX - 18)
+        XCTAssertGreaterThan(fan.frame.midX, app.frame.maxX - 38)
+        XCTAssertLessThan(fan.frame.midX, app.frame.maxX)
+        checkCount("Show 48 Areas")
+        pan(95)
+        checkCount("Done")
+        pan(-130)
+        checkCount("Show 48 Areas")
+    }
+
     func testEmptyFilterPreviewOnHalfCard() {
         for appearance in ["light", "dark"] {
             let app = launchApp(appearance: appearance)
+            let scale = app.descendants(matching: .any)["map-scale"].firstMatch
+            let originalScale = scale.label
             app.buttons["map-filter-button"].tap()
             let handle = app.buttons["filters-grabber"]
             waitForStablePosition(of: handle)
@@ -246,21 +274,34 @@ final class MapNavigationTests: XCTestCase {
             waitForExpectations(timeout: 10)
             XCTAssertEqual(apply.frame, original)
             app.buttons["style-roof"].tap()
-            expectation(for: NSPredicate(format: "label == %@", "No matches"), evaluatedWith: apply)
+            expectation(for: NSPredicate(format: "label == %@", "Done"), evaluatedWith: apply)
             waitForExpectations(timeout: 5)
             let top = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             top.press(forDuration: 0.1, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 180)))
             expectation(for: NSPredicate(format: "value == %@", "Collapsed"), evaluatedWith: handle)
             waitForExpectations(timeout: 10)
             XCTAssertEqual(apply.frame, original)
-            XCTAssertEqual(apply.label, "No matches")
-            XCTAssertFalse(apply.isEnabled)
+            XCTAssertEqual(apply.label, "Done")
+            XCTAssertTrue(apply.isEnabled)
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = "\(appearance)-empty-filter-preview"
             shot.lifetime = .keepAlways
             add(shot)
+            XCTAssertFalse(app.buttons["map-area-cuvier"].exists)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
+            let filters = app.buttons["map-filter-button"]
+            XCTAssertTrue(filters.waitForExistence(timeout: 5))
+            XCTAssertEqual(filters.value as? String, "Filters active")
+            XCTAssertEqual(scale.label, originalScale)
+            XCTAssertFalse(app.buttons["map-filter-empty-action"].exists)
+            filters.tap()
             app.buttons["filters-clear"].tap()
+            expectation(for: NSPredicate(format: "label == %@", "Show 2 Areas"), evaluatedWith: apply)
+            waitForExpectations(timeout: 5)
             XCTAssertTrue(apply.isEnabled)
+            app.buttons["Back"].tap()
+            XCTAssertTrue(filters.waitForExistence(timeout: 5))
+            XCTAssertEqual(filters.value as? String, "No filters")
             app.terminate()
         }
     }
@@ -276,7 +317,7 @@ final class MapNavigationTests: XCTestCase {
         slab.tap()
         XCTAssertEqual(slab.frame, original)
         let show = app.buttons["filters-apply"]
-        expectation(for: NSPredicate(format: "label == %@", "Show 1 area"), evaluatedWith: show)
+        expectation(for: NSPredicate(format: "label == %@", "Show 1 Area"), evaluatedWith: show)
         waitForExpectations(timeout: 8)
         XCTAssertTrue(slab.isSelected)
         let preview = XCTAttachment(screenshot: app.screenshot())
@@ -305,6 +346,8 @@ final class MapNavigationTests: XCTestCase {
         search.typeText("cuvier\n")
         let result = app.buttons["search-area-cuvier"]
         XCTAssertTrue(result.waitForExistence(timeout: 8))
+        app.buttons["map-search-grabber"].tap()
+        waitForStablePosition(of: result)
         result.tap()
     }
 

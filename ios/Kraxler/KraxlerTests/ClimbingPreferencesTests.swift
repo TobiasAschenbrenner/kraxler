@@ -19,7 +19,7 @@ struct ClimbingPreferencesTests {
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         var preferences = ClimbingPreferences()
-        #expect(preferences.summary == "All styles")
+        #expect(preferences.summary == "All Disciplines")
         preferences.toggle(.bouldering)
         preferences.toggle(.sport)
         #expect(preferences.choices[.sport]?.scale == .french)

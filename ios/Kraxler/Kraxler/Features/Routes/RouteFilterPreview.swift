@@ -1,11 +1,9 @@
 import Foundation
 
-// Hold the map's copy-on-write arrays without walking them as the card moves.
-// A change to the viewport, source records or draft invalidates the count.
 nonisolated enum RouteFilterPreview: Equatable, Sendable {
     case loading
     case unavailable
-    case map(in: MapBounds, areas: [ClimbingArea], routes: [MapRoute], showsStarts: Bool)
+    case map(markers: [ClimbingMarker], visibleIDs: Set<String>, routes: [MapRoute], showsStarts: Bool)
     case routes([ClimbingRoute])
 
     func result(for filters: RouteFilters) -> FilterResult {
@@ -14,28 +12,26 @@ nonisolated enum RouteFilterPreview: Equatable, Sendable {
         case .unavailable: return .unavailable
         case .routes(let routes):
             return .routes(filters.isEmpty ? routes.count : routes.count { $0.matches(filters) })
-        case .map(let bounds, let areas, let routes, let showsStarts):
-            // Exclude the map's prefetch buffer. Approximate locations remain
-            // attached to the area while verified starts use their own location.
-            let ids = Set(areas.lazy.filter { bounds.contains($0.location) }.map(\.id))
-            if showsStarts {
-                return .routes(routes.count { entry in
-                    let visible = entry.hasVerifiedStart
-                        ? bounds.contains(entry.route.location)
-                        : ids.contains(entry.climbingAreaId)
-                    return visible && (filters.isEmpty || entry.route.matches(filters))
-                })
-            }
-            if filters.isEmpty { return .areas(ids.count) }
-            var matches = Set<String>()
-            for entry in routes {
-                if matches.count == ids.count { break }
-                let id = entry.climbingAreaId
-                if ids.contains(id), !matches.contains(id), entry.route.matches(filters) {
-                    matches.insert(id)
+        case .map(let markers, let visibleIDs, let routes, let showsStarts):
+            // A visible fan represents the entire group, even at the edge of the map.
+            var areaIDs = Set<String>()
+            var starts = 0
+            for marker in markers where visibleIDs.contains(marker.id) {
+                switch marker {
+                case .areas(let areas, let nearby):
+                    areaIDs.formUnion(areas.lazy.map(\.id))
+                    starts += nearby.count
+                case .routes(let group):
+                    starts += group.count
                 }
             }
-            return .areas(matches.count)
+            guard showsStarts else { return .areas(areaIDs.count) }
+            // Routes without verified starts stay attached to their parent pin.
+            let inherited = routes.count {
+                !$0.hasVerifiedStart && areaIDs.contains($0.climbingAreaId)
+                    && (filters.isEmpty || $0.route.matches(filters))
+            }
+            return .routes(starts + inherited)
         }
     }
 }
@@ -57,18 +53,10 @@ nonisolated enum FilterResult: Equatable, Sendable {
 
     var title: String {
         switch self {
-        case .loading: "Counting matches…"
-        case .unavailable: "Retry count"
-        case .areas(0), .routes(0): "No matches"
-        case .areas(let count): count == 1 ? "Show 1 area" : "Show \(count) areas"
-        case .routes(let count): count == 1 ? "Show 1 route" : "Show \(count) routes"
-        }
-    }
-
-    var hasMatches: Bool {
-        switch self {
-        case .areas(let count), .routes(let count): count > 0
-        default: false
+        case .loading, .areas(0), .routes(0): "Done"
+        case .unavailable: "Retry Count"
+        case .areas(let count): count == 1 ? "Show 1 Area" : "Show \(count) Areas"
+        case .routes(let count): count == 1 ? "Show 1 Route" : "Show \(count) Routes"
         }
     }
 }

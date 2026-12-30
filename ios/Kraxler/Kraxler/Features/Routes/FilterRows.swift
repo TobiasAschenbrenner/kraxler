@@ -14,8 +14,8 @@ struct ClimbFilterRows: View {
             }
         }
         Divider()
-        FilterRow(title: "Grade system") {
-            Picker("Grade system", selection: $filters.gradeSystem) {
+        FilterRow(title: "Grade System") {
+            Picker("Grade System", selection: $filters.gradeSystem) {
                 Text("Any").tag(nil as ClimbingRoute.GradeSystem?)
                 ForEach(ClimbingRoute.GradeSystem.allCases, id: \.self) {
                     Text($0.displayName).tag($0)

@@ -17,8 +17,8 @@ struct SearchAreaStrip: View {
                                 .accessibilityHidden(true)
                             Text(item.area.name)
                                 .font(.subheadline.weight(.semibold))
-                                .lineLimit(2)
-                                .multilineTextAlignment(.center)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
                             if let distance = item.distance {
                                 Text(distance).font(.footnote).foregroundStyle(.secondary)
                             }
@@ -114,12 +114,15 @@ struct DiscoveryRow: View {
                         Text(route.grade)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(KraxlerDesign.accent)
-                            .layoutPriority(1)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                 }
                 Group {
                     if let parent = route?.area {
                         Text(parent.name)
+                    } else if let discipline = route?.route?.discipline {
+                        Text(discipline.displayName)
                     } else if let count = area?.routeCount {
                         Text(count == 1 ? "1 route" : "\(count) routes")
                     }
@@ -133,11 +136,7 @@ struct DiscoveryRow: View {
                 Text(distance).font(.subheadline).foregroundStyle(.secondary)
             }
         }
-        .padding(.leading, 16)
-        .padding(.trailing, recent == nil ? 16 : 0)
-        .padding(.vertical, 8)
-        .frame(minHeight: 64)
-        .contentShape(Rectangle())
+        .searchRowLayout(hasTrailingAction: recent != nil)
         .accessibilityElement(children: .combine)
         .accessibilityValue(recent?.fromMap == true ? "Opened on map" : route?.route?.discipline.displayName ?? "")
     }
@@ -165,5 +164,15 @@ struct DiscoveryRow: View {
                 .frame(width: 32, height: 32)
                 .background(KraxlerDesign.accent.opacity(0.13), in: .circle)
         }
+    }
+}
+
+extension View {
+    func searchRowLayout(hasTrailingAction: Bool = false) -> some View {
+        padding(.leading, 16)
+            .padding(.trailing, hasTrailingAction ? 0 : 16)
+            .padding(.vertical, 8)
+            .frame(minHeight: 64)
+            .contentShape(Rectangle())
     }
 }

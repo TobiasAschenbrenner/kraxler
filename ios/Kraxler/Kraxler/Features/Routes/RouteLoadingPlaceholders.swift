@@ -1,5 +1,26 @@
 import SwiftUI
 
+// A quick response cancels the delay before loading rows can flash mid-slide.
+struct DelayedPlaceholder<Content: View>: View {
+    var enabled = true
+    @ViewBuilder let content: () -> Content
+    @State private var ready = false
+
+    var body: some View {
+        Color.clear
+            .overlay(alignment: .top) {
+                if ready || !enabled { content() }
+            }
+            .task {
+                guard enabled else { return }
+                do {
+                    try await Task.sleep(for: .milliseconds(300))
+                    ready = true
+                } catch { return }
+            }
+    }
+}
+
 struct RouteListPlaceholder: View {
     @Environment(\.cardSections) private var sections
     let label: LocalizedStringKey

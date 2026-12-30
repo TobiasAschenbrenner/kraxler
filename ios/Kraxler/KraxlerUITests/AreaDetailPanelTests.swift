@@ -76,6 +76,45 @@ final class AreaDetailPanelTests: XCTestCase {
     }
 
     @MainActor
+    func testPinnedSummaryInterceptsTouchesAndPullsDownScrolledArea() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark", extra: ["-ui-test-long-area"])
+        _ = openCuvierFromSearch(in: app)
+        let handle = app.buttons["area-detail-grabber"]
+        handle.tap()
+        waitForStablePosition(of: handle)
+        let title = app.staticTexts["area-detail-name"]
+        let originalHeight = title.frame.height
+        let first = app.buttons["route-link-marie-rose"]
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -182)),
+                    withVelocity: .slow, thenHoldForDuration: 0.3)
+        waitForStablePosition(of: title)
+        XCTAssertLessThan(title.frame.height, originalHeight)
+        let summary = app.staticTexts["22 routes"]
+        let bar = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        bar.tap()
+        summary.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertFalse(app.buttons["area-route-back"].exists)
+        let row = app.buttons["route-link-scampi-fritti"]
+        assertCompactHeaderReturnsAfterShortPull(title, row: row, in: app)
+        let before = row.frame
+        bar.press(forDuration: 0.1, thenDragTo: bar.withOffset(CGVector(dx: 0, dy: -48)),
+                  withVelocity: .slow, thenHoldForDuration: 0.25)
+        XCTAssertEqual(row.frame.minY, before.minY, accuracy: 1)
+        let margin = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: 26, dy: title.frame.midY))
+        margin.press(forDuration: 0.1, thenDragTo: margin.withOffset(CGVector(dx: 0, dy: 210)),
+                     withVelocity: .slow, thenHoldForDuration: 0.2)
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Collapsed")
+        XCTAssertTrue(first.isHittable)
+        XCTAssertEqual(title.frame.height, originalHeight, accuracy: 1)
+        first.tap()
+        XCTAssertTrue(app.buttons["area-route-back"].waitForExistence(timeout: 4))
+    }
+
+    @MainActor
     func testCompactAreaKeepsSummaryAndRestoresSpacingAtTop() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark", extra: ["-ui-test-long-area"])
@@ -186,6 +225,8 @@ final class AreaDetailPanelTests: XCTestCase {
         field.typeText("richard\n")
         let result = app.buttons["search-area-cuvier"]
         XCTAssertTrue(result.waitForExistence(timeout: 8))
+        app.buttons["map-search-grabber"].tap()
+        waitForStablePosition(of: result)
         result.tap()
         let count = app.staticTexts["10 routes"]
         XCTAssertTrue(count.waitForExistence(timeout: 6))
@@ -307,17 +348,17 @@ final class AreaDetailPanelTests: XCTestCase {
             XCTAssertEqual(menu.frame, cloudFrame)
         }
         menu.tap()
-        XCTAssertTrue(app.buttons["Update download"].waitForExistence(timeout: 5))
-        let actions = app.buttons["Update download"].frame.union(app.buttons["Remove download"].frame)
+        XCTAssertTrue(app.buttons["Update Download"].waitForExistence(timeout: 5))
+        let actions = app.buttons["Update Download"].frame.union(app.buttons["Remove Download"].frame)
         XCTAssertTrue(actions.intersects(cloudFrame))
         XCTAssertLessThan(actions.midY, cloudFrame.midY)
         XCTAssertTrue(app.frame.contains(actions))
         captureCard("Area menu")
-        app.buttons["Update download"].tap()
+        app.buttons["Update Download"].tap()
         XCTAssertTrue(ring.waitForExistence(timeout: 4))
         XCTAssertTrue(menu.waitForExistence(timeout: 8))
         menu.tap()
-        app.buttons["Remove download"].tap()
+        app.buttons["Remove Download"].tap()
         XCTAssertTrue(download.waitForExistence(timeout: 3))
         XCTAssertFalse(menu.exists)
         XCTAssertFalse(ring.exists)

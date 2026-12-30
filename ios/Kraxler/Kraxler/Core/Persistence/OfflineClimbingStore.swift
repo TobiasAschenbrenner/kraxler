@@ -134,16 +134,20 @@ final class OfflineClimbingStore {
             .compactMap(\.domainValue)
             .filter { $0.name.localizedCaseInsensitiveContains(normalizedQuery) }
 
-        var seen = Set<String>()
-        let routes = try context.fetch(FetchDescriptor<OfflineRouteRecord>())
-            .filter { row in
-                guard let id = row.area?.areaID, allowed?.contains(id) != false else { return false }
-                return seen.insert(row.routeID).inserted
+        var parents: [String: ClimbingArea] = [:]
+        var routes: [ClimbingRoute] = []
+        for record in try context.fetch(FetchDescriptor<OfflineRouteRecord>()) {
+            guard record.name.localizedCaseInsensitiveContains(normalizedQuery),
+                  let parent = record.area?.domainValue, allowed?.contains(parent.id) != false else { continue }
+            if parents[record.routeID] == nil {
+                guard let route = record.domainValue else { continue }
+                routes.append(route)
+                parents[record.routeID] = parent
+            } else if parent.type == .climbingArea {
+                parents[record.routeID] = parent
             }
-            .compactMap(\.domainValue)
-            .filter { $0.name.localizedCaseInsensitiveContains(normalizedQuery) }
-
-        return SearchResults(areas: areas, routes: routes)
+        }
+        return SearchResults(areas: areas, routes: routes, downloadedParents: parents)
     }
 
     private func areaRecords() throws -> [OfflineAreaRecord] {

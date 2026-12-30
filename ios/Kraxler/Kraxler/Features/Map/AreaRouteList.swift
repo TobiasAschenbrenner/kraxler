@@ -11,7 +11,7 @@ struct AreaRouteList<Destination: View>: View {
 
     var body: some View {
         // A blank overview would still reserve a full list row below the pinned title.
-        let hasOverview = !summary.hasBackButton || !summary.filters.isEmpty
+        let hasOverview = summary.origin != .downloads || !summary.filters.isEmpty
         List {
             if hasOverview {
                 Section {

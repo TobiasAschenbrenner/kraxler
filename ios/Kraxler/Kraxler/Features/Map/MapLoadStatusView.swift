@@ -12,7 +12,7 @@ struct MapLoadStatusView: View {
         case .failed(let message):
             statusPill {
                 Text(message)
-                Button("Try again", action: onRetry)
+                Button("Try Again", action: onRetry)
                     .fontWeight(.semibold)
                     .frame(minHeight: 44)
             }

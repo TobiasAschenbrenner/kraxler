@@ -55,7 +55,7 @@ struct EditProfileScreen: View {
         .contentMargins(.top, AccountPortrait.editor.topInset, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .scrollingCardHeader {
-            CardFormHeader(title: "Edit account") {
+            CardFormHeader(title: "Edit Profile") {
                 Button("Save") { Task { await save() } }
                     .disabled(isSaving || isLoadingPhoto || draft.trimmedName.isEmpty || draft.nameTooLong)
                     .accessibilityIdentifier("profile-save")

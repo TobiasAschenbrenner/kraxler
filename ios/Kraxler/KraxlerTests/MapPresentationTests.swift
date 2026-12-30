@@ -25,6 +25,8 @@ extension KraxlerTests {
         let background = UIColor(KraxlerDesign.cardBackground)
         let section = UIColor(KraxlerDesign.sectionBackground)
 
+        #expect(background.resolvedColor(with: base) == UIColor.systemGroupedBackground.resolvedColor(with: base))
+        #expect(section.resolvedColor(with: base) == UIColor.secondarySystemGroupedBackground.resolvedColor(with: base))
         #expect(background.resolvedColor(with: sheet) == background.resolvedColor(with: base))
         #expect(section.resolvedColor(with: sheet) == section.resolvedColor(with: base))
         #expect(background.resolvedColor(with: sheet) != section.resolvedColor(with: sheet))

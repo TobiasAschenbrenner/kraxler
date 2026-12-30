@@ -61,16 +61,45 @@ private struct CardBackNavigation: ViewModifier {
     }
 }
 
+struct CardPageOutline {
+    let height: CGFloat
+    let floating: Bool
+
+    func path(in container: UIView, topInset: CGFloat) -> CGPath {
+        // Navigation pages can extend under the status bar and below the floating card.
+        var rect = container.bounds
+        rect.origin.y += topInset
+        rect.size.height = min(height, max(0, rect.height - topInset))
+
+        var bottom: CGFloat = 0
+        if floating {
+            // Attach first. A detached view resolves the concentric radius to its minimum.
+            let guide = UIView(frame: rect)
+            container.addSubview(guide)
+            guide.cornerConfiguration = .uniformEdges(
+                topRadius: .fixed(KraxlerDesign.cardTopRadius),
+                bottomRadius: .containerConcentric(minimum: KraxlerDesign.minimumCardBottomRadius)
+            )
+            bottom = guide.effectiveRadius(corner: .bottomLeft)
+            guide.removeFromSuperview()
+        }
+        return UnevenRoundedRectangle(topLeadingRadius: KraxlerDesign.cardTopRadius,
+                                      bottomLeadingRadius: bottom, bottomTrailingRadius: bottom,
+                                      topTrailingRadius: KraxlerDesign.cardTopRadius)
+            .path(in: rect).cgPath
+    }
+}
+
 /// Hiding the navigation bar also disables the standard pop gestures. Scope
 /// the override to the visible card so another stack keeps its own behavior.
 private struct CardInteractivePop: UIViewControllerRepresentable {
     let leaving: Binding<Bool>?
     @Binding var backPhase: CardBackPhase
-    @Environment(\.mapCardWidth) private var mapCardWidth
+    @Environment(\.cardPageOutline) private var outline
 
     func makeUIViewController(context: Context) -> Controller { Controller() }
     func updateUIViewController(_ controller: Controller, context: Context) {
-        controller.isMapCard = mapCardWidth != nil
+        controller.outline = outline
         controller.leaving = leaving
         controller.backPhase = $backPhase
     }
@@ -86,7 +115,7 @@ private struct CardInteractivePop: UIViewControllerRepresentable {
             let enabled: Bool
         }
         private var originals: [Original] = []
-        var isMapCard = false
+        var outline: CardPageOutline?
         var leaving: Binding<Bool>?
         var backPhase: Binding<CardBackPhase>?
 
@@ -111,11 +140,9 @@ private struct CardInteractivePop: UIViewControllerRepresentable {
             }
         }
 
-        // The card clips the stationary stack, but the sliding page exposes
-        // its own leading edge. Its transition surface can extend behind the
-        // status bar, so start the curve at the visible top of the card.
+        // Reversing an interactive swipe can expose either edge of the page.
         private func roundMovingPage(_ key: UITransitionContextViewKey) {
-            guard isMapCard, let transition = transitionCoordinator else { return }
+            guard let outline, let transition = transitionCoordinator else { return }
             if transition.isInteractive {
                 // A back swipe may still cancel, leaving the stack intact.
                 guard key == .from else { return }
@@ -128,11 +155,7 @@ private struct CardInteractivePop: UIViewControllerRepresentable {
                 guard key == (pushing ? .to : .from) else { return }
             }
 
-            let mask = CALayer()
-            mask.backgroundColor = UIColor.black.cgColor
-            mask.cornerRadius = KraxlerDesign.cardTopRadius
-            mask.cornerCurve = .continuous
-            mask.maskedCorners = [.layerMinXMinYCorner, .layerMinXMaxYCorner]
+            let mask = CAShapeLayer()
             weak var surface: UIView?
             transition.animate(alongsideTransition: { context in
                 guard let page = context.view(forKey: key) else { return }
@@ -142,10 +165,8 @@ private struct CardInteractivePop: UIViewControllerRepresentable {
                 }
                 guard moving.superview === context.containerView, moving.layer.mask == nil else { return }
                 surface = moving
-                var visible = moving.bounds
-                visible.origin.y += page.safeAreaInsets.top
-                visible.size.height -= page.safeAreaInsets.top
-                mask.frame = visible
+                mask.frame = moving.bounds
+                mask.path = outline.path(in: context.containerView, topInset: page.safeAreaInsets.top)
                 moving.layer.mask = mask
             }, completion: { _ in
                 // UIKit can reuse the same view after a cancelled swipe.

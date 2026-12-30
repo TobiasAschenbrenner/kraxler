@@ -30,6 +30,10 @@ nonisolated struct MapBounds: Equatable, Hashable, Sendable {
 
     func contains(_ point: GeoJSONPoint) -> Bool {
         let coordinate = point.coordinate
+        if west >= -180, east <= 180, west < east, south >= -90, north <= 90, south < north {
+            return coordinate.latitude >= south && coordinate.latitude <= north
+                && coordinate.longitude >= west && coordinate.longitude <= east
+        }
         return queryRegions.contains {
             ($0.west...$0.east).contains(coordinate.longitude)
                 && ($0.south...$0.north).contains(coordinate.latitude)

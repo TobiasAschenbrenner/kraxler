@@ -3,13 +3,18 @@ import SwiftUI
 struct CardSectionStyle {
     private let floating: Color
     private let progress: Double
+    private let expandedControl: Color
 
-    init(expansion: CGFloat, scheme: ColorScheme, reduceTransparency: Bool) {
+    init(expansion: CGFloat, scheme: ColorScheme, reduceTransparency: Bool, onMapCard: Bool = true) {
         // The card itself provides the glass. Avoid stacking materials on
         // controls and keep the map visible in both appearances.
         floating = scheme == .dark
             ? .white.opacity(18 / 255)
             : Color(red: 0.73, green: 0.83, blue: 0.90).opacity(0.22)
+        // Onboarding shares the preference controls but sits on a plain background.
+        expandedControl = onMapCard && scheme == .light
+            ? KraxlerDesign.sectionBackground
+            : KraxlerDesign.screenControlBackground
         progress = reduceTransparency ? 1 : Double(min(1, max(0, expansion)))
     }
 
@@ -21,7 +26,7 @@ struct CardSectionStyle {
 
     var tint: Color? { progress == 1 ? nil : fill(toward: .clear) }
     var group: Color { fill(toward: KraxlerDesign.sectionBackground) }
-    var control: Color { fill(toward: KraxlerDesign.sectionBackground.opacity(0.66)) }
+    var control: Color { fill(toward: expandedControl) }
 }
 
 extension EnvironmentValues {
@@ -33,7 +38,8 @@ extension EnvironmentValues {
         CardSectionStyle(
             expansion: cardExpansion ?? (isMapCardExpanded ? 1 : 0),
             scheme: colorScheme,
-            reduceTransparency: accessibilityReduceTransparency
+            reduceTransparency: accessibilityReduceTransparency,
+            onMapCard: cardExpansion != nil
         )
     }
 }

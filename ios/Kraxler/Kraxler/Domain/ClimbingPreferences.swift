@@ -18,7 +18,7 @@ struct ClimbingPreferences: Codable, Equatable {
 
     var summary: String {
         let names = Self.order.filter { choices[$0] != nil }.map(\.shortName)
-        return names.isEmpty ? "All styles" : names.joined(separator: " · ")
+        return names.isEmpty ? "All Disciplines" : names.joined(separator: " · ")
     }
 
     mutating func toggle(_ discipline: Discipline) {

@@ -152,7 +152,7 @@ final class CardBackNavigationTests: XCTestCase {
         let edit = app.buttons["profile-edit"]
         waitForStablePosition(of: edit)
         XCTAssertTrue(app.staticTexts["Account"].exists)
-        XCTAssertTrue(edit.label.contains("Edit account"))
+        XCTAssertTrue(edit.label.contains("Edit Profile"))
         let back = app.buttons["Back"]
         let original = back.frame
         XCTAssertEqual(app.buttons["account-close"].frame, closeFrame)
@@ -230,8 +230,8 @@ final class CardBackNavigationTests: XCTestCase {
         XCTAssertTrue(app.buttons["search-route-back"].waitForExistence(timeout: 5))
         let handle = app.buttons["map-search-grabber"]
         waitForStablePosition(of: handle)
-        XCTAssertEqual(handle.value as? String, "Collapsed")
-        XCTAssertTrue(app.buttons["map-profile-button"].isHittable)
+        XCTAssertEqual(handle.value as? String, "Expanded")
+        XCTAssertFalse(app.buttons["map-profile-button"].exists)
         swipeRight(app)
         XCTAssertTrue(result.waitForExistence(timeout: 5))
         XCTAssertEqual(handle.value as? String, "Expanded")
@@ -262,7 +262,13 @@ final class CardBackNavigationTests: XCTestCase {
         add(shot)
         swipeRight(app)
         XCTAssertTrue(route.waitForExistence(timeout: 5))
+        swipeRight(app)
+        XCTAssertTrue(result.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, "cuvier")
+        XCTAssertEqual(handle.value as? String, "Expanded")
+        app.buttons["search-area-cuvier"].tap()
         let close = app.buttons["area-detail-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         app.buttons["map-filter-button"].tap()

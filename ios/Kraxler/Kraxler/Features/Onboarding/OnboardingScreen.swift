@@ -117,7 +117,7 @@ private struct OnboardingScreen: View {
 
     private var profileFields: some View {
         VStack(spacing: 0) {
-            title("Your profile")
+            title("Your Profile")
                 .padding(.bottom, KraxlerDesign.sectionGroupSpacing)
             ProfilePhotoEditor(draft: $draft, isLoadingPhoto: $loadingPhoto, errorMessage: $error)
                 .padding(.bottom, 4)
@@ -146,7 +146,7 @@ private struct OnboardingScreen: View {
                 if finishing {
                     ProgressView()
                 } else {
-                    Text(choosingStyles ? "Get started" : "Continue")
+                    Text(choosingStyles ? "Get Started" : "Continue")
                 }
             }
             .buttonStyle(KraxlerPrimaryButtonStyle(prominent: true))

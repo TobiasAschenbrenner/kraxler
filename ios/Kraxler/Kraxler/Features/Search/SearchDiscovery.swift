@@ -61,11 +61,17 @@ nonisolated struct SearchDiscovery {
     static let suggestionLimit = 5
     private let byID: [String: SearchArea]
     private let routes: [String: MapRoute]
-    private let window: MapBounds
+    private let window: MapBounds?
+    private(set) var suggestions: [SearchRoute] = []
 
     @concurrent static func prepare(ordered: [(ClimbingArea, Double?)], entries: [MapRoute],
-                                    source: ClimbingContentSource, window: MapBounds) async -> Self {
-        Self(ordered: ordered, entries: entries, source: source, window: window)
+                                    source: ClimbingContentSource, window: MapBounds?,
+                                    preferences: ProfilePreferences, excluding ticked: Set<String>) async -> Self {
+        var catalog = Self(ordered: ordered, entries: entries, source: source, window: window)
+        if !entries.isEmpty {
+            catalog.suggestions = await catalog.suggestedRoutes(for: preferences, excluding: ticked)
+        }
+        return catalog
     }
 
     @concurrent static func orderForDisplay(_ areas: [ClimbingArea], near location: CLLocation?) async
@@ -99,7 +105,7 @@ nonisolated struct SearchDiscovery {
     }
 
     init(ordered: [(ClimbingArea, Double?)], entries: [MapRoute], source: ClimbingContentSource,
-         window: MapBounds = .world) {
+         window: MapBounds? = .world) {
         self.source = source
         self.window = window
         let groups = Dictionary(grouping: entries, by: \.climbingAreaId)
@@ -125,7 +131,7 @@ nonisolated struct SearchDiscovery {
                 if let entry = routes[id], let parent = byID[entry.climbingAreaId] {
                     route = SearchRoute(route: entry.route, area: parent.area)
                 } else if source == .remote, let label = visit.routeLabel, let parent = byID[label.areaID],
-                          !window.contains(parent.area.location) || parent.area.type != .climbingArea {
+                          window?.contains(parent.area.location) != true || parent.area.type != .climbingArea {
                     route = SearchRoute(id: id, label: label, area: parent.area)
                 } else {
                     return nil

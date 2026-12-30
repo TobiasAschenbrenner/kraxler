@@ -54,20 +54,6 @@ struct RouteDetailScreen: View {
                 content
                     .scrollingCardHeader(showsMaterial: titleUnderHeader) {
                         namedHeader(header)
-                            // Fade each line through the lower edge of the bar.
-                            // The area name and logo need an opaque backing until
-                            // the last line hands off to the compact title.
-                            .background {
-                                if expanded && !titleUnderHeader {
-                                    VStack(spacing: 0) {
-                                        KraxlerDesign.cardBackground
-                                        LinearGradient(colors: [KraxlerDesign.cardBackground, .clear],
-                                                       startPoint: .top, endPoint: .bottom)
-                                            .frame(height: KraxlerDesign.sectionSpacing)
-                                    }
-                                    .allowsHitTesting(false)
-                                }
-                            }
                     }
                     .scrollEdgeEffectHidden(for: .bottom)
                     .cardPageBackground()
@@ -119,7 +105,9 @@ struct RouteDetailScreen: View {
     private var content: some View {
         switch routeState {
         case .loading:
-            RouteDetailPlaceholder()
+            DelayedPlaceholder(enabled: header?.origin == "search") {
+                RouteDetailPlaceholder()
+            }
 
         case .loaded(let route, _):
             let parentID = area?.id ?? climbingAreaID
@@ -139,15 +127,15 @@ struct RouteDetailScreen: View {
             }
 
         case .notAvailableOffline:
-            ContentUnavailableView("Not available offline", systemImage: "wifi.slash")
+            ContentUnavailableView("Not Available Offline", systemImage: "wifi.slash")
 
         case .failed(let message):
             ContentUnavailableView {
-                Label("Route unavailable", systemImage: "wifi.exclamationmark")
+                Label("Route Unavailable", systemImage: "wifi.exclamationmark")
             } description: {
                 Text(message)
             } actions: {
-                Button("Try again") {
+                Button("Try Again") {
                     Task {
                         await loadRoute()
                     }

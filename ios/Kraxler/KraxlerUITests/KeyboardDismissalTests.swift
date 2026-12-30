@@ -59,7 +59,7 @@ final class KeyboardDismissalTests: XCTestCase {
         name.tap()
         name.typeText(" Smith")
         let draft = name.value as? String
-        tapAway(app, at: app.staticTexts["Edit account"].firstMatch)
+        tapAway(app, at: app.staticTexts["Edit Profile"].firstMatch)
         XCTAssertEqual(name.value as? String, draft)
         app.buttons["profile-save"].tap()
         let saved = app.staticTexts["profile-name"]
@@ -69,7 +69,7 @@ final class KeyboardDismissalTests: XCTestCase {
         let email = app.textFields["change-email-address"]
         email.tap()
         email.typeText("sample@example.test")
-        tapAway(app, at: app.staticTexts["Change email"].firstMatch)
+        tapAway(app, at: app.staticTexts["Change Email"].firstMatch)
         XCTAssertEqual(email.value as? String, "sample@example.test")
         XCTAssertFalse(app.secureTextFields["change-email-password"].exists)
         app.buttons["Back"].tap()
@@ -133,7 +133,7 @@ final class KeyboardDismissalTests: XCTestCase {
         let name = app.textFields["onboarding-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
-        tapAway(app, at: app.staticTexts["Your profile"])
+        tapAway(app, at: app.staticTexts["Your Profile"])
         XCTAssertEqual(name.value as? String, "Alex")
     }
 }

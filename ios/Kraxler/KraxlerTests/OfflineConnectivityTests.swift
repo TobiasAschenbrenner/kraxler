@@ -45,6 +45,28 @@ struct OfflineConnectivityTests {
     }
 
     @Test
+    func searchKeepsItsCatalogAcrossHandoversButInvalidatesUnavailableDownloads() {
+        let monitor = ConnectivityMonitor()
+        let repository = ClimbingRepository(apiClient: failingClient(.timedOut), connectivity: monitor)
+        monitor.update(isConnected: true)
+        let online = repository.searchScope
+        let revision = repository.connectionRevision
+        monitor.update(isConnected: true, usesMobileData: true)
+        #expect(repository.connectionRevision != revision)
+        #expect(repository.searchScope == online)
+        monitor.update(isConnected: false)
+        repository.updateOfflineInventory(["cuvier"])
+        let downloaded = repository.searchScope
+        #expect(downloaded != online)
+        monitor.update(isConnected: false)
+        #expect(repository.searchScope == downloaded)
+        repository.updateOfflineInventory([])
+        #expect(repository.searchScope != downloaded)
+        monitor.update(isConnected: true)
+        #expect(repository.searchScope == online)
+    }
+
+    @Test
     func knownOfflineReadsDownloadsImmediatelyWithoutMakingRequests() async throws {
         let store = try offlineStore()
         try store.save(area: Self.area, routes: [Self.route])
@@ -57,6 +79,9 @@ struct OfflineConnectivityTests {
         #expect(try await repository.routes(for: Self.area.id).value == [Self.route])
         #expect(try await repository.route(id: Self.route.id).value == Self.route)
         #expect(try await repository.search("Cuvier").value.areas == [Self.area])
+        let results = try await repository.search("Marie")
+        #expect(results.value.areas.isEmpty)
+        #expect(repository.searchRoutes(in: results).first?.area == Self.area)
         var filters = RouteFilters()
         filters.lengthMin = 10
         #expect(try await repository.routes(for: Self.area.id, filters: filters).value.isEmpty)

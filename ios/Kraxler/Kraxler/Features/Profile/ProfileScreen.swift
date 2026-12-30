@@ -35,7 +35,7 @@ struct ProfileScreen<Downloads: View>: View {
                 accountLink
                     .id("profile-identity")
                 if store.loadFailed && !isOffline {
-                    Button("Retry loading profile", systemImage: "arrow.clockwise") {
+                    Button("Retry Loading Profile", systemImage: "arrow.clockwise") {
                         Task { await store.load(using: apiClient) }
                     }
                 }
@@ -49,7 +49,6 @@ struct ProfileScreen<Downloads: View>: View {
         }
         .contentMargins(.top, 4, for: .scrollContent)
         .cardScrolling(firstRow: "profile-identity")
-        .listSectionSpacing(.compact)
         .scrollContentBackground(.hidden)
     }
 
@@ -74,14 +73,14 @@ struct ProfileScreen<Downloads: View>: View {
                 ClimbingPreferencesScreen(store: store, apiClient: apiClient, isOffline: isOffline)
             } label: {
                 Label {
-                    VStack(alignment: .leading) {
-                        Text("Climbing preferences")
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Disciplines & Grades")
                         Text(store.preferences.summary)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
                 } icon: {
-                    Image(systemName: "mountain.2").foregroundStyle(KraxlerDesign.accent)
+                    CardRowIcon(name: "checklist")
                 }
             }
             .accessibilityIdentifier("profile-preferences")
@@ -97,8 +96,8 @@ struct ProfileScreen<Downloads: View>: View {
             } label: {
                 HStack {
                     KraxlerSettingsLabel(
-                        title: "Downloaded areas",
-                        systemImage: "icloud.and.arrow.down"
+                        title: "Downloads",
+                        systemImage: "arrow.down.circle"
                     )
 
                     Spacer()
@@ -110,7 +109,10 @@ struct ProfileScreen<Downloads: View>: View {
             .accessibilityIdentifier("profile-downloads")
 
             Toggle(isOn: $downloadsStore.allowsMobileDownloads) {
-                KraxlerSettingsLabel(title: "Mobile downloads", systemImage: "antenna.radiowaves.left.and.right")
+                KraxlerSettingsLabel(
+                    title: "Download over Mobile Data",
+                    systemImage: "antenna.radiowaves.left.and.right"
+                )
             }
             .accessibilityIdentifier("profile-mobile-downloads")
         }
@@ -119,21 +121,15 @@ struct ProfileScreen<Downloads: View>: View {
 
     private var appearanceSection: some View {
         Section("Appearance") {
-            VStack(alignment: .leading, spacing: 12) {
-                KraxlerSettingsLabel(
-                    title: "Color scheme",
-                    systemImage: "circle.lefthalf.filled"
-                )
-
-                Picker("Appearance", selection: $appearance) {
-                    ForEach(AppAppearance.allCases) { appearance in
-                        Text(appearance.displayName).tag(appearance)
-                    }
+            Picker("Appearance", selection: $appearance) {
+                ForEach(AppAppearance.allCases) { appearance in
+                    Text(appearance.displayName).tag(appearance)
                 }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: .infinity)
-                .accessibilityIdentifier("appearance-picker")
             }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .accessibilityLabel("Appearance")
+            .accessibilityIdentifier("appearance-picker")
             .padding(.vertical, 8)
         }
         .listRowBackground(CardSectionFill(\.group))
@@ -141,15 +137,8 @@ struct ProfileScreen<Downloads: View>: View {
 
     private var aboutSection: some View {
         Section("About") {
-            LabeledContent {
-                Text(versionText)
-            } label: {
-                KraxlerSettingsLabel(
-                    title: "Version",
-                    systemImage: "info.circle.fill"
-                )
-            }
-            .accessibilityIdentifier("profile-version")
+            LabeledContent("Version", value: versionText)
+                .accessibilityIdentifier("profile-version")
         }
         .listRowBackground(CardSectionFill(\.group))
     }

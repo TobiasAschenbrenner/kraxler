@@ -17,6 +17,9 @@ final class MapMarkerStore {
     }
 
     private var visibleBounds: MapBounds?
+    private var markerBounds: MapBounds?
+    @ObservationIgnored private var layout: MarkerLayout?
+    private var visibleMarkerIDs: Set<String> = []
     var showsFilterPreview = false {
         didSet {
             if showsFilterPreview, let visibleBounds { updateWindow(visibleBounds) }
@@ -32,48 +35,59 @@ final class MapMarkerStore {
 
     var filterPreview: RouteFilterPreview {
         if case .failed = routeStatus { return .unavailable }
-        guard let visibleBounds, routeStatus == .loaded else { return .loading }
+        guard markerBounds != nil, routeStatus == .loaded else { return .loading }
         return .map(
-            in: visibleBounds, areas: areas, routes: routes, showsStarts: zoom >= MarkerLayout.routeZoom
+            markers: markers, visibleIDs: visibleMarkerIDs, routes: routes, showsStarts: zoom >= MarkerLayout.routeZoom
         )
+    }
+
+    func setMarkerVisible(_ visible: Bool, id: String) {
+        if visible {
+            visibleMarkerIDs.insert(id)
+        } else {
+            visibleMarkerIDs.remove(id)
+        }
     }
 
     func discardRemoteContent() {
         requestID = UUID()
         routes = []
         areas = []
+        layout = nil
         target = nil
         markers = []
+        visibleMarkerIDs.removeAll()
         routeStatus = .idle
     }
 
     func updateAreas(_ areas: [ClimbingArea]) {
         self.areas = areas
+        layout = nil
         refreshMarkers()
     }
 
     func updateFilters(_ filters: RouteFilters) {
         guard filters != self.filters else { return }
         self.filters = filters
+        layout = nil
         refreshMarkers()
     }
 
-    func updateZoom(_ zoom: Double) {
-        guard zoom.isFinite else { return }
-        // A pan can produce dozens of callbacks per second. Layout only changes
-        // at quarter zoom steps, independently of camera center and bearing.
-        let step = floor(zoom * 4) / 4
-        guard self.zoom != step else { return }
-        self.zoom = step
-        refreshMarkers()
-    }
-
-    func updateWindow(_ visible: MapBounds) {
-        guard !visible.queryRegions.isEmpty else { return }
+    func updateWindow(_ visible: MapBounds, zoom cameraZoom: Double? = nil) {
+        let step = floor((cameraZoom ?? zoom) * 4) / 4
+        guard step.isFinite, !visible.queryRegions.isEmpty else { return }
+        let zoomChanged = zoom != step
+        if zoomChanged { zoom = step }
         if visibleBounds != visible { visibleBounds = visible }
-        // Request the next window before the visible screen reaches an edge.
         let needed = visible.padded(by: 0.15)
-        if areaBounds?.covers(needed) != true {
+        let needsAreas = areaBounds?.covers(needed) != true
+        // A cached region can span Europe. Shrink the drawing window before
+        // switching to dots, even if all the data is already available.
+        if zoomChanged || markerBounds?.covers(needed) != true {
+            markerBounds = visible.padded(by: 0.5)
+            if zoomChanged || !needsAreas || areaBounds == nil { refreshMarkers() }
+        }
+        if needsAreas {
             areaBounds = visible.padded(by: 0.5)
         }
         guard routeBounds?.covers(needed) != true else { return }
@@ -83,6 +97,7 @@ final class MapMarkerStore {
                 requestID = UUID()
                 routeBounds = nil
                 routes = []
+                layout = nil
                 routeStatus = .idle
             }
             return
@@ -101,6 +116,7 @@ final class MapMarkerStore {
             let response = try await fetch(bounds)
             guard !Task.isCancelled, id == requestID else { return }
             routes = response
+            layout = nil
             if zoom >= MarkerLayout.routeZoom || !filters.isEmpty {
                 refreshMarkers()
             }
@@ -112,7 +128,11 @@ final class MapMarkerStore {
     }
 
     private func refreshMarkers() {
-        markers = MarkerLayout.markers(areas: areas, routes: routes, filters: filters, zoom: zoom,
-                                       focusedStart: target?.start)
+        let layout = self.layout ?? MarkerLayout(areas: areas, routes: routes, filters: filters)
+        self.layout = layout
+        let next = layout.markers(in: markerBounds ?? .world, zoom: zoom, focusedStart: target?.start)
+        guard markers != next else { return }
+        markers = next
+        visibleMarkerIDs.formIntersection(markers.lazy.map(\.id))
     }
 }

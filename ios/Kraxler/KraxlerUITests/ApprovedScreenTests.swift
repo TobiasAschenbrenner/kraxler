@@ -129,7 +129,7 @@ final class ApprovedScreenTests: XCTestCase {
             XCTAssertTrue(app.buttons["profile-edit"].waitForExistence(timeout: 5))
             app.buttons["Back"].tap()
             app.buttons["profile-downloads"].tap()
-            XCTAssertTrue(app.staticTexts["No downloads"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["No Downloads"].waitForExistence(timeout: 5))
             capture("\(appearance)-downloads")
 
             app.buttons["downloads-back"].tap()

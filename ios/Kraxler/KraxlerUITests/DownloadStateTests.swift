@@ -16,7 +16,7 @@ final class DownloadStateTests: XCTestCase {
         app.buttons["area-detail-close"].tap()
         openProfile(app)
         app.buttons["profile-downloads"].tap()
-        XCTAssertTrue(app.staticTexts["No downloads"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["No Downloads"].waitForExistence(timeout: 5))
     }
 
     func testStorageWarningDoesNotMoveRoutesAndLeavesRetryInDownloads() {
@@ -84,7 +84,7 @@ final class DownloadStateTests: XCTestCase {
         XCTAssertTrue(progress.waitForExistence(timeout: 5))
         app.otherElements["downloaded-area-cuvier"].firstMatch.swipeLeft()
         app.buttons["remove-download-cuvier"].tap()
-        XCTAssertTrue(app.staticTexts["No downloads"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["No Downloads"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["undo-download-removal"].exists)
     }
 

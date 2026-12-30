@@ -19,12 +19,12 @@ struct ForgotPasswordScreen: View {
                         CheckEmailView(address: email, sentAt: sentAt, sending: sending,
                                        errorMessage: failure?.localizedDescription, isPasswordReset: true,
                                        resend: requestLink)
-                        Button("Back to sign in") { dismiss() }
+                        Button("Back to Sign In") { dismiss() }
                             .buttonStyle(KraxlerLinkButtonStyle())
                             .accessibilityIdentifier("reset-back")
                     } else {
                         VStack(alignment: .leading, spacing: 14) {
-                            Text("Reset password")
+                            Text("Reset Password")
                                 .font(.largeTitle.bold())
                                 .accessibilityAddTraits(.isHeader)
                             Text("Enter your email to get a reset link.")
@@ -50,7 +50,7 @@ struct ForgotPasswordScreen: View {
                         Button {
                             Task { await requestLink() }
                         } label: {
-                            if sending { ProgressView() } else { Text("Send reset link") }
+                            if sending { ProgressView() } else { Text("Send Reset Link") }
                         }
                         .buttonStyle(KraxlerPrimaryButtonStyle(prominent: true))
                         .disabled(sending || email.isEmpty)

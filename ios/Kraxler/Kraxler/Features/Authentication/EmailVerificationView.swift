@@ -16,7 +16,7 @@ struct RegistrationVerificationScreen: View {
                     EmailVerificationView(address: session.registration?.email ?? "") {
                         await session.sendVerification()
                     }
-                    Button("Back to sign in") {
+                    Button("Back to Sign In") {
                         do { try session.signOut() } catch { signOutFailed = true }
                     }
                     .buttonStyle(KraxlerLinkButtonStyle())
@@ -62,7 +62,7 @@ struct CheckEmailView: View {
                     .glassEffect(in: .circle)
                     .accessibilityHidden(true)
             }
-            Text("Check your email")
+            Text("Check Your Email")
                 .font(isPasswordReset ? .largeTitle.bold() : .title2.bold())
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("verification-title")
@@ -86,7 +86,7 @@ struct CheckEmailView: View {
             } else {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     let seconds = EmailVerificationState(sentAt: sentAt).remaining(at: context.date)
-                    let label = seconds > 0 ? String(format: "Resend in 0:%02d", seconds) : "Resend link"
+                    let label = seconds > 0 ? String(format: "Resend in 0:%02d", seconds) : "Resend Link"
                     Button(label) { Task { await resend() } }
                         .buttonStyle(KraxlerPillButtonStyle())
                         .monospacedDigit()

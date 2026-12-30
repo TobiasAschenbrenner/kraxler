@@ -10,7 +10,7 @@ nonisolated struct LibraryRouteGroup: Identifiable {
             .map { areaID, routes in
                 LibraryRouteGroup(
                     id: areaID,
-                    areaName: routes.compactMap(\.areaName).first ?? "Other areas",
+                    areaName: routes.compactMap(\.areaName).first ?? "Other Areas",
                     routes: routes.sorted {
                         $0.route.name.localizedStandardCompare($1.route.name) == .orderedAscending
                     }

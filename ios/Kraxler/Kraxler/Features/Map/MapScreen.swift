@@ -25,9 +25,7 @@ struct MapScreen: View {
     @State private var areaAwaitingZoom: String?
     @State private var downloadedArea: ClimbingArea?
     @State private var settingsStackID = UUID()
-    @State private var searchRoute: SearchRoute?
-    // Only Search reveals the map automatically and restores its list height on Back.
-    @State private var searchListWasExpanded: Bool?
+    @State private var searchNavigation = SearchNavigation()
     @State private var mapHeight: CGFloat = 0
     @State private var searchQuery = ""
     @State private var filters = RouteFilters()
@@ -75,6 +73,9 @@ struct MapScreen: View {
             guard !climbingRepository.isOffline else { return }
             await profile.load(using: apiClient)
         }
+        .task(id: climbingRepository.networkRevision, priority: .utility) {
+            await climbingRepository.prepareSearchAreas()
+        }
         .task(id: climbingRepository.networkRevision) { await offlineDownloadsStore.load() }
         .onChange(of: downloadedArea) { _, area in
             guard card == .profile else { return }
@@ -82,17 +83,10 @@ struct MapScreen: View {
             // Move the map behind Downloads without resizing the navigation stack.
             if let area { recenter(area.location, in: .profile) }
         }
-        .onChange(of: searchRoute) { _, route in
+        .onChange(of: searchNavigation.selection) { _, result in
             guard card == .search else { return }
             model.markerStore.target = nil
-            if let point = route?.mapLocation {
-                searchListWasExpanded = isExpanded
-                isExpanded = false
-                recenter(point, in: .search)
-            } else if let searchListWasExpanded {
-                isExpanded = searchListWasExpanded
-                self.searchListWasExpanded = nil
-            }
+            if let point = result?.location { recenter(point, in: .search) }
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
@@ -117,6 +111,13 @@ struct MapScreen: View {
         }
     }
 
+    private var visibleCard: MapCard? {
+        if let area = downloadedArea ?? searchNavigation.selection?.selectedArea {
+            return .area(area)
+        }
+        return card
+    }
+
     private var mapCanvas: MapCanvas {
         MapCanvas(
             camera: camera,
@@ -125,8 +126,8 @@ struct MapScreen: View {
             loadsRemoteAreas: true,
             showsLocation: locationAuthorization.isAuthorized,
             selectedAreaID: model.markerStore.target?.start == nil
-                ? model.markerStore.target?.areaID ?? downloadedArea?.id ?? card?.areaID : nil,
-            selectedRouteID: searchRoute?.id ?? card?.routeID,
+                ? model.markerStore.target?.areaID ?? visibleCard?.areaID : nil,
+            selectedRouteID: searchNavigation.selection?.routeID ?? card?.routeID,
             hand: hand,
             filters: filters,
             selectMarker: selectMarker,
@@ -136,9 +137,6 @@ struct MapScreen: View {
 
     private func mapWithControls(_ canvas: MapCanvas, drag: CGFloat) -> some View {
         GeometryReader { geometry in
-            // Downloads keeps the Settings stack for Back, but its area and
-            // route pages use the same map controls as any other climb.
-            let visibleCard = downloadedArea.map(MapCard.area) ?? card
             let layout = MapControlsLayout(
                 card: visibleCard, expanded: isExpanded, drag: drag,
                 height: geometry.size.height, bottomInset: geometry.safeAreaInsets.bottom
@@ -210,7 +208,7 @@ struct MapScreen: View {
     private func cardPanel(_ card: MapCard) -> some View {
         let rootControls = CardNavigationControls.root(for: card, dismiss: closeCard)
         return KraxlerCard(
-            identifier: card.identifier,
+            identifier: card == .search ? (visibleCard ?? card).identifier : card.identifier,
             heightFraction: card.heightFraction,
             isExpanded: $isExpanded,
             translation: $cardDrag,
@@ -251,9 +249,9 @@ struct MapScreen: View {
             // Map gestures and changing map controls stay outside the form.
             NavigationStack {
                 RouteFilterSheet(
-                    filters: filters, preview: model.filterPreview, retry: model.retryFilterPreview,
+                    filters: $filters, preview: model.filterPreview, retry: model.retryFilterPreview,
                     isMapFilter: true, onBack: closeCard
-                ) { filters = $0 }
+                )
             }
             .containerBackground(.clear, for: .navigation)
         case .search:
@@ -264,12 +262,10 @@ struct MapScreen: View {
                 preferences: profile.preferences,
                 location: locationAuthorization.searchLocation(mapLocation: camera.latestLocation),
                 query: $searchQuery,
-                selectedRoute: $searchRoute,
-                listExpanded: searchListWasExpanded ?? isExpanded,
+                navigation: $searchNavigation,
                 closeCard: closeCard
             ) { area in
-                present(.area(area))
-                recenter(area.location, in: .area(area))
+                areaDetail(area, origin: .search)
             }
         case .area(let area):
             NavigationStack { areaDetail(area) }
@@ -299,18 +295,18 @@ struct MapScreen: View {
             ) {
                 DownloadedAreasScreen(offlineDownloadsStore: offlineDownloadsStore, selectedArea: $downloadedArea)
                     .navigationDestination(item: $downloadedArea) { area in
-                        areaDetail(area, onBack: { downloadedArea = nil })
+                        areaDetail(area, origin: .downloads)
                     }
             }
             .id(settingsStackID)
         }
     }
 
-    private func areaDetail(_ area: ClimbingArea, onBack: (() -> Void)? = nil) -> some View {
+    private func areaDetail(_ area: ClimbingArea, origin: AreaOrigin = .map) -> AreaDetailSheet {
         AreaDetailSheet(
             area: area, climbingRepository: climbingRepository,
             personalRoutesStore: personalRoutesStore, offlineDownloadsStore: offlineDownloadsStore,
-            filters: $filters, closeCard: closeCard, onBack: onBack,
+            filters: $filters, closeCard: closeCard, origin: origin,
             onRoutesLoaded: areaAwaitingZoom == area.id ? { routes in
                 guard areaAwaitingZoom == area.id, card?.areaID == area.id else { return }
                 areaAwaitingZoom = nil
@@ -352,6 +348,10 @@ struct MapScreen: View {
 
     private func present(_ destination: MapCard) {
         if destination == card {
+            if destination == .search {
+                searchNavigation = SearchNavigation()
+                return
+            }
             // The avatar is a shortcut to Settings. Only this shortcut
             // resets the stack. Ordinary Back keeps the Downloads position.
             guard destination == .profile, downloadedArea != nil else { return }
@@ -366,8 +366,7 @@ struct MapScreen: View {
             model.markerStore.target = nil
             areaAwaitingZoom = nil
             downloadedArea = nil
-            searchRoute = nil
-            searchListWasExpanded = nil
+            searchNavigation = SearchNavigation()
             model.markerStore.showsFilterPreview = destination == .filters
             card = destination
         }
@@ -380,8 +379,7 @@ struct MapScreen: View {
             model.markerStore.target = nil
             areaAwaitingZoom = nil
             downloadedArea = nil
-            searchRoute = nil
-            searchListWasExpanded = nil
+            searchNavigation = SearchNavigation()
             model.markerStore.showsFilterPreview = false
             // Keep the outgoing panel at its current height. present resets it.
             card = nil

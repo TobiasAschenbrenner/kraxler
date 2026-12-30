@@ -8,7 +8,7 @@ extension EnvironmentValues {
     @Entry var areaHeaderMode = AreaHeaderMode.expanded
 }
 
-// Map areas scroll their large summary with the routes. Areas opened
+// Map and Search areas scroll their large summary with the routes. Areas opened
 // from Downloads use a single centered navigation title throughout.
 struct AreaHeaderScroll: ViewModifier {
     let summary: AreaSummaryHeader
@@ -19,7 +19,7 @@ struct AreaHeaderScroll: ViewModifier {
     @State private var extraTitleHeight: CGFloat = 0
 
     func body(content: Content) -> some View {
-        if summary.hasBackButton {
+        if summary.origin == .downloads {
             // From Downloads the two-line title already fits between Back and
             // Close. Only the glass changes as the route list scrolls.
             content
@@ -53,30 +53,34 @@ struct AreaHeaderScroll: ViewModifier {
                     .background(alignment: .top) {
                         if pinned {
                             CardHeaderMaterial()
-                        } else if expanded && extraTitleHeight > 0 {
+                        } else if extraTitleHeight > 0 {
                             // A wrapped line can reach the grabber before the title centers.
-                            LinearGradient(colors: [KraxlerDesign.cardBackground, .clear],
-                                           startPoint: .center, endPoint: .bottom)
+                            CardHeaderFade(fadeHeight: KraxlerDesign.grabberHeight / 2)
                                 .frame(height: KraxlerDesign.grabberHeight)
                         }
                     }
-                    .allowsHitTesting(false)
-                    .animation(KraxlerDesign.headerAnimation(compacting: pinned, reduceMotion: reduceMotion), value: pinned)
+                    .overlay {
+                        if pinned { PinnedHeaderSurface().transition(.identity) }
+                    }
+                    .allowsHitTesting(pinned)
+                    .animation(expanded ? KraxlerDesign.headerAnimation(compacting: pinned, reduceMotion: reduceMotion) : nil,
+                               value: pinned)
             }
+            .compositingGroup()
             .scrollEdgeEffectHidden(for: .top)
     }
 
     private func header(showsTitle: Bool) -> some View {
         CardHeader(
-            backID: summary.hasBackButton ? "area-downloads-back" : nil,
-            backLabel: "Back to Downloads",
+            backID: summary.origin.backID,
+            backLabel: summary.origin == .downloads ? "Back to Downloads" : "Back to Search",
             close: CardCloseButton(identifier: "area-detail-close", label: "Close area", action: closeCard)
         ) {
             if showsTitle {
                 summary
                     .environment(\.areaHeaderMode, .compact)
                     .frame(maxWidth: .infinity)
-                    .padding(.leading, summary.hasBackButton ? 0 : KraxlerDesign.controlSize + KraxlerDesign.controlSpacing)
+                    .padding(.leading, summary.origin == .map ? KraxlerDesign.controlSize + KraxlerDesign.controlSpacing : 0)
                     .transition(.compactTitle(reduceMotion: reduceMotion))
             } else {
                 Spacer(minLength: 0)

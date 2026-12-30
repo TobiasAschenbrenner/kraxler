@@ -18,7 +18,7 @@ struct DownloadedAreasScreen: View {
     private var header: some View {
         CardHeader(backID: "downloads-back") {
             Text("Downloads")
-                .font(KraxlerDesign.navigationTitle)
+                .cardHeadingFont(.compact)
                 .frame(maxWidth: .infinity)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("downloaded-areas-screen")
@@ -31,7 +31,7 @@ struct DownloadedAreasScreen: View {
         return Group {
             if downloads.isEmpty {
                 ContentUnavailableView(
-                    "No downloads",
+                    "No Downloads",
                     systemImage: "icloud.and.arrow.down",
                     description: nil
                 )
@@ -56,7 +56,7 @@ struct DownloadedAreasScreen: View {
                     .listRowSeparatorTint(.primary.opacity(0.18))
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         if offlineDownloadsStore.operation(for: area.id) != .removing {
-                            let label = offlineDownloadsStore.hasTransfer(area.id) ? "Cancel download" : "Remove download"
+                            let label = offlineDownloadsStore.hasTransfer(area.id) ? "Cancel Download" : "Remove Download"
                             // The destructive role slides the trash button across the row.
                             // The store already removes the row as soon as cleanup starts.
                             Button {

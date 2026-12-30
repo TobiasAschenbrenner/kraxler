@@ -114,7 +114,7 @@ struct CardBackButton: View {
         Button { back?() } label: {
             Image(systemName: "chevron.backward")
         }
-        .buttonStyle(KraxlerIconButtonStyle(inCard: true))
+        .buttonStyle(KraxlerIconButtonStyle(foregroundStyle: .primary, inCard: true))
         .accessibilityLabel("Back")
     }
 }
@@ -128,7 +128,7 @@ struct CardCloseButton: View {
         Button(action: action) {
             Image(systemName: "xmark")
         }
-        .buttonStyle(KraxlerIconButtonStyle(inCard: true))
+        .buttonStyle(KraxlerIconButtonStyle(foregroundStyle: .primary, inCard: true))
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
     }

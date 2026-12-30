@@ -44,6 +44,9 @@ struct MapCanvas: View {
                         .allowOverlap(true)
                         .allowOverlapWithPuck(true)
                         .ignoreCameraPadding(true)
+                        .onVisibilityChanged { [weak store, id = marker.id] visible in
+                            store?.setMarkerVisible(visible, id: id)
+                        }
                     }
 
                     if showsLocation {
@@ -61,12 +64,10 @@ struct MapCanvas: View {
                 .ornamentOptions(ornaments)
                 .onCameraChanged { event in
                     camera.updateBearing(event.cameraState.bearing)
-                    store.updateZoom(event.cameraState.zoom)
                     updateWindow(using: proxy, mapSize: geometry.size)
                 }
                 .onMapIdle { _ in
                     guard let state = proxy.map?.cameraState else { return }
-                    store.updateZoom(state.zoom)
                     updateWindow(using: proxy, mapSize: geometry.size)
                     camera.scale = CompactMapScale(latitude: state.center.latitude, zoom: state.zoom)
                 }
@@ -142,8 +143,12 @@ struct MapCanvas: View {
 
     private func updateWindow(using proxy: MapProxy, mapSize: CGSize) {
         guard mapSize.width > 0, mapSize.height > 0, let map = proxy.map else { return }
-        let bounds = map.coordinateBounds(for: CGRect(origin: .zero, size: mapSize))
-        store.updateWindow(MapBounds(southwest: bounds.southwest, northeast: bounds.northeast))
+        // Two opposite screen corners miss part of the window after rotation.
+        let state = map.cameraState
+        let bounds = map.coordinateBoundsUnwrapped(for: CameraOptions(
+            center: state.center, padding: state.padding, zoom: state.zoom, bearing: state.bearing, pitch: state.pitch
+        ))
+        store.updateWindow(MapBounds(southwest: bounds.southwest, northeast: bounds.northeast), zoom: state.zoom)
     }
 }
 

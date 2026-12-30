@@ -4,7 +4,7 @@ import XCTest
 final class SummitStampTests: XCTestCase {
     func testTickUndoDoneAndUntickKeepAnExistingBookmark() {
         let app = openSavedRoute(extraArguments: ["-ui-test-gallery"])
-        XCTAssertTrue(app.otherElements["route-topo-scampi-fritti-0"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["open-topo-scampi-fritti-0"].waitForExistence(timeout: 5))
         let tick = app.buttons["route-tick-button"]
         let bookmark = app.buttons["route-save-button"]
         XCTAssertEqual(bookmark.value as? String, "Selected")

@@ -95,7 +95,9 @@ final class DownloadedAreaPanelTests: XCTestCase {
         XCTAssertEqual(details.map { $0.frame }, frames)
         captureCard("Downloaded area scrolled")
 
-        handle.swipeDown()
+        let summary = count.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        summary.press(forDuration: 0.1, thenDragTo: summary.withOffset(CGVector(dx: 0, dy: 200)),
+                      withVelocity: .slow, thenHoldForDuration: 0.2)
         waitForStablePosition(of: handle)
         XCTAssertEqual(handle.value as? String, "Collapsed")
         XCTAssertTrue(first.isHittable)
@@ -244,13 +246,13 @@ final class DownloadedAreaPanelTests: XCTestCase {
         let trash = app.buttons["remove-download-cuvier"]
         XCTAssertTrue(trash.waitForExistence(timeout: 5))
         XCTAssertEqual(handle.value as? String, "Collapsed")
-        XCTAssertEqual(trash.label, "Remove download")
+        XCTAssertEqual(trash.label, "Remove Download")
         let swipe = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         swipe.name = "Swipe to remove download"
         swipe.lifetime = .keepAlways
         add(swipe)
         trash.tap()
-        XCTAssertTrue(app.staticTexts["No downloads"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["No Downloads"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["undo-download-removal"].exists)
         app.buttons["downloads-back"].tap()
         XCTAssertTrue(app.buttons["profile-close"].waitForExistence(timeout: 5))

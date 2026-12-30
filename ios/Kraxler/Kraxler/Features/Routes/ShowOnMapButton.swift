@@ -7,7 +7,7 @@ struct ShowOnMapButton: View {
     var body: some View {
         if let cardActions {
             Button { cardActions.showOnMap(target) } label: {
-                Label(target.start == nil ? "Show area" : "Show on map", systemImage: "map")
+                Label(target.start == nil ? "Show Area" : "Show on Map", systemImage: "map")
                     .labelStyle(.iconOnly)
             }
             .buttonStyle(KraxlerIconButtonStyle(inCard: true))

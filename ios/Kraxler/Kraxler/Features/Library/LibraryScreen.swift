@@ -129,12 +129,12 @@ struct LibraryScreen: View {
     private func routeList(_ groups: [LibraryRouteGroup]) -> some View {
         switch personalRoutesStore.loadState {
         case .idle, .loading:
-            LibraryLoadingView()
+            DelayedPlaceholder { RouteListPlaceholder(label: "Loading your routes…") }
 
         case .loaded:
             if groups.isEmpty {
                 ContentUnavailableView(
-                    selectedSection == .saved ? "No saved routes" : "No ticked routes",
+                    selectedSection == .saved ? "No Saved Routes" : "No Ticked Routes",
                     systemImage: selectedSection == .saved ? "bookmark" : "checkmark.circle"
                 )
             } else {
@@ -145,11 +145,11 @@ struct LibraryScreen: View {
 
         case .failed(let message):
             ContentUnavailableView {
-                Label("Library unavailable", systemImage: "wifi.exclamationmark")
+                Label("Library Unavailable", systemImage: "wifi.exclamationmark")
             } description: {
                 Text(message)
             } actions: {
-                Button("Try again") {
+                Button("Try Again") {
                     Task {
                         await personalRoutesStore.load(force: true)
                     }
@@ -217,24 +217,5 @@ struct LibraryScreen: View {
             }
         }
         return LibraryRouteGroup.grouping(routes)
-    }
-}
-
-// Keep the timer local to the initial load. Leaving the card or receiving
-// a quick response cancels it before any placeholder rows are drawn.
-private struct LibraryLoadingView: View {
-    @State private var showsRows = false
-
-    var body: some View {
-        Color.clear
-            .overlay(alignment: .top) {
-                if showsRows { RouteListPlaceholder(label: "Loading your routes…") }
-            }
-            .task {
-                do {
-                    try await Task.sleep(for: .milliseconds(300))
-                    showsRows = true
-                } catch { return }
-            }
     }
 }

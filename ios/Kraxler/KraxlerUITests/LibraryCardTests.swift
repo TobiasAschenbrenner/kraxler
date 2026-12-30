@@ -17,7 +17,7 @@ final class LibraryCardTests: XCTestCase {
             let library = app.buttons["map-library-button"]
             waitForStablePosition(of: library)
             library.tap()
-            XCTAssertTrue(app.staticTexts["No saved routes"].waitForExistence(timeout: 4))
+            XCTAssertTrue(app.staticTexts["No Saved Routes"].waitForExistence(timeout: 4))
             let picker = app.segmentedControls.firstMatch
             waitForStablePosition(of: picker)
             let frame = picker.frame
@@ -25,7 +25,7 @@ final class LibraryCardTests: XCTestCase {
                 picker.buttons[tab].tap()
                 XCTAssertTrue(picker.buttons[tab].isSelected)
                 XCTAssertEqual(picker.frame, frame)
-                XCTAssertTrue(app.staticTexts["No \(tab.lowercased()) routes"].waitForExistence(timeout: 4))
+                XCTAssertTrue(app.staticTexts["No \(tab) Routes"].waitForExistence(timeout: 4))
             }
             app.buttons["library-close"].tap()
         }
@@ -101,6 +101,43 @@ final class LibraryCardTests: XCTestCase {
         XCTAssertTrue(app.buttons["map-library-button"].isHittable)
     }
 
+    func testPullingLibraryWithPickerAboveScrolledRows() {
+        continueAfterFailure = false
+        let app = launchApp(appearance: "dark", extra: ["-ui-test-long-library"])
+        app.buttons["map-library-button"].tap()
+        let handle = app.buttons["library-grabber"]
+        waitForStablePosition(of: handle)
+        handle.tap()
+        let title = app.staticTexts["library-title"]
+        waitForStablePosition(of: title)
+        let picker = app.segmentedControls.firstMatch
+        let list = app.collectionViews.firstMatch
+        let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.68))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -318)),
+                    withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 3))
+        let row = app.buttons["library-route-saved-6"]
+        assertCompactHeaderReturnsAfterShortPull(title, row: row, in: app)
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 38)),
+                    withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(picker.waitForExistence(timeout: 3))
+        XCTAssertTrue(row.isHittable)
+        let position = row.frame
+        let bar = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        bar.press(forDuration: 0.1, thenDragTo: bar.withOffset(CGVector(dx: 0, dy: 32)),
+                  withVelocity: .slow, thenHoldForDuration: 0.3)
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Expanded")
+        XCTAssertEqual(row.frame.minY, position.minY, accuracy: 1)
+        XCTAssertTrue(picker.isHittable)
+        bar.press(forDuration: 0.1, thenDragTo: bar.withOffset(CGVector(dx: 0, dy: 245)),
+                  withVelocity: XCUIGestureVelocity(rawValue: 115), thenHoldForDuration: 0.6)
+        waitForStablePosition(of: handle)
+        XCTAssertEqual(handle.value as? String, "Collapsed")
+        XCTAssertTrue(app.buttons["library-route-marie-rose"].isHittable)
+        XCTAssertTrue(picker.buttons["Saved"].isSelected)
+    }
+
     func testRemovingLastTickKeepsDetailOpenUntilBack() {
         continueAfterFailure = false
         let app = launchApp(appearance: "dark")
@@ -122,7 +159,7 @@ final class LibraryCardTests: XCTestCase {
         XCTAssertEqual(tick.value as? String, "Not selected")
         XCTAssertEqual(app.buttons["route-save-button"].value as? String, "Selected")
         app.buttons["library-route-back"].tap()
-        XCTAssertTrue(app.staticTexts["No ticked routes"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["No Ticked Routes"].waitForExistence(timeout: 5))
         picker.buttons["Saved"].tap()
         XCTAssertTrue(entry.waitForExistence(timeout: 5))
         app.buttons["library-close"].tap()

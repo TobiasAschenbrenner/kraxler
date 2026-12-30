@@ -36,7 +36,7 @@ struct ChangeEmailScreen: View {
         .contentMargins(.top, 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .scrollingCardHeader {
-            CardDetailHeader(title: "Change email",
+            CardDetailHeader(title: "Change Email",
                              close: CardCloseButton(identifier: "change-email-close", action: closeCard))
         }
         .cardBackNavigation(local: pending != nil, action: goBack)
@@ -56,11 +56,11 @@ struct ChangeEmailScreen: View {
 
     @ViewBuilder
     private var fields: some View {
-        Section("Current email") {
+        Section("Current Email") {
             Text(current).foregroundStyle(.secondary).id("email-top")
         }
         .listRowBackground(sections.group)
-        Section("New email") {
+        Section("New Email") {
             TextField("Email", text: $address)
                 .textContentType(.emailAddress)
                 .keyboardType(.emailAddress)
@@ -74,7 +74,7 @@ struct ChangeEmailScreen: View {
         }
         .listRowBackground(sections.group)
         if needsPassword {
-            Section("Current password") {
+            Section("Current Password") {
                 SecureField("Password", text: $password)
                     .textContentType(.password)
                     .focused($focused, equals: .password)
@@ -95,7 +95,7 @@ struct ChangeEmailScreen: View {
                     } else if seconds > 0 {
                         Text(String(format: "Resend in 0:%02d", seconds)).monospacedDigit()
                     } else {
-                        Text("Send verification link")
+                        Text("Send Verification Link")
                     }
                 }
                 .buttonStyle(CardPrimaryActionStyle())

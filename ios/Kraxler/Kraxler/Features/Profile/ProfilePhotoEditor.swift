@@ -60,19 +60,19 @@ struct ProfilePhotoEditor: View {
 
     private var photoMenu: some View {
         CardMenu(
-            anchor: .camera, name: "Change photo", identifier: "profile-change-photo",
+            anchor: .camera, name: "Change Photo", identifier: "profile-change-photo",
             actions: photoActions, symbol: "camera"
         )
         .disabled(isLoadingPhoto)
     }
 
     private var photoActions: [UIAction] {
-        let choose = UIAction(title: "Choose photo", image: UIImage(systemName: "photo")) { _ in
+        let choose = UIAction(title: "Choose Photo", image: UIImage(systemName: "photo")) { _ in
             choosingPhoto = true
         }
         guard draft.avatarData != nil || (!draft.usesDefaultAvatar && draft.hasSavedPhoto)
         else { return [choose] }
-        let remove = UIAction(title: "Remove photo", image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
+        let remove = UIAction(title: "Remove Photo", image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
             draft.avatarData = nil
             draft.usesDefaultAvatar = true
             selectedPhoto = nil

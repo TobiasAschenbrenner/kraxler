@@ -131,7 +131,7 @@ final class MapMarkerTests: XCTestCase {
         XCTAssertTrue(single.waitForExistence(timeout: 8))
         waitForStablePosition(of: neighbor)
         neighbor.tap()
-        XCTAssertTrue(app.staticTexts["No routes yet"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["No Routes Yet"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(route.exists)
         XCTAssertEqual(title.label, "neighbor")
         XCTAssertEqual(title.frame.minY, top, accuracy: 1)
@@ -139,7 +139,7 @@ final class MapMarkerTests: XCTestCase {
         waitForStablePosition(of: single)
         single.tap()
         XCTAssertTrue(app.buttons["map-route-close"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["No routes yet"].exists)
+        XCTAssertFalse(app.staticTexts["No Routes Yet"].exists)
     }
 
     func testRouteGroupTitleCentersOnScrollAndReturnsToTheLeft() {
@@ -171,6 +171,7 @@ final class MapMarkerTests: XCTestCase {
         XCTAssertLessThan(title.frame.height, large.height)
         XCTAssertEqual(close.frame, originalClose)
         capture("Centered Routes header")
+        assertCompactHeaderReturnsAfterShortPull(title, row: app.buttons["open-route-long-4"], in: app)
         drag(125)
         XCTAssertEqual(title.frame.minX, large.minX, accuracy: 1)
         XCTAssertEqual(title.frame.height, large.height, accuracy: 1)
@@ -193,7 +194,7 @@ final class MapMarkerTests: XCTestCase {
         app.buttons["route-link-marie-rose"].tap()
         let action = app.buttons["route-show-area"]
         XCTAssertTrue(action.waitForExistence(timeout: 5))
-        XCTAssertEqual(action.label, "Show on map")
+        XCTAssertEqual(action.label, "Show on Map")
         assertCardButton(action)
         capture("Route map action")
         action.tap()

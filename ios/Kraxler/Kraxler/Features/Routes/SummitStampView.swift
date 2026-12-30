@@ -199,7 +199,7 @@ struct SummitStampView: View {
                 Button {
                     Task { await undoSelection() }
                 } label: {
-                    Text(undoing ? "Undoing…" : "Undo tick")
+                    Text(undoing ? "Undoing…" : "Undo Tick")
                         .cardActionLabel()
                         .foregroundStyle(.white)
                         .glassEffect(.regular.tint(.black.opacity(0.26)).interactive(), in: .capsule)

@@ -68,7 +68,7 @@ nonisolated struct APIClient: Sendable {
         try await mapRecords("map-routes", in: bounds)
     }
 
-    private func mapRecords<Record: Decodable & Identifiable & Sendable>(
+    @concurrent private func mapRecords<Record: Decodable & Identifiable & Sendable>(
         _ path: String, in bounds: MapBounds
     ) async throws -> [Record] {
         var records: [Record] = []

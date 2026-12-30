@@ -10,11 +10,11 @@ struct AreaTitleHeight: PreferenceKey {
 struct AreaSummaryHeader: View {
     let area: ClimbingArea
     let routes: [ClimbingRoute]?
-    let totalCount: Int?
-    let hasBackButton: Bool
+    let origin: AreaOrigin
 
     @State private var summaryHeight: CGFloat?
     @Environment(\.mapCardWidth) private var cardWidth
+    @Environment(\.isMapCardExpanded) private var expanded
     @Environment(\.areaHeaderMode) private var mode
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var filters: RouteFilters
@@ -28,7 +28,7 @@ struct AreaSummaryHeader: View {
             compactTitle
         } else {
             VStack(alignment: .leading, spacing: 0) {
-                if !hasBackButton { scrollingTitle }
+                if origin != .downloads { scrollingTitle }
                 if !filters.isEmpty {
                     AppliedRouteFilters(filters: $filters)
                         .padding(.bottom, KraxlerDesign.sectionSpacing)
@@ -52,7 +52,7 @@ struct AreaSummaryHeader: View {
                 .transition(.opacity)
             }
         }
-        .animation(KraxlerDesign.headerAnimation(compacting: mode == .concealed, reduceMotion: reduceMotion),
+        .animation(expanded ? KraxlerDesign.headerAnimation(compacting: mode == .concealed, reduceMotion: reduceMotion) : nil,
                    value: mode)
     }
 
@@ -61,7 +61,7 @@ struct AreaSummaryHeader: View {
     // names and changes the list inset as the sheet springs into place.
     private var restingWidth: CGFloat? {
         let reserved = 2 * (KraxlerDesign.pagePadding + KraxlerDesign.halfCardInset)
-            + KraxlerDesign.controlSize + KraxlerDesign.controlSpacing
+            + (origin == .search ? 2 : 1) * (KraxlerDesign.controlSize + KraxlerDesign.controlSpacing)
         return cardWidth.map { max(1, $0 - reserved) }
     }
 
@@ -69,12 +69,13 @@ struct AreaSummaryHeader: View {
         Text(area.name)
             .lineLimit(2)
             .minimumScaleFactor(0.82)
-            .cardHeadingFont(compact: false)
+            .cardHeadingFont(.expanded)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("area-detail-name")
-            .frame(maxWidth: restingWidth, alignment: .leading)
+            .multilineTextAlignment(origin == .search ? .center : .leading)
+            .frame(maxWidth: restingWidth, alignment: origin == .search ? .center : .leading)
             .frame(maxWidth: .infinity, minHeight: KraxlerDesign.controlSize,
-                   alignment: .leading)
+                   alignment: origin == .search ? .center : .leading)
             .background {
                 GeometryReader { proxy in
                     Color.clear.preference(key: AreaTitleHeight.self, value: proxy.size.height)
@@ -87,7 +88,7 @@ struct AreaSummaryHeader: View {
     private var compactTitle: some View {
         VStack(spacing: 1) {
             CardName(name: area.name)
-                .cardHeadingFont(compact: true)
+                .cardHeadingFont(.compact)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("area-detail-name")
             if let issue {
@@ -110,7 +111,7 @@ struct AreaSummaryHeader: View {
                 .hidden()
             if let issue { warning(issue) }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: origin == .search ? .center : .leading)
         .padding(.bottom, filters.isEmpty ? KraxlerDesign.sectionGroupSpacing : KraxlerDesign.cardContentGap)
     }
 
@@ -170,9 +171,6 @@ struct AreaSummaryHeader: View {
     }
 
     private func countLabel(_ count: Int) -> String {
-        if let totalCount {
-            return "\(count) of \(totalCount) " + (totalCount == 1 ? "route" : "routes")
-        }
         return count == 1 ? "1 route" : "\(count) routes"
     }
 

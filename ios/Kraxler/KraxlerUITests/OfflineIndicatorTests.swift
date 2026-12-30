@@ -40,6 +40,8 @@ final class OfflineIndicatorTests: XCTestCase {
             search.typeText("cuvier\n")
             let area = app.buttons["search-area-cuvier"]
             XCTAssertTrue(area.waitForExistence(timeout: 5))
+            app.buttons["map-search-grabber"].tap()
+            waitForStablePosition(of: area)
             area.tap()
             let route = app.buttons["route-link-marie-rose"]
             XCTAssertTrue(route.waitForExistence(timeout: 5))
@@ -50,7 +52,7 @@ final class OfflineIndicatorTests: XCTestCase {
             XCTAssertTrue(indicator.exists)
             route.tap()
             XCTAssertTrue(app.staticTexts["route-detail-name"].waitForExistence(timeout: 5))
-            let localImage = app.images.matching(
+            let localImage = app.buttons.matching(
                 NSPredicate(format: "value == %@", "Available offline")
             ).firstMatch
             for _ in 0..<3 {
@@ -64,6 +66,11 @@ final class OfflineIndicatorTests: XCTestCase {
             photo.name = "\(appearance)-downloaded-topo-from-disk"
             photo.lifetime = .keepAlways
             add(photo)
+            localImage.tap()
+            let closeViewer = app.buttons["topo-viewer-close"]
+            XCTAssertTrue(closeViewer.waitForExistence(timeout: 4))
+            closeViewer.tap()
+            XCTAssertTrue(localImage.waitForExistence(timeout: 4))
             app.buttons["area-route-back"].tap()
             app.buttons["area-detail-close"].tap()
             reconnectOfflineFixture(app)
